@@ -25,6 +25,8 @@ import { cifrarClave } from '../../lib/ia.js';
 import { enviarTexto, enviarPlantilla, enviarCorreo, plantillasDe, probarBandeja, webhookValido, perfil, soloDigitos, CANALES } from './canales.js';
 import { guardarMensaje, tocarChat, responder, AGENTE_EN } from './webhook.js';
 import { marketingActivo, contactoPorId, guardarContacto, normalizarCampos, limpiarDatos } from './contactos.js';
+import { ejecutarHerramienta } from '../../lib/registro.js';
+import { ctxDeOrg } from '../../lib/contexto.js';
 import { paisDeTelefono } from './lugar.js';
 import { sincronizarSiToca } from './correo.js';
 import { hashPin } from './admin.js';
@@ -223,15 +225,28 @@ const chatDe = async (c, id) => {
 };
 
 /* ---------- chats ---------- */
+const etiquetasDe = (t) => { try { const x = JSON.parse(t || '[]'); return Array.isArray(x) ? x.filter((e) => typeof e === 'string') : []; } catch { return []; } };
+const limpiarEtiquetas = (arr) => [...new Set((Array.isArray(arr) ? arr : []).map((e) => String(e || '').trim().replace(/\s+/g, ' ').slice(0, 24)).filter(Boolean))].slice(0, 8);
+// Personas del equipo (la app las entrega en el contexto) para elegir responsable
+const equipoDe = (c) => {
+  const lista = (Array.isArray(c.ctx?.equipo) ? c.ctx.equipo : []).map((p) => ({ email: String(p.email || '').toLowerCase(), nombre: p.nombre || p.name || null })).filter((p) => p.email);
+  const yo = String(c.ctx?.user?.email || '').toLowerCase();
+  if (yo && !lista.some((p) => p.email === yo)) lista.unshift({ email: yo, nombre: c.ctx?.user?.name || null });
+  return lista.slice(0, 100);
+};
 // El país de un chat de WhatsApp sale del indicativo del número (aunque el chat sea anterior a esta función)
 const conLugar = (r) => ({ ...r, pais: r.pais || (r.canal === 'whatsapp' ? paisDeTelefono(r.contacto) : null) });
-export const chats = async (c, { bandeja, canal, q, limite = 200 } = {}) => {
+export const chats = async (c, { bandeja, canal, q, responsable, etiqueta, limite = 200 } = {}) => {
   const donde = ['c.business_id = ?'], args = [c.businessId];
   if (bandeja) { donde.push('c.bandeja_id = ?'); args.push(Number(bandeja)); }
   if (canal) { donde.push('b.canal = ?'); args.push(String(canal)); }
+  if (responsable === 'yo') { donde.push('lower(c.responsable) = ?'); args.push(String(c.ctx?.user?.email || '-').toLowerCase()); }
+  else if (responsable === 'ninguno') donde.push('c.responsable IS NULL');
+  else if (responsable) { donde.push('lower(c.responsable) = ?'); args.push(String(responsable).toLowerCase()); }
+  if (etiqueta) { donde.push("c.etiquetas LIKE ?"); args.push(`%${JSON.stringify(String(etiqueta).slice(0, 24))}%`); }
   if (q) { donde.push('(c.nombre LIKE ? OR c.contacto LIKE ? OR c.ultimo_texto LIKE ?)'); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
-  return (await all(c.env, `SELECT c.id, c.bandeja_id, b.nombre bandeja, b.canal, c.contacto, c.nombre, c.ia_activa, c.agente_id, ag.nombre agente, c.contact_id, c.atencion, c.asunto, c.via_correo, c.admin, c.no_leidos, c.ultimo_ts, c.ultimo_texto, c.ultimo_rol, c.pais, c.dispositivo, c.pagina
-    FROM wa_conversaciones c JOIN wa_bandejas b ON b.id = c.bandeja_id LEFT JOIN wa_agentes ag ON ag.id = c.agente_id WHERE ${donde.join(' AND ')} ORDER BY c.ultimo_ts DESC LIMIT ${Math.min(200, Number(limite) || 200)}`, ...args)).map(conLugar);
+  return (await all(c.env, `SELECT c.id, c.bandeja_id, b.nombre bandeja, b.canal, c.contacto, c.nombre, c.ia_activa, c.agente_id, ag.nombre agente, c.contact_id, c.responsable, c.responsable_nombre, c.etiquetas, c.atencion, c.asunto, c.via_correo, c.admin, c.no_leidos, c.ultimo_ts, c.ultimo_texto, c.ultimo_rol, c.pais, c.dispositivo, c.pagina
+    FROM wa_conversaciones c JOIN wa_bandejas b ON b.id = c.bandeja_id LEFT JOIN wa_agentes ag ON ag.id = c.agente_id WHERE ${donde.join(' AND ')} ORDER BY c.ultimo_ts DESC LIMIT ${Math.min(200, Number(limite) || 200)}`, ...args)).map((r) => conLugar({ ...r, etiquetas: etiquetasDe(r.etiquetas) }));
 };
 export const mensajesDe = (c, chat) => all(c.env, 'SELECT id, ts, rol, contenido, estado, tipo, media_mime, media_nombre, media_bytes, media_estado, media_texto, (media_key IS NOT NULL) media_lista, (SELECT COUNT(*) FROM wa_archivos a WHERE a.mensaje_id = wa_mensajes.id) guardado FROM wa_mensajes WHERE business_id = ? AND bandeja_id = ? AND contacto = ? ORDER BY ts, id LIMIT 300', c.businessId, chat.bandeja_id, chat.contacto);
 const intentosPerfil = new Map();
@@ -250,7 +265,12 @@ export async function chatCompleto(c, id) {
   const otros = chat.contact_id ? await all(c.env, 'SELECT c.id, b.canal, b.nombre bandeja, c.nombre, c.contacto, c.ultimo_ts FROM wa_conversaciones c JOIN wa_bandejas b ON b.id = c.bandeja_id WHERE c.business_id = ? AND c.contact_id = ? AND c.id <> ? ORDER BY c.ultimo_ts DESC LIMIT 6', c.businessId, chat.contact_id, chat.id) : [];
   const agentes = await all(c.env, `SELECT id, nombre FROM wa_agentes WHERE business_id = ? AND ${AGENTE_EN} ORDER BY id`, c.businessId, chat.bandeja_id);
   const agente = agentes.find((a) => a.id === chat.agente_id) || null;
-  return { chat: { ...conLugar(chat), datos, cita }, mensajes: await mensajesDe(c, chat), marketing, contact: marketing ? await contactoPorId(c.env, c.businessId, chat.contact_id) : null, ventana_abierta: now() - ultimoEntrante < 86400000, agente, agentes, otros_chats: otros };
+  const notas = await all(c.env, 'SELECT id, ts, autor, autor_nombre, texto FROM wa_notas WHERE business_id = ? AND conversacion_id = ? ORDER BY ts, id', c.businessId, chat.id);
+  const crm = marketing && chat.contact_id ? {
+    oportunidades: await all(c.env, "SELECT id, title, value, stage FROM mk_deals WHERE business_id = ? AND contact_id = ? ORDER BY (stage IN ('ganado','perdido')), id DESC LIMIT 5", c.businessId, chat.contact_id).catch(() => []),
+    tareas: await all(c.env, 'SELECT id, title, due_date, assignee FROM mk_tasks WHERE business_id = ? AND contact_id = ? AND done = 0 ORDER BY due_date LIMIT 5', c.businessId, chat.contact_id).catch(() => []),
+  } : null;
+  return { chat: { ...conLugar({ ...chat, etiquetas: etiquetasDe(chat.etiquetas) }), datos, cita }, notas, crm, equipo: equipoDe(c), mensajes: await mensajesDe(c, chat), marketing, contact: marketing ? await contactoPorId(c.env, c.businessId, chat.contact_id) : null, ventana_abierta: now() - ultimoEntrante < 86400000, agente, agentes, otros_chats: otros };
 }
 
 // Plantilla con sus {{n}} llenas, para dejar en el chat lo que se envió
@@ -290,7 +310,7 @@ export function routes(r) {
   });
 
   /* chats */
-  r.get(`${B}/chats`, `tenant:${MOD}`, async (c) => { sincronizarSiToca(c.env, c.businessId, c.waitUntil); return json({ rows: await chats(c, { bandeja: c.url.searchParams.get('bandeja'), canal: c.url.searchParams.get('canal'), q: (c.url.searchParams.get('q') || '').trim().slice(0, 60) }) }); });
+  r.get(`${B}/chats`, `tenant:${MOD}`, async (c) => { sincronizarSiToca(c.env, c.businessId, c.waitUntil); return json({ rows: await chats(c, { bandeja: c.url.searchParams.get('bandeja'), canal: c.url.searchParams.get('canal'), responsable: c.url.searchParams.get('responsable'), etiqueta: c.url.searchParams.get('etiqueta'), q: (c.url.searchParams.get('q') || '').trim().slice(0, 60) }) }); });
   // Exportar: la lista de chats (CSV) o una conversación completa (CSV), con los mismos permisos que verlas
   const csvCel = (v) => { const t = String(v ?? '').replace(/\r?\n/g, ' ↵ '); return /[",;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
   const csvRes = (filas, nombre) => new Response('\uFEFF' + filas.map((f) => f.map(csvCel).join(',')).join('\r\n'), { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${nombre}.csv"`, 'cache-control': 'no-store' } });
@@ -350,9 +370,72 @@ export function routes(r) {
       set.push('agente_id = ?'); args.push(id);
       await audit(c, `Cambió el agente del chat de ${quien}`, { modulo: MOD });
     }
-    if (!set.length) throw new HttpError(400, 'Envía ia_activa, agente_id o atencion: false');
+    if (body.responsable !== undefined) {
+      const mail = String(body.responsable || '').trim().toLowerCase();
+      if (!mail) { set.push('responsable = NULL', 'responsable_nombre = NULL'); await audit(c, `Dejó sin responsable el chat de ${quien}`, { modulo: MOD }); }
+      else {
+        const p = equipoDe(c).find((x) => x.email === mail);
+        if (!p) throw new HttpError(400, 'Esa persona no está en el equipo');
+        set.push('responsable = ?', 'responsable_nombre = ?'); args.push(p.email, p.nombre || p.email);
+        await audit(c, `Asignó el chat de ${quien} a ${p.nombre || p.email}`, { modulo: MOD });
+      }
+    }
+    if (body.etiquetas !== undefined) {
+      if (!Array.isArray(body.etiquetas)) throw new HttpError(400, 'etiquetas debe ser una lista');
+      set.push('etiquetas = ?'); args.push(JSON.stringify(limpiarEtiquetas(body.etiquetas)));
+      await audit(c, `Cambió las etiquetas del chat de ${quien}`, { modulo: MOD });
+    }
+    if (!set.length) throw new HttpError(400, 'Envía ia_activa, agente_id, responsable, etiquetas o atencion: false');
     await c.env.DB.prepare(`UPDATE wa_conversaciones SET ${set.join(', ')} WHERE id = ? AND business_id = ?`).bind(...args, ch.id, c.businessId).run();
     return json({ ok: true });
+  });
+  r.get(`${B}/equipo`, `tenant:${MOD}`, async (c) => json({ equipo: equipoDe(c) }));
+  r.get(`${B}/etiquetas`, `tenant:${MOD}`, async (c) => {
+    const cuenta = new Map();
+    for (const f of await all(c.env, "SELECT etiquetas FROM wa_conversaciones WHERE business_id = ? AND etiquetas IS NOT NULL AND etiquetas <> '[]'", c.businessId)) for (const e of etiquetasDe(f.etiquetas)) cuenta.set(e, (cuenta.get(e) || 0) + 1);
+    return json({ rows: [...cuenta].map(([nombre, chats]) => ({ nombre, chats })).sort((a, b) => b.chats - a.chats).slice(0, 100) });
+  });
+  // Notas internas: solo las ve el equipo, nunca se envían a la persona
+  r.post(`${B}/chats/:id/notas`, `tenant:${MOD}`, async (c) => {
+    const ch = await chatDe(c, c.params.id), t = String((await readJson(c.req)).texto || '').trim();
+    if (!t || t.length > 2000) throw new HttpError(400, 'Escribe la nota (máximo 2000 letras)');
+    const res = await c.env.DB.prepare('INSERT INTO wa_notas (business_id, conversacion_id, ts, autor, autor_nombre, texto) VALUES (?, ?, ?, ?, ?, ?)').bind(c.businessId, ch.id, now(), String(c.ctx?.user?.email || '').toLowerCase() || null, c.ctx?.user?.name || c.ctx?.user?.email || null, t).run();
+    await audit(c, `Dejó una nota interna en el chat de ${ch.nombre || ch.contacto} (${ch.bandeja})`, { modulo: MOD });
+    return json({ ok: true, id: res.meta.last_row_id });
+  });
+  r.delete(`${B}/chats/:id/notas/:nid`, `tenant:${MOD}`, async (c) => {
+    const ch = await chatDe(c, c.params.id), n = await one(c.env, 'SELECT id, autor FROM wa_notas WHERE id = ? AND conversacion_id = ? AND business_id = ?', Number(c.params.nid), ch.id, c.businessId);
+    if (!n) throw new HttpError(404, 'No encontrado');
+    if (!['owner', 'admin'].includes(c.role) && String(n.autor || '') !== String(c.ctx?.user?.email || '').toLowerCase()) throw new HttpError(403, 'Solo quien la escribió o un administrador puede borrar la nota');
+    await c.env.DB.prepare('DELETE FROM wa_notas WHERE id = ?').bind(n.id).run();
+    return json({ ok: true });
+  });
+  // Integración con Marketing: oportunidad (embudo) y tarea de seguimiento ligadas al contacto del chat
+  const crmDeChat = async (c) => {
+    const ch = await chatDe(c, c.params.id);
+    if (!(await marketingActivo(c.env, c.businessId))) throw new HttpError(400, 'Marketing no está activo en tu negocio: pídele a Diwilo que lo active');
+    if (!ch.contact_id) throw new HttpError(400, 'Primero guarda el chat como contacto (botón Contacto)');
+    const ctx = await ctxDeOrg(c.env, c.businessId, { role: 'staff' });
+    if (!ctx) throw new HttpError(400, 'No se pudo preparar Marketing para este negocio');
+    return { ch, ctx };
+  };
+  r.post(`${B}/chats/:id/oportunidad`, `tenant:${MOD}`, async (c) => {
+    const { ch, ctx } = await crmDeChat(c), b = await readJson(c.req);
+    const titulo = String(b.titulo || '').trim().slice(0, 120) || `Oportunidad: ${ch.nombre || ch.contacto}`, valor = Math.max(0, Number(b.valor) || 0);
+    const res = await ejecutarHerramienta(c.env, ctx, 'marketing.crear_oportunidad', { title: titulo, contact_id: ch.contact_id, ...(valor ? { value: valor } : {}), stage: 'nuevo', notes: `Desde el chat de ${CANALES[ch.canal]?.nombre || ch.canal} (${ch.bandeja})` });
+    if (!res.ok) throw new HttpError(res.status || 400, res.error || 'No se pudo crear la oportunidad');
+    await audit(c, `Creó la oportunidad «${titulo}» desde el chat de ${ch.nombre || ch.contacto}`, { modulo: MOD });
+    return json({ ok: true, ...res.result });
+  });
+  r.post(`${B}/chats/:id/tarea`, `tenant:${MOD}`, async (c) => {
+    const { ch, ctx } = await crmDeChat(c), b = await readJson(c.req);
+    const titulo = String(b.titulo || '').trim().slice(0, 160);
+    if (!titulo) throw new HttpError(400, 'Escribe qué hay que hacer');
+    const para = /^\d{4}-\d{2}-\d{2}$/.test(String(b.para || '')) ? b.para : undefined, resp = String(b.responsable || ch.responsable_nombre || '').slice(0, 80) || undefined;
+    const res = await ejecutarHerramienta(c.env, ctx, 'marketing.crear_tarea', { titulo, ...(para ? { para } : {}), ...(resp ? { responsable: resp } : {}), contacto_id: ch.contact_id });
+    if (!res.ok) throw new HttpError(res.status || 400, res.error || 'No se pudo crear la tarea');
+    await audit(c, `Creó la tarea «${titulo}» desde el chat de ${ch.nombre || ch.contacto}`, { modulo: MOD });
+    return json({ ok: true, ...res.result });
   });
   r.post(`${B}/chats/:id/enviar`, `tenant:${MOD}`, async (c) => {
     const ch = await chatDe(c, c.params.id), b = await bandejaDe(c, ch.bandeja_id), body = await readJson(c.req);

@@ -48,7 +48,7 @@ DW.ready.then((me) => {
 @container (max-width:640px){.wa-bt{display:none}}
 .wa-log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:6px;background:rgba(var(--bs-emphasis-color-rgb),.03)}
 .wa-m{max-width:78%;padding:8px 12px;border-radius:14px;line-height:1.4;white-space:pre-wrap;word-wrap:break-word;background:var(--bs-body-bg);border:1px solid var(--bs-border-color-translucent)}.wa-m small{display:block;font-size:.68rem;opacity:.65;margin-top:2px}
-.wa-m.me{align-self:flex-end;background:rgba(var(--bs-primary-rgb),.14);border-color:transparent}.wa-m.ia{align-self:flex-end;background:rgba(124,58,237,.14);border-color:transparent}
+.wa-m.nota{align-self:center;max-width:88%;background:rgba(245,158,11,.16);border:1px dashed rgba(245,158,11,.6)}.wa-etq{display:inline-block;font-size:.66rem;padding:0 7px;border-radius:999px;background:rgba(var(--bs-primary-rgb),.14);color:var(--bs-primary);white-space:nowrap}.wa-it .l3{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:2px;font-size:.7rem;color:var(--bs-secondary-color)}.wa-crm{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:6px 10px;border-bottom:1px solid var(--bs-border-color-translucent);font-size:.8rem}.wa-m.me{align-self:flex-end;background:rgba(var(--bs-primary-rgb),.14);border-color:transparent}.wa-m.ia{align-self:flex-end;background:rgba(124,58,237,.14);border-color:transparent}
 .wa-comp{display:flex;gap:8px;padding:10px;border-top:1px solid var(--bs-border-color);align-items:flex-end}.wa-comp textarea{resize:none;min-height:3.4rem;max-height:130px;border-radius:12px;line-height:1.35}.wa-comp{padding-bottom:calc(10px + env(safe-area-inset-bottom))}.wa-comp .btn{align-self:flex-end;height:2.6rem}.wa-comp{background:var(--bs-body-bg)}.wa-it{padding:11px 12px}
 .wa-vacio{margin:auto;text-align:center;color:var(--bs-secondary-color);padding:24px}.wa-back{display:none}
 @media (max-width:767px){.wa-box{grid-template-columns:1fr;height:calc(100dvh - 160px)}.wa-box.abierto{height:calc(100dvh - 76px)}.wa-box .wa-chat{display:none}.wa-box.abierto .wa-list{display:none}.wa-box.abierto .wa-chat{display:flex}.wa-back{display:inline-block}.wa-m{max-width:90%}}
@@ -153,27 +153,31 @@ DW.ready.then((me) => {
   async function chatsView(el) {
     el.innerHTML = `<div class="wa-box"><aside class="wa-list"><div class="wa-search d-flex gap-2"><input class="form-control form-control-sm" data-q placeholder="Buscar chats…" aria-label="Buscar chats">${RO ? '' : '<button class="btn btn-sm btn-primary text-nowrap" data-nuevo title="Escribir a un contacto: WhatsApp o correo"><i class="bi bi-plus-lg"></i> Nuevo</button>'}</div><div class="wa-fil" data-fil></div><div class="wa-items" data-items></div></aside><section class="wa-chat" data-chat></section></div>`;
     const box = $('.wa-box', el), cont = $('[data-chat]', el), lista = $('[data-items]', el);
-    let items = [], sel = null, filtro = '', filtroB = '', q = '', det = null, firma = '';
+    let items = [], sel = null, filtro = '', filtroB = '', filtroR = '', filtroE = '', etiquetas = [], equipo = [], q = '', det = null, firma = '';
     let bands = [], agentes = [], respuestas = [];
     try { [bands, agentes, respuestas] = await Promise.all([api(`${B}/bandejas`).then((r) => r.rows), api(`${B}/agentes`).then((r) => r.rows), api(`${B}/respuestas`).then((r) => r.rows).catch(() => [])]); } catch (_) {}
+    try { [equipo, etiquetas] = await Promise.all([api(`${B}/equipo`).then((r) => r.equipo), api(`${B}/etiquetas`).then((r) => r.rows)]); } catch (_) {}
     const canales = [...new Set(bands.map((b) => b.canal))];
     // Filtros: por canal (WhatsApp, Instagram, Messenger, Web) y por bandeja (cada webhook o número con su nombre)
     $('[data-fil]', el).innerHTML = bands.length ? `${bands.length ? [['', 'Todos'], ...canales.map((c) => [c, CAN_[c]?.n || c])].map(([k, l]) => `<button class="btn btn-sm btn-outline-secondary ${k === filtro ? 'active' : ''}" data-f="${k}">${k ? ico(k) + ' ' : ''}${esc(l)}</button>`).join('') : ''}
+      <select class="form-select form-select-sm" data-fr aria-label="Filtrar por responsable" style="max-width:100%"><option value="">Todos los responsables</option><option value="yo">Mis chats</option><option value="ninguno">Sin asignar</option>${equipo.map((p) => `<option value="${esc(p.email)}">${esc(p.nombre || p.email)}</option>`).join('')}</select>
+      ${etiquetas.length ? `<select class="form-select form-select-sm" data-fe aria-label="Filtrar por etiqueta" style="max-width:100%"><option value="">Todas las etiquetas</option>${etiquetas.map((e) => `<option value="${esc(e.nombre)}">${esc(e.nombre)} (${e.chats})</option>`).join('')}</select>` : ''}
       ${bands.length > 1 ? `<select class="form-select form-select-sm" data-fb aria-label="Filtrar por bandeja" style="max-width:100%"><option value="">Todas las bandejas</option>${bands.map((b) => `<option value="${b.id}">${esc(b.nombre)} · ${esc(CAN_[b.canal]?.n || b.canal)}</option>`).join('')}</select>` : ''}` : '';
     const vacioChat = () => { cont.innerHTML = `<div class="wa-vacio"><i class="bi bi-chat-dots fs-1"></i><div class="mt-2">Elige un chat de la izquierda</div></div>`; };
 
     async function cargarLista() {
-      try { items = (await api(`${B}/chats?${filtro ? `canal=${filtro}&` : ''}${filtroB ? `bandeja=${filtroB}&` : ''}${q ? `q=${encodeURIComponent(q)}` : ''}`)).rows; } catch (x) { lista.innerHTML = `<p class="text-danger p-3 small">${esc(x.message)}</p>`; return; }
+      try { items = (await api(`${B}/chats?${filtro ? `canal=${filtro}&` : ''}${filtroB ? `bandeja=${filtroB}&` : ''}${filtroR ? `responsable=${encodeURIComponent(filtroR)}&` : ''}${filtroE ? `etiqueta=${encodeURIComponent(filtroE)}&` : ''}${q ? `q=${encodeURIComponent(q)}` : ''}`)).rows; } catch (x) { lista.innerHTML = `<p class="text-danger p-3 small">${esc(x.message)}</p>`; return; }
       lista.innerHTML = items.length ? items.map((c) => `<button class="wa-it ${c.id === sel ? 'on' : ''}${c.atencion ? ' alerta' : ''}" data-id="${c.id}"><span class="wa-av">${esc((c.nombre || c.contacto).trim()[0]?.toUpperCase() || '?')}${ico(c.canal)}</span>
         <span class="t"><span class="l1"><b>${esc(c.nombre || (c.canal === 'whatsapp' ? '+' : '') + c.contacto)}</b>${lugar(c)}</span>
-        <span class="l2">${c.admin ? '<b class="wa-pill-r" style="background:#0d9488" title="Chat de un administrador"><i class="bi bi-shield-lock me-1"></i>Admin</b>' : ''}${c.atencion ? `<b class="wa-pill-r" title="Una persona debe responder este chat">${c.atencion === 'no_sabe' ? 'No supo responder' : 'Pidió asesor'}</b>` : ''}<span>${c.ultimo_rol === 'assistant' ? 'IA: ' : c.ultimo_rol === 'humano' ? 'Tú: ' : ''}${esc(c.ultimo_texto || '')}</span>${c.ia_activa ? '' : '<i class="bi bi-person-fill" title="Atiende una persona (IA apagada)"></i>'}${c.no_leidos ? `<b class="wa-n">${c.no_leidos}</b>` : ''}</span></span>
+        <span class="l2">${c.admin ? '<b class="wa-pill-r" style="background:#0d9488" title="Chat de un administrador"><i class="bi bi-shield-lock me-1"></i>Admin</b>' : ''}${c.atencion ? `<b class="wa-pill-r" title="Una persona debe responder este chat">${c.atencion === 'no_sabe' ? 'No supo responder' : 'Pidió asesor'}</b>` : ''}<span>${c.ultimo_rol === 'assistant' ? 'IA: ' : c.ultimo_rol === 'humano' ? 'Tú: ' : ''}${esc(c.ultimo_texto || '')}</span>${c.ia_activa ? '' : '<i class="bi bi-person-fill" title="Atiende una persona (IA apagada)"></i>'}${c.no_leidos ? `<b class="wa-n">${c.no_leidos}</b>` : ''}</span>
+        ${c.responsable || (c.etiquetas || []).length ? `<span class="l3">${c.responsable ? `<span title="Responsable"><i class="bi bi-person-check"></i> ${esc(String(c.responsable_nombre || c.responsable).split(' ')[0])}</span>` : ''}${(c.etiquetas || []).slice(0, 3).map((e) => `<span class="wa-etq">${esc(e)}</span>`).join('')}</span>` : ''}</span>
         <span class="wa-r"><small>${esc(hora(c.ultimo_ts))}</small>${RO ? '' : `<span class="wa-ag" data-ag="${c.id}" title="Cambiar el agente de este chat" role="button"><i class="bi bi-robot"></i><span>${esc(c.agente || 'Sin agente')}</span></span>`}</span></button>`).join('')
         : `<div class="wa-vacio">${q ? 'Sin resultados.' : 'Aún no hay chats. Cuando alguien escriba a una bandeja conectada aparecerá aquí.'}</div>`;
     }
     async function cargarChat(forzar) {
       if (!sel) return;
       let d; try { d = await api(`${B}/chats/${sel}`); } catch (x) { toast(x.message, false); return; }
-      const f = `${sel}|${d.mensajes.length}|${d.mensajes.at(-1)?.id}|${d.chat.ia_activa}|${d.chat.agente_id}|${d.chat.atencion}|${d.chat.nombre}|${d.contact?.id}|${d.mensajes.at(-1)?.estado}`;
+      const f = `${sel}|${d.mensajes.length}|${d.mensajes.at(-1)?.id}|${d.chat.ia_activa}|${d.chat.agente_id}|${d.chat.atencion}|${d.chat.nombre}|${d.contact?.id}|${d.mensajes.at(-1)?.estado}|${d.chat.responsable}|${(d.chat.etiquetas || []).join(',')}|${d.notas.length}|${d.crm?.oportunidades?.length}|${d.crm?.tareas?.length}`;
       if (!forzar && f === firma && det) { det = d; return; }
       const nuevoChat = !det || det.chat.id !== d.chat.id || forzar === 'estructura'; firma = f; det = d;
       if (nuevoChat) armarChat();
@@ -185,7 +189,7 @@ DW.ready.then((me) => {
         <div class="t"><b>${esc(c.nombre || (c.canal === 'whatsapp' ? '+' : '') + c.contacto)}</b><span class="wa-sub">${esc(CAN_[c.canal]?.n || c.canal)} · ${esc(c.bandeja)} ${lugar(c)}${c.via_correo ? ` · vía ${esc(c.via_correo)}` : ''}${c.asunto ? ` · ✉ ${esc(c.asunto)}` : ''}</span></div>
         <div data-acc1 class="d-flex align-items-center gap-1"></div></div>
         <div class="wa-tb" data-acc></div></div>
-        <div data-aviso></div><div class="wa-log" data-log></div>
+        <div class="wa-crm" data-crm></div><div data-aviso></div><div class="wa-log" data-log></div>
         ${RO ? '' : `<form class="wa-comp" data-form><button type="button" class="btn btn-outline-secondary" data-plt title="Mis plantillas: respuestas guardadas para insertar" aria-label="Mis plantillas"><i class="bi bi-card-text"></i></button><textarea class="form-control" name="texto" rows="2" maxlength="4000" placeholder="Escribe un mensaje…" aria-label="Mensaje"></textarea><button class="btn btn-primary" aria-label="Enviar"><i class="bi bi-send-fill"></i></button></form>`}`;
       const form = $('[data-form]', cont);
       if (form) {
@@ -213,6 +217,12 @@ DW.ready.then((me) => {
         <button class="btn btn-outline-warning" data-iaya title="La IA responde ya al último mensaje, aunque la IA de este chat esté apagada"><i class="bi bi-lightning-charge"></i><span class="wa-bt">Responder con IA</span></button>
         <button class="btn btn-outline-secondary wa-agb" data-agbtn title="Elegir qué agente atiende este chat"><i class="bi bi-robot"></i><span>${esc(det.agente?.nombre || 'Sin agente')}</span></button><span class="wa-sp"></span>
         <div class="form-check form-switch" title="Cuando está encendida, el agente responde solo en este chat"><input class="form-check-input" type="checkbox" role="switch" id="wa-ia" data-ia ${c.ia_activa ? 'checked' : ''}><label class="form-check-label small" for="wa-ia">IA</label></div>`;
+      const crm = $('[data-crm]', cont), cr = det.crm, et = c.etiquetas || [];
+      crm.innerHTML = `<span class="text-body-secondary"><i class="bi bi-person-check"></i></span><button class="btn btn-sm btn-outline-secondary py-0" data-resp ${RO ? 'disabled' : ''} title="Quién atiende este chat">${esc(c.responsable_nombre || (c.responsable ? c.responsable : 'Sin responsable'))}</button>
+        ${et.map((e) => `<span class="wa-etq">${esc(e)}</span>`).join('')}${RO ? '' : '<button class="btn btn-sm btn-outline-secondary py-0" data-etq title="Etiquetas del chat"><i class="bi bi-tag"></i></button>'}
+        <span class="wa-sp"></span>${RO ? '' : '<button class="btn btn-sm btn-outline-secondary py-0" data-nota title="Nota interna: solo la ve el equipo"><i class="bi bi-sticky"></i> Nota</button>'}
+        ${det.marketing && !RO ? `<button class="btn btn-sm btn-outline-success py-0" data-opo title="Crear una oportunidad en el embudo de Marketing"><i class="bi bi-bullseye"></i> Oportunidad</button><button class="btn btn-sm btn-outline-primary py-0" data-tar title="Crear una tarea de seguimiento en Marketing"><i class="bi bi-check2-square"></i> Tarea</button>` : ''}
+        ${cr ? [...cr.oportunidades.map((o) => `<span class="wa-etq" style="background:rgba(25,135,84,.15);color:#198754" title="Oportunidad: ${esc(o.stage)}"><i class="bi bi-bullseye"></i> ${esc(o.title)}${o.value ? ` · $${Number(o.value).toLocaleString('es-CO')}` : ''}</span>`), ...cr.tareas.map((t) => `<span class="wa-etq" style="background:rgba(245,158,11,.18);color:#b45309" title="Tarea pendiente"><i class="bi bi-check2-square"></i> ${esc(t.title)}${t.due_date ? ` · ${esc(t.due_date)}` : ''}</span>`)].join('') : ''}`;
       const av = $('[data-aviso]', cont);
       const rojo = c.atencion ? `<div class="alert alert-danger small m-2 py-2 d-flex flex-wrap gap-2 align-items-center"><span><i class="bi bi-exclamation-triangle-fill me-1"></i><b>${c.atencion === 'no_sabe' ? 'El agente no supo responder.' : 'El cliente pidió hablar con un asesor.'}</b> Una persona debe atender este chat.</span>${RO ? '' : '<button class="btn btn-sm btn-outline-danger ms-auto" data-ok>Ya lo atendí</button>'}</div>` : '';
       const cita = c.cita ? `<div class="alert alert-info small m-2 py-2 d-flex flex-wrap gap-2 align-items-center"><span><i class="bi bi-calendar-check me-1"></i><b>Cita agendada:</b> ${esc(c.cita.etiqueta)} (hora de Colombia)${c.cita.link ? ` · <a href="${esc(c.cita.link)}" target="_blank" rel="noopener">Enlace de Meet</a>` : ''}</span>${RO ? '' : '<button class="btn btn-sm btn-outline-danger ms-auto" data-cancel-cita>Cancelar cita</button>'}</div>` : '';
@@ -236,7 +246,7 @@ DW.ready.then((me) => {
     };
     function pintarMensajes(baja) {
       const log = $('[data-log]', cont), abajo = baja || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-      log.innerHTML = det.mensajes.map((m) => `<div class="wa-m ${m.rol === 'humano' ? 'me' : m.rol === 'assistant' ? 'ia' : ''}">${m.tipo ? medio(m) : esc(m.contenido)}<small>${m.rol === 'assistant' ? 'Agente IA · ' : m.rol === 'humano' ? 'Equipo · ' : ''}${esc(horaLarga(m.ts))}${m.estado && m.estado !== 'enviado' ? ` · ${m.estado === 'sin_clave' ? 'sin clave API' : 'no se envió'}` : ''}</small></div>`).join('') || '<div class="wa-vacio">Sin mensajes.</div>';
+      log.innerHTML = [...det.mensajes, ...det.notas.map((n) => ({ ...n, rol: 'nota' }))].sort((a, b) => a.ts - b.ts).map((m) => m.rol === 'nota' ? `<div class="wa-m nota"><i class="bi bi-sticky me-1"></i>${esc(m.texto)}<small>Nota interna · ${esc(m.autor_nombre || 'Equipo')} · ${esc(horaLarga(m.ts))}${RO ? '' : ` · <a href="#" data-delnota="${m.id}">Borrar</a>`}</small></div>` : `<div class="wa-m ${m.rol === 'humano' ? 'me' : m.rol === 'assistant' ? 'ia' : ''}">${m.tipo ? medio(m) : esc(m.contenido)}<small>${m.rol === 'assistant' ? 'Agente IA · ' : m.rol === 'humano' ? 'Equipo · ' : ''}${esc(horaLarga(m.ts))}${m.estado && m.estado !== 'enviado' ? ` · ${m.estado === 'sin_clave' ? 'sin clave API' : 'no se envió'}` : ''}</small></div>`).join('') || '<div class="wa-vacio">Sin mensajes.</div>';
       if (abajo) log.scrollTop = log.scrollHeight;
     }
     const movil = () => matchMedia('(max-width:767px)').matches;
@@ -244,6 +254,19 @@ DW.ready.then((me) => {
     async function abrir(id) { sel = id; det = null; firma = ''; box.classList.add('abierto'); cabeza(true); await cargarChat('estructura'); try { await api(`${B}/chats/${id}/leer`, { method: 'POST' }); } catch (_) {} cargarLista(); }
 
     // Elegir qué agente atiende un chat: los de su bandeja y los de todas las bandejas
+    // Formulario corto en una ventana: campos = [nombre, etiqueta, valor, atributos]
+    function pedir(titulo, ayuda, campos, ok) {
+      const { el: mo, m: mm } = modal(`${cab(titulo)}<form class="modal-body d-grid gap-3"><div class="small text-body-secondary">${esc(ayuda)}</div>${campos.map(([n, l, v, x]) => campo(n, l, v, x)).join('')}<button class="btn btn-primary">Guardar</button></form>`);
+      const f = $('form', mo); f.onsubmit = async (e) => { e.preventDefault(); f.querySelector('button').disabled = true; try { await ok(f); mm.hide(); await cargarChat(true); cargarLista(); } catch (x) { toast(x.message, false); f.querySelector('button').disabled = false; } };
+    }
+    function elegirResponsable() {
+      const actual = det.chat.responsable || '';
+      const { el: mo, m: mm } = modal(`${cab('Responsable del chat')}<div class="modal-body d-grid gap-2" ${SCROLL}>${[{ email: '', nombre: 'Sin responsable' }, ...det.equipo].map((p) => `<button type="button" class="btn ${p.email === actual ? 'btn-primary' : 'btn-outline-secondary'} text-start" data-p="${esc(p.email)}">${esc(p.nombre || p.email)}${p.nombre && p.email ? `<div class="small opacity-75">${esc(p.email)}</div>` : ''}</button>`).join('')}</div>`);
+      mo.onclick = async (e) => { const b = e.target.closest('[data-p]'); if (!b) return; try { await api(`${B}/chats/${sel}`, { method: 'PATCH', body: { responsable: b.dataset.p } }); mm.hide(); toast(b.dataset.p ? 'Chat asignado' : 'Chat sin responsable'); await cargarChat(true); cargarLista(); } catch (x) { toast(x.message, false); } };
+    }
+    function editarEtiquetas() {
+      pedir('Etiquetas del chat', 'Sepáralas con coma (máximo 8). Sirven para filtrar la lista.', [['etq', 'Etiquetas', (det.chat.etiquetas || []).join(', '), 'maxlength="300" placeholder="vip, cotización, reclamo" list="wa-etqs"']], async (f) => { await api(`${B}/chats/${sel}`, { method: 'PATCH', body: { etiquetas: f.etq.value.split(',').map((x) => x.trim()).filter(Boolean) } }); toast('Etiquetas guardadas'); try { etiquetas = (await api(`${B}/etiquetas`)).rows; } catch (_) {} });
+    }
     async function elegirAgente(chat) {
       try { agentes = (await api(`${B}/agentes`)).rows; } catch (_) {}
       const ops = agentes.filter((a) => !(a.bandejas || []).length || a.bandejas.includes(chat.bandeja_id));
@@ -277,7 +300,7 @@ DW.ready.then((me) => {
       if (ag) { e.stopPropagation(); const c = items.find((x) => x.id === +ag.dataset.ag); if (c) elegirAgente(c); return; }
       const b = e.target.closest('[data-id]'); if (b) abrir(+b.dataset.id);
     };
-    $('[data-fil]', el).onchange = (e) => { const s = e.target.closest('[data-fb]'); if (s) { filtroB = s.value; cargarLista(); } };
+    $('[data-fil]', el).onchange = (e) => { const s = e.target.closest('[data-fb]'), r = e.target.closest('[data-fr]'), t = e.target.closest('[data-fe]'); if (s) { filtroB = s.value; cargarLista(); } if (r) { filtroR = r.value; cargarLista(); } if (t) { filtroE = t.value; cargarLista(); } };
     $('[data-q]', el).oninput = (e) => { clearTimeout(el._t); el._t = setTimeout(() => { q = e.target.value.trim(); cargarLista(); }, 300); };
     $('[data-fil]', el).onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filtro = b.dataset.f; el.querySelectorAll('[data-f]').forEach((x) => x.classList.toggle('active', x === b)); cargarLista(); };
     cont.onclick = async (e) => {
@@ -297,6 +320,13 @@ DW.ready.then((me) => {
         try { const r = await api(`${B}/chats/${sel}/responder-ia`, { method: 'POST', body: {} }); toast(r.enviado ? 'La IA respondió' : 'La IA redactó la respuesta pero no se pudo enviar (revisa la bandeja)', !!r.enviado); await cargarChat(true); cargarLista(); } catch (x) { toast(x.message, false); }
         b.disabled = false; return;
       }
+      const dn = e.target.closest('[data-delnota]');
+      if (dn) { e.preventDefault(); try { await api(`${B}/chats/${sel}/notas/${dn.dataset.delnota}`, { method: 'DELETE' }); await cargarChat(true); } catch (x) { toast(x.message, false); } return; }
+      if (e.target.closest('[data-resp]')) return elegirResponsable();
+      if (e.target.closest('[data-etq]')) return editarEtiquetas();
+      if (e.target.closest('[data-nota]')) return pedir('Nota interna', 'Solo la ve el equipo; no se envía a la persona.', [['texto', 'Nota', '', 'maxlength="2000" required']], async (f) => { await api(`${B}/chats/${sel}/notas`, { method: 'POST', body: { texto: f.texto.value } }); toast('Nota guardada'); });
+      if (e.target.closest('[data-opo]')) return pedir('Nueva oportunidad', 'Se crea en el embudo de Marketing, ligada al contacto de este chat.', [['titulo', 'Título', `Oportunidad: ${det.chat.nombre || det.chat.contacto}`, 'maxlength="120"'], ['valor', 'Valor estimado (opcional)', '', 'type="number" min="0" step="1000"']], async (f) => { await api(`${B}/chats/${sel}/oportunidad`, { method: 'POST', body: { titulo: f.titulo.value, valor: f.valor.value } }); toast('Oportunidad creada en Marketing'); });
+      if (e.target.closest('[data-tar]')) return pedir('Nueva tarea', 'Una tarea de seguimiento en Marketing, ligada al contacto de este chat.', [['titulo', 'Qué hay que hacer', '', 'maxlength="160" required'], ['para', 'Para el día', new Date().toISOString().slice(0, 10), 'type="date"']], async (f) => { await api(`${B}/chats/${sel}/tarea`, { method: 'POST', body: { titulo: f.titulo.value, para: f.para.value } }); toast('Tarea creada en Marketing'); });
       if (e.target.closest('[data-plt]')) return insertarPlantilla();
       if (e.target.closest('[data-cancel-cita]')) {
         if (!(await confirm({ title: '¿Cancelar la cita?', text: 'Se elimina del Calendar y Google le avisa por correo a la persona.', ok: 'Cancelar cita' }))) return;

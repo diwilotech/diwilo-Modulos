@@ -43,6 +43,22 @@ export default async function ({ check, diwilo, newBusiness, newMember, APP }) {
   await A.app(`${X}/chats/${chA.id}/leer`, { method: 'POST' });
   check('Mensajes: marcar como leído pone los no leídos en cero', (await chats()).find((x) => x.id === chA.id).no_leidos === 0);
 
+  /* ---------- CRM: responsable, etiquetas, notas ---------- */
+  const eq = (await A.app(`${X}/equipo`)).data.equipo;
+  const prc = await A.app(`${X}/chats/${chA.id}`, { method: 'PATCH', body: { responsable: eq[0]?.email, etiquetas: ['VIP', 'vip', ' cotización '] } });
+  const dCrm = (await A.app(`${X}/chats/${chA.id}`)).data;
+  check('Mensajes: asigna responsable y etiquetas (sin repetir ni espacios)', prc.status === 200 && eq.length > 0 && dCrm.chat.responsable === eq[0].email && dCrm.chat.etiquetas.join('|') === 'VIP|vip|cotización');
+  check('Mensajes: no asigna a quien no es del equipo', (await A.app(`${X}/chats/${chA.id}`, { method: 'PATCH', body: { responsable: 'nadie@x.com' } })).status === 400);
+  check('Mensajes: filtra por responsable y por etiqueta', (await chats(A, '?responsable=yo')).length + (await chats(A, '?responsable=ninguno')).length === (await chats()).length && (await chats(A, '?etiqueta=cotización')).length === 1 && (await chats(A, '?etiqueta=otra')).length === 0);
+  const nt = await A.app(`${X}/chats/${chA.id}/notas`, { method: 'POST', body: { texto: 'Pidió descuento' } });
+  check('Mensajes: la nota interna queda en el chat y no entra a los mensajes', nt.status === 200 && (await A.app(`${X}/chats/${chA.id}`)).data.notas.length === 1 && !(await A.app(`${X}/chats/${chA.id}`)).data.mensajes.some((m) => /descuento/.test(m.contenido)));
+  check('Mensajes: se borra la nota', (await A.app(`${X}/chats/${chA.id}/notas/${nt.data.id}`, { method: 'DELETE' })).status === 200 && (await A.app(`${X}/chats/${chA.id}`)).data.notas.length === 0);
+  const tarC = await A.app(`${X}/chats/${chA.id}/tarea`, { method: 'POST', body: { titulo: 'Llamar a Ana' } });
+  const opoC = await A.app(`${X}/chats/${chA.id}/oportunidad`, { method: 'POST', body: { titulo: 'Plan anual', valor: 500000 } });
+  const crmA = (await A.app(`${X}/chats/${chA.id}`)).data.crm;
+  check('Mensajes: crea tarea y oportunidad en Marketing ligadas al contacto del chat y el chat las muestra', tarC.status === 200 && opoC.status === 200 && crmA.tareas.some((t) => t.title === 'Llamar a Ana') && crmA.oportunidades.some((o) => o.title === 'Plan anual' && o.value === 500000));
+  check('Mensajes: la tarea pide un título', (await A.app(`${X}/chats/${chA.id}/tarea`, { method: 'POST', body: { titulo: '' } })).status === 400);
+
   /* ---------- Instagram y Messenger por la misma URL ---------- */
   await hook(url, social('page', '5550001', 'm_1', 'psid42', 'Hola desde Messenger'));
   await hook(url, social('instagram', '7770001', 'ig_1', 'igsid42', 'Hola desde Instagram'));

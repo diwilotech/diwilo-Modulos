@@ -1,5 +1,12 @@
 # WhatsApp — cambios
 
+## 3.16.0 — Mensajes como CRM (estilo Kommo)
+- **Responsable del chat:** se asigna a una persona del equipo; filtros «Mis chats», «Sin asignar» o por persona (`PATCH /chats/:id` `responsable`, `GET /equipo`).
+- **Etiquetas** libres por chat (máx. 8) con filtro en la lista (`etiquetas`, `GET /etiquetas`).
+- **Notas internas** dentro del hilo, solo para el equipo (`POST/DELETE /chats/:id/notas`).
+- **Integración con Marketing:** crear una oportunidad (embudo) o una tarea de seguimiento ligadas al contacto del chat (`POST /chats/:id/oportunidad|tarea`); el chat muestra las oportunidades y tareas abiertas del contacto.
+- IA: `asignar_responsable` y `agregar_nota`. Migración `0048_mensajes_crm.sql`.
+
 ## 3.15.0 — Embudo de chats y exportar
 - Nueva vista «Embudo»: los chats en tres etapas (esperan a una persona · atiende la IA · respondidos); arrastrar un chat lo marca atendido o enciende/apaga la IA.
 - Exportar a CSV la lista de chats (`GET /api/whatsapp/exportar`) y cada conversación (`GET /api/whatsapp/chats/:id/exportar`), con bitácora.

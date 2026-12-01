@@ -112,6 +112,38 @@ export default [
     },
   },
   {
+    name: 'whatsapp.asignar_responsable', modulo: 'whatsapp', rol: 'staff', tipo: 'escritura',
+    description: 'Asigna un chat a una persona del equipo (correo) para que lo atienda; con correo vacío lo deja sin responsable. Puede añadir etiquetas (lista, máximo 8; reemplaza las actuales).',
+    inputSchema: S({ chat_id: { type: 'number' }, correo: { type: 'string' }, etiquetas: { type: 'array', items: { type: 'string' } } }, ['chat_id']),
+    run: async (c, a) => {
+      const ch = await one(c.env, 'SELECT id FROM wa_conversaciones WHERE id = ? AND business_id = ?', Number(a.chat_id), c.businessId);
+      if (!ch) throw new HttpError(404, 'No encontré ese chat');
+      const set = [], args = [];
+      if (a.correo !== undefined) {
+        const mail = String(a.correo || '').trim().toLowerCase();
+        const p = mail ? (Array.isArray(c.ctx?.equipo) ? c.ctx.equipo : []).find((x) => String(x.email || '').toLowerCase() === mail) : null;
+        if (mail && !p) throw new HttpError(400, 'Esa persona no está en el equipo');
+        set.push('responsable = ?', 'responsable_nombre = ?'); args.push(mail || null, mail ? (p.nombre || p.name || mail) : null);
+      }
+      if (Array.isArray(a.etiquetas)) { set.push('etiquetas = ?'); args.push(JSON.stringify([...new Set(a.etiquetas.map((e) => String(e || '').trim().slice(0, 24)).filter(Boolean))].slice(0, 8))); }
+      if (!set.length) throw new HttpError(400, 'Indica correo o etiquetas');
+      await c.env.DB.prepare(`UPDATE wa_conversaciones SET ${set.join(', ')} WHERE id = ? AND business_id = ?`).bind(...args, ch.id, c.businessId).run();
+      return { ok: true };
+    },
+  },
+  {
+    name: 'whatsapp.agregar_nota', modulo: 'whatsapp', rol: 'staff', tipo: 'escritura',
+    description: 'Deja una nota interna en un chat (solo la ve el equipo, no se envía a la persona).',
+    inputSchema: S({ chat_id: { type: 'number' }, texto: { type: 'string' } }, ['chat_id', 'texto']),
+    run: async (c, a) => {
+      const t = String(a.texto || '').trim().slice(0, 2000);
+      if (!t) throw new HttpError(400, 'Escribe la nota');
+      if (!(await one(c.env, 'SELECT 1 FROM wa_conversaciones WHERE id = ? AND business_id = ?', Number(a.chat_id), c.businessId))) throw new HttpError(404, 'No encontré ese chat');
+      await c.env.DB.prepare('INSERT INTO wa_notas (business_id, conversacion_id, ts, autor, autor_nombre, texto) VALUES (?, ?, ?, ?, ?, ?)').bind(c.businessId, Number(a.chat_id), Date.now(), String(c.ctx?.user?.email || '') || null, c.ctx?.user?.name || 'IA', t).run();
+      return { ok: true };
+    },
+  },
+  {
     name: 'whatsapp.asignar_agente_al_chat', modulo: 'whatsapp', rol: 'staff', tipo: 'escritura',
     description: 'Elige qué agente de IA atiende un chat (agente_id de ver_bandejas). Con agente_id 0 el chat queda sin agente.',
     inputSchema: S({ chat_id: { type: 'number' }, agente_id: { type: 'number' } }, ['chat_id', 'agente_id']),
