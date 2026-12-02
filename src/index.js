@@ -21,6 +21,7 @@
 //   purge(app, businessIds)           borra los datos de negocios que la app ya borró
 // Tareas diarias (cron): gastos recurrentes de Finanzas y automatizaciones de Marketing de todos los negocios.
 import { WorkerEntrypoint } from 'cloudflare:workers';
+import { listar as listarCred, leer as leerCred, guardar as guardarCred, uso as usoCred } from './lib/credenciales.js';
 import { Router } from './router.js';
 import { HttpError } from './lib/http.js';
 import { authorize, checkCtx, syncOrg, orgId, ctxDeOrg } from './lib/contexto.js';
@@ -40,7 +41,7 @@ import { emitirInicio } from './lib/inicio.js';
 import { empujarTablero, refrescarTablero, moduloDeRuta } from './lib/tablero.js';
 import { servirMedia } from './modulos/whatsapp/media.js';
 import { recibirCorreo, sincronizarCorreos } from './modulos/whatsapp/correo.js';
-import { completarConexion, GoogleError } from './modulos/whatsapp/google.js';
+import { completarConexion, GoogleError, guardarCredenciales } from './modulos/whatsapp/google.js';
 
 const router = new Router();
 for (const m of MODULOS) m.api.routes(router);
@@ -196,6 +197,17 @@ export class Modulos extends WorkerEntrypoint {
     this.#empujarMensajes(org);
     return { ok: true, respuesta, chat_id: reg.chat_id };
   }
+
+  // Credenciales de ingreso de la plataforma (Google, Facebook…): solo las usa Diwilo Admin → Credenciales y su «Iniciar con Google».
+  credencialesListar() { return listarCred(this.env); }
+  async credencialesGuardar(proveedor, entrada) {
+    try {
+      const c = leerCred(proveedor, entrada);
+      if (proveedor === 'google') { const r = await guardarCredenciales(this.env, c); return { ok: true, cuentas_conservadas: !!r.cuentasConservadas }; }
+      await guardarCred(this.env, proveedor, c); return { ok: true };
+    } catch (e) { return { ok: false, error: e.message || 'No se pudo guardar' }; }
+  }
+  credencialesUso(proveedor) { return usoCred(this.env, proveedor); }
 
   // Vuelta de Google tras «Conectar con Google»: la app entrega aquí { query, redirect } y muestra la página que devuelve. { status, html }
   async googleCallback(query = '') {

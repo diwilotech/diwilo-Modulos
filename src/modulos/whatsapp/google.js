@@ -2,6 +2,7 @@
 // El equipo sube el JSON de credenciales del cliente OAuth de Google Cloud, conecta su cuenta y el módulo guarda el token permanente cifrado.
 import { all, one, now } from '../../lib/crud.js';
 import { cifrarClave, descifrarClave } from '../../lib/ia.js';
+import { guardar as guardarCred } from '../../lib/credenciales.js';
 
 export const SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/gmail.send', 'https://www.googleapis.com/auth/gmail.readonly', 'https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/calendar.freebusy'];
 const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -19,15 +20,13 @@ export function leerCredenciales(entrada) {
   return { client_id: id, client_secret: secreto };
 }
 // Credenciales del cliente OAuth de Google: son de Diwilo (una sola app para todos los negocios). Solo Diwilo las sube.
-export const credencialesPlataforma = (env) => one(env, 'SELECT * FROM wa_google_plataforma WHERE id = 1');
+// Desde la migración 0051 viven en plataforma_credenciales (Diwilo Admin → Credenciales); misma forma que antes (client_id, secreto_cifrado)
+export const credencialesPlataforma = (env) => one(env, "SELECT client_id, secreto_cifrado, updated_at FROM plataforma_credenciales WHERE proveedor = 'google'");
 export const redirectCentral = (env) => `${env.SITIO_DIWILO || 'https://diwilo.com'}/google/callback`;
 export async function guardarCredenciales(env, { client_id, client_secret }) {
-  if (!env.CLAVES_KEK) throw new GoogleError('Falta configurar CLAVES_KEK en Diwilo Modulos para guardar claves de forma segura', 500);
-  const t = now(), cif = await cifrarClave(env, client_secret), previo = await credencialesPlataforma(env);
-  await env.DB.prepare(`INSERT INTO wa_google_plataforma (id, client_id, secreto_cifrado, updated_at) VALUES (1, ?, ?, ?)
-    ON CONFLICT (id) DO UPDATE SET client_id = excluded.client_id, secreto_cifrado = excluded.secreto_cifrado, updated_at = excluded.updated_at`).bind(client_id, cif, t).run();
+  let r; try { r = await guardarCred(env, 'google', { client_id, client_secret }); } catch (e) { throw new GoogleError(e.message, e.status); }
   // Mismo cliente: las cuentas vinculadas siguen valiendo. Otro cliente: los permisos eran de otro y todos los negocios deben volver a vincular sus cuentas.
-  if (previo && previo.client_id === client_id) return { cuentasConservadas: true };
+  if (r.mismoCliente) return { cuentasConservadas: true };
   await env.DB.prepare('DELETE FROM wa_google_cuentas').run();
   await env.DB.prepare('UPDATE wa_google SET cuenta_gmail = NULL, cuenta_calendario = NULL, estado = NULL, estado_exp = NULL').run();
   cacheTokens.clear();
