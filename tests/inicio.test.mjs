@@ -14,6 +14,8 @@ export default async function ({ check, newBusiness }) {
   check('Inicio: otro negocio no ve los movimientos de este (aislamiento)', (await B.app('/api/dashboard/figura')).data.movimientos.length === 0);
   const todas = Object.entries(LINEAS).map(([k, l]) => [k, escena(l)]);
   check('Inicio: las figuras de todas las líneas tienen 10–25 piezas y ninguna se atraviesa', todas.every(([, p]) => p.length >= 10 && p.length <= 25 && auditar(p).length === 0), JSON.stringify(todas.map(([k, p]) => [k, p.length, auditar(p)])));
+  const edif = (n, pisos, porPiso) => ({ torres: Array.from({ length: n }, (_, i) => ({ nombre: `Torre ${i + 1}`, pisos: Array.from({ length: pisos }, () => Array(porPiso).fill('ok')) })) });
+  check('Inicio: el edificio real (1 a 3 torres) entra en la figura de propiedad horizontal sin atravesar piezas', [edif(1, 9, 4), edif(3, 20, 6)].every((e) => { const p = escena(LINEAS.propiedad, e); return p.some((x) => x.ventanas) && auditar(p).length === 0; }));
   check('Inicio: cada flujo de la figura une etapas que existen', Object.values(LINEAS).every((l) => Object.values(l.flujos).every(([d, a]) => l.nodos.some((n) => n.id === d) && l.nodos.some((n) => n.id === a)) && l.nodos.some((n) => n.id === l.luz)));
   // Agentes por módulo: solo actividad real del negocio, sin datos de ejemplo, y aislada por negocio
   const g0 = await A.app('/api/dashboard/agentes');

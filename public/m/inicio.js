@@ -77,12 +77,38 @@ export function ordenar(cam, piezas) {
  * Dibuja piezas de atrás hacia delante. pieza = { id, g:{x,y,w,d,z,h}, etiqueta?, nodo? }.
  * Si nodo=true la pieza es un botón (tabindex, aria-label) que el shell enlaza al módulo.
  */
+/**
+ * Ventanas de una torre: una por unidad, piso por piso (abajo → arriba), repartidas en las dos caras que se ven.
+ * pisos: [[estado, …], …] con estado 'ok' (ocupada), 'vacia' o 'mora'.
+ */
+export function ventanas(cam, g, pisos) {
+  const caras = [ // cara visible: origen, dirección a lo largo y largo
+    { n: [0, 1], o: [g.x, g.y + g.d], dir: [1, 0], L: g.w },
+    { n: [1, 0], o: [g.x + g.w, g.y + g.d], dir: [0, -1], L: g.d },
+  ].filter((c) => c.n[0] * cam.ca + c.n[1] * cam.sa > 0.001);
+  if (!caras.length || !pisos.length) return '';
+  const z0 = g.z ?? 0, alto = g.h - 0.3, fh = alto / pisos.length;
+  let out = '';
+  pisos.forEach((piso, i) => {
+    const partes = caras.length === 1 ? [piso] : [piso.slice(0, Math.ceil(piso.length / 2)), piso.slice(Math.ceil(piso.length / 2))];
+    partes.forEach((estados, k) => {
+      const c = caras[k], slot = c.L / Math.max(estados.length, 1), ww = Math.min(slot * 0.58, 0.7), wh = Math.min(fh * 0.56, 0.5);
+      const zb = z0 + 0.15 + i * fh + (fh - wh) / 2;
+      estados.forEach((e, j) => {
+        const a = (j + 0.5) * slot - ww / 2, b = a + ww, P = (t, z) => cam.p(c.o[0] + c.dir[0] * t, c.o[1] + c.dir[1] * t, z);
+        out += `<path d="${path([P(a, zb), P(b, zb), P(b, zb + wh), P(a, zb + wh)])}" class="iso-win${e === 'ok' ? '' : ' ' + e}"/>`;
+      });
+    });
+  });
+  return out;
+}
+
 export function svg(cam, piezas, { width, height, titulo = '' }) {
   const orden = ordenar(cam, piezas);
   const cuerpo = orden.map((pz) => {
-    const caras = box(cam, pz.g).map((c) => `<path d="${path(c.pts)}" class="iso-${c.tone}"/>`).join('');
+    const caras = box(cam, pz.g).map((c) => `<path d="${path(c.pts)}" class="iso-${c.tone}"/>`).join('') + (pz.ventanas ? ventanas(cam, pz.g, pz.ventanas) : '');
     const attr = pz.nodo
-      ? ` data-nodo="${pz.id}" role="button" tabindex="0" aria-label="${(pz.etiqueta || pz.id).replace(/"/g, '')}"` : '';
+      ? ` data-nodo="${pz.nodoDe || pz.id}" role="button" tabindex="0" aria-label="${(pz.etiqueta || pz.id).replace(/"/g, '')}"` : '';
     return `<g${attr}>${caras}</g>`;
   }).join('');
   return `<svg class="dw-iso" viewBox="0 0 ${width} ${height}" width="100%" role="group" aria-label="${titulo.replace(/"/g, '')}">${cuerpo}</svg>`;
@@ -114,6 +140,10 @@ export const ISO_CSS = `
 .dw-iso [data-nodo]{cursor:pointer;outline:none}.dw-iso [data-nodo]:focus-visible path,.dw-iso [data-nodo]:hover path{stroke:var(--bs-body-color);stroke-width:1.4}
 .dw-iso [data-apagado] path{filter:grayscale(1);opacity:.45}
 .dw-iso .iso-paquete rect{fill:var(--bs-warning);stroke:var(--iso-line)}
+.dw-iso path.iso-win{fill:color-mix(in srgb,var(--bs-warning) 75%,#fff);stroke:color-mix(in srgb,var(--bs-primary) 60%,#000);stroke-width:.4}
+.dw-iso path.iso-win.vacia{fill:color-mix(in srgb,var(--bs-primary) 45%,#000)}.dw-iso path.iso-win.mora{fill:var(--bs-danger)}
+.dw-isol{display:inline-block;width:.7em;height:.8em;border-radius:2px;vertical-align:-.05em;background:color-mix(in srgb,var(--bs-warning) 75%,#fff);border:1px solid var(--iso-line,#8888)}
+.dw-isol.vacia{background:color-mix(in srgb,var(--bs-primary) 45%,#000)}.dw-isol.mora{background:var(--bs-danger)}
 @media (prefers-reduced-motion:reduce){.dw-iso *{animation:none!important;transition:none!important}}`;
 
 /* ---------- Figuras por línea ---------- */
@@ -147,13 +177,25 @@ export const LINEAS = {
 };
 
 /** Arma las piezas de una línea: base, cinta, brazos y un nodo por etapa (alternados a ambos lados). Toda pieza descansa sobre otra. */
-export function escena(linea) {
+export function escena(linea, edificio = null) {
   const N = linea.nodos.length, L = N * 2.4 + 1.4, piezas = [];
+  const torres = (edificio?.torres || []).filter((t) => t.pisos?.length).slice(0, 3);
   piezas.push({ id: 'base', g: { x: 0, y: 0, w: L, d: 9, z: 0, h: 1 } });
   piezas.push({ id: 'cinta', g: { x: 0.5, y: 3.6, w: L - 1, d: 1.8, z: 1, h: 0.5 } });
   linea.nodos.forEach((n, i) => {
     const arriba = i % 2 === 0, x = 0.5 + i * 2.4, y = arriba ? 0 : 6, h = n.id === linea.luz ? 2.8 : 2.2;
     piezas.push({ id: `brazo-${n.id}`, g: { x: x + 1, y: arriba ? 3 : 5.4, w: 1, d: 0.6, z: 1, h: 0.35 } });
+    if (n.id === 'unidades' && torres.length) {
+      // El edificio real: una torre por torre del conjunto, alta según sus pisos, con una ventana por unidad
+      const T = torres.length, gap = 0.3, tw = T === 1 ? 2.4 : (3 - gap * (T - 1)) / T;
+      torres.forEach((t, k) => {
+        const th = Math.min(8, Math.max(2.2, t.pisos.length * 0.62)), tx = T === 1 ? x + 0.3 : x + k * (tw + gap);
+        const g = { x: tx, y: y + 0.4, w: tw, d: 2.6, z: 1, h: th };
+        piezas.push({ id: k ? `torre-${k}` : n.id, nodo: true, nodoDe: n.id, etiqueta: `${n.etiqueta}: ${t.nombre || 'Torre'}`, ventanas: t.pisos, g });
+        if (!k) piezas.push({ id: `placa-${n.id}`, g: { x: tx + 0.3, y: y + 0.7, w: tw - 0.6, d: 2, z: 1 + th, h: 0.3 } });
+      });
+      return;
+    }
     piezas.push({ id: n.id, nodo: true, etiqueta: n.etiqueta, g: { x, y, w: 3, d: 3, z: 1, h } });
     piezas.push({ id: `placa-${n.id}`, g: { x: x + 0.5, y: y + 0.5, w: 2, d: 2, z: 1 + h, h: 0.3 } });
   });
@@ -172,16 +214,16 @@ export function ajustar(piezas, W = 360) {
  * Pinta la figura en `host`. opts: { linea, valores: {nodoId: texto|null}, activos: Set de nodoId, ir(ruta), movimientos: [{de, a}] }.
  * Devuelve { actualizar(valores, activos), mover(de, a), parar() }.
  */
-export function montar(host, { linea, valores = {}, activos = new Set(), ir = () => {} }) {
+export function montar(host, { linea, valores = {}, activos = new Set(), ir = () => {}, edificio = null }) {
   const def = LINEAS[linea];
   if (!def) return null;
   if (!document.getElementById('dw-iso-css')) { const st = document.createElement('style'); st.id = 'dw-iso-css'; st.textContent = ISO_CSS + `
 .dw-isob{display:grid;gap:10px}.dw-iso text{font:600 11px system-ui,sans-serif;fill:var(--bs-body-color);paint-order:stroke;stroke:var(--bs-body-bg);stroke-width:3px;text-anchor:middle;pointer-events:none}
 .dw-iso text.n{font-size:13px;font-weight:800}.dw-iso [data-luz] path{filter:brightness(1.22) saturate(1.15)}.dw-isoc{font-size:.9rem}`; document.head.appendChild(st); }
-  const piezas = escena(def), problemas = auditar(piezas);
+  const piezas = escena(def, edificio), problemas = auditar(piezas);
   if (problemas.length) { console.warn('inicio: figura con piezas que se atraviesan', problemas); return null; }
   const { cam, width, height } = ajustar(piezas);
-  host.innerHTML = `<div class="dw-isob"><div data-fig></div><div class="dw-isoc text-body-secondary" data-info aria-live="polite">${def.frase}</div></div>`;
+  host.innerHTML = `<div class="dw-isob"><div data-fig></div><div class="dw-isoc text-body-secondary" data-info aria-live="polite">${edificio?.torres?.length ? `${def.frase} Cada ventana es una unidad: <span class="dw-isol"></span> ocupada · <span class="dw-isol vacia"></span> vacía · <span class="dw-isol mora"></span> en mora.` : def.frase}</div></div>`;
   const fig = host.querySelector('[data-fig]'), info = host.querySelector('[data-info]');
   fig.innerHTML = svg(cam, piezas, { width, height, titulo: `Así funciona tu negocio: ${def.nombre}` });
   const el = fig.querySelector('svg'), pos = (id) => encima(cam, piezas.find((p) => p.id === id).g);
@@ -189,9 +231,11 @@ export function montar(host, { linea, valores = {}, activos = new Set(), ir = ()
   function pintarDatos() {
     el.querySelectorAll('text').forEach((t) => t.remove());
     for (const n of def.nodos) {
-      const g = el.querySelector(`[data-nodo="${n.id}"]`), [px, py] = pos(`placa-${n.id}`), on = act.has(n.id);
-      g.toggleAttribute('data-apagado', !on); g.toggleAttribute('data-luz', on && n.id === def.luz);
-      g.setAttribute('aria-label', `${n.etiqueta}${on && vals[n.id] != null ? `: ${vals[n.id]}` : on ? '' : ' (apagado)'}`);
+      const [px, py] = pos(`placa-${n.id}`), on = act.has(n.id);
+      el.querySelectorAll(`[data-nodo="${n.id}"]`).forEach((g) => {
+        g.toggleAttribute('data-apagado', !on); g.toggleAttribute('data-luz', on && n.id === def.luz);
+        g.setAttribute('aria-label', `${n.etiqueta}${on && vals[n.id] != null ? `: ${vals[n.id]}` : on ? '' : ' (apagado)'}`);
+      });
       const v = document.createElementNS('http://www.w3.org/2000/svg', 'text'), t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
       v.setAttribute('class', 'n'); v.setAttribute('x', px); v.setAttribute('y', py - 5); v.textContent = on && vals[n.id] != null ? String(vals[n.id]).slice(0, 12) : '';
       t.setAttribute('x', px); t.setAttribute('y', py - 19); t.textContent = n.etiqueta;

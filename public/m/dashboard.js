@@ -101,7 +101,9 @@ DW.ready.then((me) => {
         else if (n.api) { if (mods && !mods.has(n.modulo)) return; try { const d = await api(n.api); activos.add(n.id); valores[n.id] = d.valor; } catch { /* módulo apagado o sin permiso */ } }
         else if (n.valor && propios && propios[n.id] != null) { activos.add(n.id); valores[n.id] = propios[n.id]; }
       }));
-      fig = K.montar(host, { linea: F.linea, valores, activos, ir });
+      // La app puede entregar su edificio real (Residentes: torres → pisos → una ventana por unidad)
+      const edificio = typeof window.DwInicioEdificio === 'function' ? await Promise.resolve(window.DwInicioEdificio()).catch(() => null) : null;
+      fig = K.montar(host, { linea: F.linea, valores, activos, ir, edificio });
       if (!fig) { host.closest('.dw-card').remove(); return; }
       figUltimo = Math.max(figUltimo, F.ultimo || 0);
       // Sin sondeo: el movimiento nuevo de la figura se ve al volver a abrir o enfocar Inicio (no se consulta cada 30 s)

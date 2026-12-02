@@ -1,5 +1,8 @@
 # Dashboard (`dashboard`) — cambios
 
+## 1.8.0 · 2026-12-01 · El edificio real en la figura
+- «Así funciona tu negocio» de propiedad horizontal dibuja el edificio del conjunto elegido en vez del bloque «Unidades»: una torre por torre (hasta 3), alta según sus pisos y con una ventana por unidad (ocupada, vacía o en mora). La app lo entrega con `window.DwInicioEdificio()` → `{ torres: [{ nombre, pisos: [[estado…]…] }] }`; sin él, la figura sigue igual.
+
 ## 1.7.0 · Inicio pasivo (los módulos empujan)
 - Inicio deja de llamar en vivo a Finanzas, Marketing y Mensajes: lee `dashboard_estado`, donde cada módulo deja sus indicadores y alertas (`empujarTablero`, `src/lib/tablero.js`). Se recalcula tras cada escritura del módulo (API y herramientas de IA), cuando entra un chat en Mensajes y cada día en el cron. Un módulo central sin estado se calcula una vez al abrir Inicio (autocorrectivo; sirve de relleno al desplegar).
 - RPC `Modulos.empujarTablero(ctx, modulo, { widgets, alertas })` para que una app empuje el estado de sus módulos PROPIOS. La respuesta de `GET /api/dashboard` no cambia: ningún frontend se toca.
