@@ -218,7 +218,7 @@ export function montar(host, { linea, valores = {}, activos = new Set(), ir = ()
   const def = LINEAS[linea];
   if (!def) return null;
   if (!document.getElementById('dw-iso-css')) { const st = document.createElement('style'); st.id = 'dw-iso-css'; st.textContent = ISO_CSS + `
-.dw-isob{display:grid;gap:10px}.dw-iso text{font:600 11px system-ui,sans-serif;fill:var(--bs-body-color);paint-order:stroke;stroke:var(--bs-body-bg);stroke-width:3px;text-anchor:middle;pointer-events:none}
+.dw-isob{display:grid;gap:10px;align-items:center}.dw-isob [data-fig]{display:flex;justify-content:center}.dw-iso{display:block;width:100%;max-width:560px;height:auto;max-height:min(62vh,460px)}@media (min-width:992px){.dw-isob{grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:24px}}.dw-iso text{font:600 11px system-ui,sans-serif;fill:var(--bs-body-color);paint-order:stroke;stroke:var(--bs-body-bg);stroke-width:3px;text-anchor:middle;pointer-events:none}
 .dw-iso text.n{font-size:13px;font-weight:800}.dw-iso [data-luz] path{filter:brightness(1.22) saturate(1.15)}.dw-isoc{font-size:.9rem}`; document.head.appendChild(st); }
   const piezas = escena(def, edificio), problemas = auditar(piezas);
   if (problemas.length) { console.warn('inicio: figura con piezas que se atraviesan', problemas); return null; }
