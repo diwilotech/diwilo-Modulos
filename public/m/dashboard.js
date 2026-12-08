@@ -71,7 +71,7 @@ DW.ready.then((me) => {
     .dsh-atajos{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
     .dsh-atajo{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;border-radius:14px;border:1px solid var(--bs-border-color);background:var(--bs-body-bg);color:inherit;text-decoration:none;font-size:.9rem;min-height:84px;justify-content:center}
     .dsh-atajo:hover{border-color:var(--dw-p,#6d28d9)}.dsh-atajo i{font-size:1.4rem;color:var(--dw-p,#6d28d9)}
-    .dsh-top{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px;align-items:stretch}.dsh-top:not(:has([data-inicio])){grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+    .dsh-top{display:grid;grid-template-columns:fit-content(620px) minmax(240px,1fr);gap:14px;align-items:stretch}.dsh-top:not(:has([data-inicio])){grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
     .dsh-top>.dw-card{margin:0}.dsh-lado{display:grid;gap:14px;grid-auto-rows:1fr}.dsh-top:not(:has([data-inicio])) .dsh-lado{display:contents}
     .dsh-lado .dv-kpi{height:100%}.dsh-agr .dv-kpi>.btn{grid-column:1/-1;justify-self:start;margin-top:8px}.dsh-agr.sel .dv-kpi:not(.on){opacity:.55}.dsh-agr .dv-kpi.off .btn{filter:none}
     @media(max-width:991.98px){.dsh-top{grid-template-columns:minmax(0,1fr)}.dsh-lado{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto}}
