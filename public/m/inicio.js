@@ -160,6 +160,7 @@ export const LINEAS = {
       { id: 'pago', etiqueta: 'Cuotas', modulo: 'cuotas', api: '/api/cuotas/resumen', ruta: '/staff/cuotas.html' }],
     flujos: { 'lead.nuevo': ['aspirante', 'mensajes'], 'chat.nuevo': ['mensajes', 'matricula'], 'matricula.creada': ['matricula', 'clase'], 'pago.recibido': ['clase', 'pago'] } },
   propiedad: { nombre: 'Propiedad horizontal', frase: 'Una cinta lleva cada solicitud del conjunto: del residente a la portería, la administración y la cartera.', luz: 'cartera',
+    nucleo: { nodo: 'unidades', frase: 'Tu conjunto en un vistazo.' }, // Inicio en versión pequeña: solo el corazón del negocio
     nodos: [
       { id: 'unidades', etiqueta: 'Unidades', modulo: 'conjuntos', valor: true, ruta: '/staff/conjuntos.html' },
       { id: 'mensajes', etiqueta: 'Mensajes', modulo: 'whatsapp', widget: 'whatsapp', ruta: '/staff/whatsapp.html' },
@@ -175,6 +176,25 @@ export const LINEAS = {
       { id: 'equipo', etiqueta: 'Nómina', modulo: 'nomina', widget: 'nomina', ruta: '/staff/nomina.html' }],
     flujos: { 'lead.nuevo': ['lead', 'mensajes'], 'chat.nuevo': ['mensajes', 'cobro'], 'pago.recibido': ['cobro', 'equipo'] } },
 };
+
+/** Versión pequeña: solo el núcleo del negocio (Residentes: las torres reales con una ventana por unidad) sobre una placa. */
+export function escenaNucleo(linea, edificio = null) {
+  const n = linea.nodos.find((x) => x.id === linea.nucleo.nodo), piezas = [];
+  const torres = (edificio?.torres || []).filter((t) => t.pisos?.length).slice(0, 3);
+  const T = Math.max(1, torres.length), gap = 0.35, tw = T === 1 ? 2.6 : 2.2, W = T * tw + (T - 1) * gap + 1;
+  piezas.push({ id: 'base', g: { x: 0, y: 0, w: W, d: 3.6, z: 0, h: 0.5 } });
+  if (!torres.length) {
+    piezas.push({ id: n.id, nodo: true, etiqueta: n.etiqueta, g: { x: 0.5, y: 0.5, w: tw, d: 2.6, z: 0.5, h: 2.6 } });
+    piezas.push({ id: `placa-${n.id}`, g: { x: 0.8, y: 0.8, w: tw - 0.6, d: 2, z: 3.1, h: 0.3 } });
+    return piezas;
+  }
+  torres.forEach((t, k) => {
+    const th = Math.min(8, Math.max(2.2, t.pisos.length * 0.62)), tx = 0.5 + k * (tw + gap);
+    piezas.push({ id: k ? `torre-${k}` : n.id, nodo: true, nodoDe: n.id, etiqueta: `${n.etiqueta}: ${t.nombre || 'Torre'}`, ventanas: t.pisos, g: { x: tx, y: 0.5, w: tw, d: 2.6, z: 0.5, h: th } });
+    if (!k) piezas.push({ id: `placa-${n.id}`, g: { x: tx + 0.3, y: 0.8, w: tw - 0.6, d: 2, z: 0.5 + th, h: 0.3 } });
+  });
+  return piezas;
+}
 
 /** Arma las piezas de una línea: base, cinta, brazos y un nodo por etapa (alternados a ambos lados). Toda pieza descansa sobre otra. */
 export function escena(linea, edificio = null) {
@@ -215,15 +235,23 @@ export function ajustar(piezas, W = 360) {
  * Devuelve { actualizar(valores, activos), mover(de, a), parar() }.
  */
 export function montar(host, { linea, valores = {}, activos = new Set(), ir = () => {}, edificio = null }) {
-  const def = LINEAS[linea];
-  if (!def) return null;
+  const full = LINEAS[linea];
+  if (!full) return null;
+  // Línea con núcleo: figura pequeña, solo el corazón del negocio (sin cinta ni las demás etapas).
+  const mini = !!full.nucleo, def = mini ? { ...full, frase: full.nucleo.frase, luz: full.nucleo.nodo, nodos: full.nodos.filter((n) => n.id === full.nucleo.nodo), flujos: {} } : full;
   if (!document.getElementById('dw-iso-css')) { const st = document.createElement('style'); st.id = 'dw-iso-css'; st.textContent = ISO_CSS + `
 .dw-isob{display:grid;gap:10px;align-items:center}.dw-isob [data-fig]{display:flex;justify-content:center}.dw-iso{display:block;width:100%;max-width:560px;height:auto;max-height:min(62vh,460px)}@media (min-width:992px){.dw-isob{grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:24px}}.dw-iso text{font:600 11px system-ui,sans-serif;fill:var(--bs-body-color);paint-order:stroke;stroke:var(--bs-body-bg);stroke-width:3px;text-anchor:middle;pointer-events:none}
-.dw-iso text.n{font-size:13px;font-weight:800}.dw-iso [data-luz] path{filter:brightness(1.22) saturate(1.15)}.dw-isoc{font-size:.9rem}`; document.head.appendChild(st); }
-  const piezas = escena(def, edificio), problemas = auditar(piezas);
+.dw-isob.mini{grid-template-columns:150px minmax(0,1fr)!important;gap:16px}.dw-isob.mini .dw-iso{max-width:150px;max-height:200px}.dw-isomini{max-width:460px}.dw-iso text.n{font-size:13px;font-weight:800}.dw-iso [data-luz] path{filter:brightness(1.22) saturate(1.15)}.dw-isoc{font-size:.9rem}`; document.head.appendChild(st); }
+  const piezas = mini ? escenaNucleo(full, edificio) : escena(def, edificio), problemas = auditar(piezas);
   if (problemas.length) { console.warn('inicio: figura con piezas que se atraviesan', problemas); return null; }
-  const { cam, width, height } = ajustar(piezas);
-  host.innerHTML = `<div class="dw-isob"><div data-fig></div><div class="dw-isoc text-body-secondary" data-info aria-live="polite">${edificio?.torres?.length ? `${def.frase} Cada ventana es una unidad: <span class="dw-isol"></span> ocupada · <span class="dw-isol vacia"></span> vacía · <span class="dw-isol mora"></span> en mora.` : def.frase}</div></div>`;
+  const { cam, width, height } = ajustar(piezas, mini ? 170 : 360); // pequeña: lienzo angosto para que el texto no se encoja
+  if (mini) host.classList.add("dw-isomini");
+  // Pequeña con edificio: el conteo de unidades por estado (ocupadas, vacías, en mora) al lado de la figura
+  const cuenta = mini && edificio?.torres?.length ? edificio.torres.flatMap((t) => t.pisos.flat()).reduce((c, e) => { c[e] = (c[e] || 0) + 1; c.t++; return c; }, { t: 0 }) : null;
+  const leyenda = '<span class="dw-isol"></span> ocupada · <span class="dw-isol vacia"></span> vacía · <span class="dw-isol mora"></span> en mora';
+  host.innerHTML = `<div class="dw-isob${mini ? " mini" : ""}"><div data-fig></div><div class="dw-isoc text-body-secondary" data-info aria-live="polite">${cuenta
+    ? `<div class="fs-4 fw-bold text-body lh-1">${cuenta.t} <span class="fs-6 fw-normal text-body-secondary">unidades</span></div><div class="small mt-2">${cuenta.ok || 0} ocupadas · ${cuenta.vacia || 0} vacías · <span class="${cuenta.mora ? 'text-danger fw-semibold' : ''}">${cuenta.mora || 0} en mora</span></div><div class="small mt-1">Cada ventana es una unidad: ${leyenda}.</div>`
+    : edificio?.torres?.length ? `${def.frase} Cada ventana es una unidad: ${leyenda}.` : def.frase}</div></div>`;
   const fig = host.querySelector('[data-fig]'), info = host.querySelector('[data-info]');
   fig.innerHTML = svg(cam, piezas, { width, height, titulo: `Así funciona tu negocio: ${def.nombre}` });
   const el = fig.querySelector('svg'), pos = (id) => encima(cam, piezas.find((p) => p.id === id).g);
