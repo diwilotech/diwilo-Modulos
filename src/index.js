@@ -59,7 +59,7 @@ function fail(err) {
   return { status: 500, headers: { 'content-type': 'application/json; charset=utf-8' }, body: JSON.stringify({ error: 'Error interno de los módulos' }) };
 }
 
-export default {
+const worker = {
   // Sin acceso desde internet: todo llega por RPC.
   fetch: () => new Response('Diwilo Modulos solo atiende a las apps de Diwilo por service binding.', { status: 404 }),
   // Correo (Mensajes): Cloudflare Email Routing entrega aquí los correos de las direcciones cuya regla apunta a este Worker
@@ -69,8 +69,13 @@ export default {
     for (const m of MODULOS) if (typeof m.api.daily === 'function') ctx.waitUntil(m.api.daily(env).catch((e) => console.error(`tarea diaria ${m.manifest.id}`, e.message)));
   },
 };
+export default worker;
 
 export class Modulos extends WorkerEntrypoint {
+  // Tarea diaria llamada por Diwilo Admin (un solo cron en la cuenta para todas las apps: el plan gratis permite 5)
+  diaria() {
+    return worker.scheduled({ cron: 'diwilo-admin', scheduledTime: Date.now() }, this.env, this.ctx);
+  }
   catalog() {
     return MODULOS.map(({ manifest }) => manifest);
   }

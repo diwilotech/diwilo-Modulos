@@ -129,7 +129,7 @@
       const av = k.avance && k.avance.total ? Math.max(0, Math.min(100, Math.round((k.avance.valor / k.avance.total) * 100))) : null;
       const pie = tam === 'm' && (k.serie || av != null || k.texto) ? `<div class="pie">${k.serie ? D.spark(k.serie, t).replace('<svg', '<svg preserveAspectRatio="none"') : ''}${av != null ? `<div class="br" title="${av}%"><i style="width:${av}%"></i></div>` : ''}${k.texto ? `<div class="x">${esc(k.texto)}</div>` : ''}</div>` : '';
       return `<${tag} class="dv-kpi ${tam === 'm' ? 'm' : ''} ${k.activo === false ? 'off' : ''} ${k.clase || ''}" style="--t:${t}" ${k.ruta ? `${tag === 'a' ? `href="${esc(k.ruta)}"` : ''} data-ruta="${esc(k.ruta)}"` : ''} ${k.attrs || ''}>
-        <span class="tx"><span class="t" title="${esc(k.titulo)}">${esc(k.titulo)}</span><span class="v">${esc(k.valor)}${dl}</span>${k.detalle ? `<span class="d" title="${esc(k.detalle)}">${esc(k.detalle)}</span>` : ''}</span>
+        <span class="tx"><span class="t" title="${esc(k.titulo)}">${esc(k.titulo)}</span><span class="v">${k.valorHtml != null ? k.valorHtml : esc(k.valor)}${dl}</span>${k.detalleHtml ? `<span class="d">${k.detalleHtml}</span>` : k.detalle ? `<span class="d" title="${esc(k.detalle)}">${esc(k.detalle)}</span>` : ''}</span>
         ${k.icono ? `<span class="ic"><i class="bi ${esc(k.icono)}"></i></span>` : '<span></span>'}${pie}${k.extra || ''}</${tag}>`;
     },
     kpis(host, items, o = {}) {
