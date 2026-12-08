@@ -1,6 +1,7 @@
-// Kit visual común de las apps Diwilo (sin dependencias, SVG + CSS con las variables del tema). Se carga con <script src="/m/dwviz.js"></script>
+// Kit visual común de las apps Diwilo (SVG + CSS con las variables del tema; las gráficas de línea, barras y dona con Chart.js). Se carga con <script src="/m/dwviz.js"></script>
 // o, desde un módulo:  await DwViz.cargar()  (si ya está, no vuelve a cargar). Todo responde a modo claro/oscuro y a celular.
 //   DwViz.kpis(host, [{ titulo, valor, detalle?, icono?, tono?: 'ok'|'mal'|'aviso', delta?: número (% vs. antes), serie?: [n…], ruta? }])
+//   (linea, barras y dona dibujan con Chart.js 4.4.7 del CDN; si no carga, con SVG. DwViz.chart(host, config) = cualquier gráfica de Chart.js con el tema)
 //   DwViz.linea(host, { etiquetas: [..], series: [{ nombre, datos: [..], color? }], fmt?, area? })   tendencia (con puntero y valores)
 //   DwViz.barras(host, { etiquetas, series: [{ nombre, datos, color? }], fmt?, apiladas? })           comparar periodos o categorías
 //   DwViz.ranking(host, [{ nombre, valor, detalle?, color? }], { fmt?, max? })                         barras horizontales (top clientes, gastos…)
@@ -69,6 +70,36 @@
     const t = document.createElement('div'); t.className = 'dv-tip'; host.appendChild(t);
     return { show(x, y, html) { t.innerHTML = html; t.style.left = `${x}px`; t.style.top = `${y}px`; t.style.display = 'block'; }, hide() { t.style.display = 'none'; } };
   }
+  // Chart.js (MIT) desde el CDN, versión fija. Los colores del tema se leen de las variables CSS (Chart.js no entiende var()).
+  const CHART_CDN = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js';
+  let cargaChart = null;
+  const cssVar = (el, n) => getComputedStyle(el).getPropertyValue(n).trim();
+  const resolver = (el, c) => {
+    if (typeof c !== 'string') return c;
+    const m = c.match(/^var\((--[\w-]+)\s*(?:,\s*(.+))?\)$/);
+    return m ? cssVar(el, m[1]) || resolver(el, (m[2] || '').trim()) || '#6d28d9' : c;
+  };
+  const alfa = (c, a) => {
+    const h = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c);
+    if (h) { const x = h[1].length === 3 ? h[1].replace(/./g, '$&$&') : h[1]; return `rgba(${parseInt(x.slice(0, 2), 16)},${parseInt(x.slice(2, 4), 16)},${parseInt(x.slice(4, 6), 16)},${a})`; }
+    const r = /^rgba?\(([^)]+)\)$/.exec(c); return r ? `rgba(${r[1].split(',').slice(0, 3).join(',')},${a})` : c;
+  };
+  const tema = (el) => ({ texto: cssVar(el, '--bs-body-color') || '#333', suave: cssVar(el, '--bs-secondary-color') || '#777', linea: alfa(resolver(el, cssVar(el, '--bs-border-color') || '#ddd'), 0.7),
+    fondoTip: cssVar(el, '--bs-body-bg') || '#fff', textoTip: cssVar(el, '--bs-body-color') || '#333', tarjeta: cssVar(el, '--dw-tarjeta') || cssVar(el, '--bs-body-bg') || '#fff' });
+  const esObj = (v) => v && typeof v === 'object' && !Array.isArray(v) && typeof v !== 'function';
+  const fusion = (a, b) => { const o = { ...a }; for (const [k, v] of Object.entries(b)) o[k] = esObj(v) && esObj(a[k]) ? fusion(a[k], v) : v; return o; };
+  // Pone los colores del tema a una serie (respeta los que ya traiga); `color` / `colores` son atajos de Diwilo.
+  function colorear(d, i, el, tipo) {
+    const t = d.type || tipo, c = resolver(el, col(d.color, i)), out = { ...d };
+    delete out.color; delete out.colores;
+    for (const k of ['backgroundColor', 'borderColor', 'pointBackgroundColor']) if (out[k] != null) out[k] = Array.isArray(out[k]) ? out[k].map((x) => resolver(el, x)) : resolver(el, out[k]);
+    if (['doughnut', 'pie', 'polarArea'].includes(t)) {
+      const cs = (d.colores || d.data.map((_, j) => PAL[j % PAL.length])).map((x, j) => resolver(el, col(x, j)));
+      return { backgroundColor: cs, borderColor: tema(el).tarjeta, borderWidth: 2, hoverOffset: 6, ...out };
+    }
+    if (t === 'line' || t === 'radar') return { borderColor: c, backgroundColor: alfa(c, d.fill ? 0.12 : 1), pointBackgroundColor: c, borderWidth: 2.4, tension: 0.35, pointRadius: (d.data?.length || 0) > 24 ? 0 : 3, pointHoverRadius: 5, ...out };
+    return { backgroundColor: c, borderColor: c, borderRadius: 6, borderSkipped: false, maxBarThickness: 34, ...out };
+  }
   const leyenda = (series) => (series.length > 1 ? `<div class="dv-leg">${series.map((s, i) => `<span><i style="background:${col(s.color, i)}"></i>${esc(s.nombre)}</span>`).join('')}</div>` : '');
 
   const D = {
@@ -90,7 +121,7 @@
           <span class="v">${esc(k.valor)}</span><span class="t">${esc(k.titulo)}</span>${dl}${k.detalle ? `<span class="d">${esc(k.detalle)}</span>` : ''}${D.spark(k.serie, t)}</${tag}>`;
       }).join('')}</div>`;
     },
-    linea(host, { etiquetas = [], series = [], fmt = peso, area = true } = {}) {
+    linea_svg(host, { etiquetas = [], series = [], fmt = peso, area = true } = {}) {
       if (!etiquetas.length || !series.some((s) => s.datos.some((v) => v))) return D.vacio(host, { icono: 'bi-graph-up', titulo: 'Aún no hay datos para graficar', texto: 'Cuando registres movimientos, aquí verás la tendencia.' });
       const W = 560, H = 210, L = 44, R = 10, T = 10, B = 24, max = Math.max(...series.flatMap((s) => s.datos), 1), { tope, marcas } = ejes(max);
       const x = (i) => L + (etiquetas.length === 1 ? (W - L - R) / 2 : (i / (etiquetas.length - 1)) * (W - L - R)), y = (v) => T + (1 - v / tope) * (H - T - B);
@@ -112,7 +143,7 @@
       };
       svg.addEventListener('pointermove', mover); svg.addEventListener('pointerleave', () => { tp.hide(); cur.style.display = 'none'; });
     },
-    barras(host, { etiquetas = [], series = [], fmt = peso, apiladas = false } = {}) {
+    barras_svg(host, { etiquetas = [], series = [], fmt = peso, apiladas = false } = {}) {
       if (!etiquetas.length || !series.some((s) => s.datos.some((v) => v))) return D.vacio(host, { icono: 'bi-bar-chart', titulo: 'Aún no hay datos para graficar', texto: 'Cuando haya movimiento verás aquí la comparación.' });
       const W = 560, H = 210, L = 44, R = 10, T = 10, B = 24, n = etiquetas.length;
       const tot = (i) => series.reduce((t, s) => t + (s.datos[i] || 0), 0), max = Math.max(...(apiladas ? etiquetas.map((_, i) => tot(i)) : series.flatMap((s) => s.datos)), 1), { tope, marcas } = ejes(max);
@@ -143,7 +174,7 @@
       const m = max || Math.max(...filas.map((f) => f.valor), 1);
       host.innerHTML = `<div class="dv-rk">${filas.map((f, i) => `<div class="r" style="--c:${col(f.color, i)}"><div><b>${esc(f.nombre)}</b>${f.detalle ? ` <small>${esc(f.detalle)}</small>` : ''}</div><b>${esc(fmt(f.valor))}</b><div class="bar"><i style="width:${Math.max(2, (f.valor / m) * 100)}%"></i></div></div>`).join('')}</div>`;
     },
-    dona(host, filas, { fmt = peso, centro = 'Total' } = {}) {
+    dona_svg(host, filas, { fmt = peso, centro = 'Total' } = {}) {
       const datos = (filas || []).filter((f) => f.valor > 0), total = datos.reduce((t, f) => t + f.valor, 0);
       if (!total) return D.vacio(host, { icono: 'bi-pie-chart', titulo: 'Sin datos todavía' });
       const R = 56, C = 2 * Math.PI * R; let off = 0;
@@ -188,6 +219,59 @@
       if (accion) host.querySelector('[data-vacio]').addEventListener('click', accion.hacer);
     },
     esqueleto(host, n = 3) { host.innerHTML = Array.from({ length: n }, () => '<div class="dv-sk"></div>').join(''); },
+
+    /* ---------- Gráficas con Chart.js (se carga solo la primera vez que una página grafica) ----------
+       linea / barras / dona dibujan con Chart.js con los colores del tema; si el CDN no carga, usan la versión SVG (*_svg).
+       V.chart(host, config) = cualquier gráfica de Chart.js (mixtas, radar, burbujas, ejes dobles…) con el tema ya aplicado:
+         config es el mismo de `new Chart(ctx, config)`; los colores pueden ser 'var(--dw-p)' o '#hex'. Devuelve la gráfica. */
+    chartjs() {
+      if (window.Chart) return Promise.resolve(window.Chart);
+      return (cargaChart ||= new Promise((ok) => {
+        const s = document.createElement('script'); s.src = CHART_CDN; s.async = true;
+        s.onload = () => ok(window.Chart || null); s.onerror = () => { cargaChart = null; ok(null); };
+        document.head.appendChild(s);
+      }));
+    },
+    async chart(host, config) {
+      const C = await D.chartjs();
+      if (!C) { host.innerHTML = '<div class="dv-vc"><b>No se pudo cargar la gráfica</b><p>Revisa tu conexión e intenta de nuevo.</p></div>'; return null; }
+      host._dvChart?.destroy();
+      const alto = config.alto || (config.type === 'doughnut' || config.type === 'pie' || config.type === 'polarArea' || config.type === 'radar' ? 240 : 230);
+      host.innerHTML = `<div class="dv-cj" style="position:relative;height:${alto}px"><canvas role="img" aria-label="${esc(config.titulo || 'Gráfica')}"></canvas></div>`;
+      const t = tema(host);
+      C.defaults.font.family = getComputedStyle(document.body).fontFamily; C.defaults.color = t.texto; C.defaults.borderColor = t.linea;
+      const cfg = { ...config, data: { ...config.data, datasets: (config.data?.datasets || []).map((d, i) => colorear(d, i, host, config.type)) },
+        options: fusion({ responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { display: (config.data?.datasets || []).length > 1 || ['doughnut', 'pie', 'polarArea'].includes(config.type), position: 'bottom', labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, padding: 14 } },
+            tooltip: { backgroundColor: t.fondoTip, titleColor: t.textoTip, bodyColor: t.textoTip, borderColor: t.linea, borderWidth: 1, padding: 10, cornerRadius: 10, usePointStyle: true } } }, config.options || {}) };
+      delete cfg.alto; delete cfg.titulo;
+      host._dvChart = new C(host.querySelector('canvas'), cfg);
+      return host._dvChart;
+    },
+    async linea(host, { etiquetas = [], series = [], fmt = peso, area = true } = {}) {
+      if (!etiquetas.length || !series.some((s) => s.datos.some((v) => v))) return D.vacio(host, { icono: 'bi-graph-up', titulo: 'Aún no hay datos para graficar', texto: 'Cuando registres movimientos, aquí verás la tendencia.' });
+      if (!(await D.chartjs())) return D.linea_svg(host, { etiquetas, series, fmt, area });
+      return D.chart(host, { type: 'line', titulo: 'Tendencia', data: { labels: etiquetas, datasets: series.map((s, i) => ({ label: s.nombre, data: s.datos, color: s.color, fill: area && i === 0 ? 'origin' : false })) },
+        options: { scales: { y: { beginAtZero: true, ticks: { callback: (v) => (Number.isInteger(v) ? corto(v) : '') } } }, plugins: { tooltip: { callbacks: { label: (c) => ` ${series.length > 1 ? c.dataset.label + ': ' : ''}${fmt(c.parsed.y)}` } } } } });
+    },
+    async barras(host, { etiquetas = [], series = [], fmt = peso, apiladas = false, horizontal = false } = {}) {
+      if (!etiquetas.length || !series.some((s) => s.datos.some((v) => v))) return D.vacio(host, { icono: 'bi-bar-chart', titulo: 'Aún no hay datos para graficar', texto: 'Cuando haya movimiento verás aquí la comparación.' });
+      if (!(await D.chartjs())) return D.barras_svg(host, { etiquetas, series, fmt, apiladas });
+      const v = horizontal ? 'x' : 'y', k = horizontal ? 'y' : 'x';
+      return D.chart(host, { type: 'bar', titulo: 'Comparación', data: { labels: etiquetas, datasets: series.map((s) => ({ label: s.nombre, data: s.datos, color: s.color })) },
+        options: { indexAxis: k === 'y' ? 'y' : 'x', scales: { [k]: { stacked: apiladas, grid: { display: false } }, [v]: { stacked: apiladas, beginAtZero: true, ticks: { callback: (n) => (Number.isInteger(n) ? corto(n) : '') } } },
+          plugins: { tooltip: { callbacks: { label: (c) => ` ${series.length > 1 ? c.dataset.label + ': ' : ''}${fmt(horizontal ? c.parsed.x : c.parsed.y)}` } } } } });
+    },
+    async dona(host, filas, { fmt = peso, centro = 'Total' } = {}) {
+      const datos = (filas || []).filter((f) => f.valor > 0), total = datos.reduce((t, f) => t + f.valor, 0);
+      if (!total) return D.vacio(host, { icono: 'bi-pie-chart', titulo: 'Sin datos todavía' });
+      const C = await D.chartjs();
+      if (!C) return D.dona_svg(host, filas, { fmt, centro });
+      const t = tema(host);
+      const centroTxt = { id: 'dvCentro', afterDraw(ch) { const a = ch.chartArea; if (!a) return; const { ctx } = ch, x = (a.left + a.right) / 2, y = (a.top + a.bottom) / 2; ctx.save(); ctx.textAlign = 'center'; ctx.fillStyle = t.suave; ctx.font = `12px ${C.defaults.font.family}`; ctx.fillText(centro, x, y - 6); ctx.fillStyle = t.texto; ctx.font = `700 16px ${C.defaults.font.family}`; ctx.fillText(fmt(total), x, y + 14); ctx.restore(); } };
+      return D.chart(host, { type: 'doughnut', titulo: centro, data: { labels: datos.map((f) => f.nombre), datasets: [{ data: datos.map((f) => f.valor), colores: datos.map((f, i) => f.color || PAL[i % PAL.length]) }] },
+        plugins: [centroTxt], options: { cutout: '68%', plugins: { legend: { position: 'right' }, tooltip: { mode: 'nearest', callbacks: { label: (c) => ` ${c.label}: ${fmt(c.parsed)} (${Math.round((c.parsed / total) * 100)}%)` } } } } });
+    },
     // utilidades para calcular los datos de los tableros
     ultimosMeses(n = 6) { const out = [], d = new Date(); d.setDate(1); for (let i = n - 1; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); out.push({ clave: `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`, etiqueta: x.toLocaleDateString('es-CO', { month: 'short' }).replace('.', '') }); } return out; },
     variacion(actual, antes) { return antes ? ((actual - antes) / Math.abs(antes)) * 100 : undefined; },
