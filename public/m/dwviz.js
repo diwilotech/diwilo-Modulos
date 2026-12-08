@@ -1,6 +1,7 @@
 // Kit visual común de las apps Diwilo (SVG + CSS con las variables del tema; las gráficas de línea, barras y dona con Chart.js). Se carga con <script src="/m/dwviz.js"></script>
 // o, desde un módulo:  await DwViz.cargar()  (si ya está, no vuelve a cargar). Todo responde a modo claro/oscuro y a celular.
-//   DwViz.kpis(host, [{ titulo, valor, detalle?, icono?, tono?: 'ok'|'mal'|'aviso', delta?: número (% vs. antes), serie?: [n…], ruta? }])
+//   DwViz.kpis(host, [{ titulo, valor, detalle?, icono?, tono?: 'ok'|'mal'|'aviso', color?, delta?: número (% vs. antes), activo?: false = gris, ruta? }], { tam?: 's'|'m' })
+//     tam 'm' suma { serie?: [n…], avance?: { valor, total }, texto? } abajo. DwViz.kpi(item, { tam }) → html de UNA tarjeta (Inicio, agentes, tarjetas con selector)
 //   (linea, barras y dona dibujan con Chart.js 4.4.7 del CDN; si no carga, con SVG. DwViz.chart(host, config) = cualquier gráfica de Chart.js con el tema)
 //   DwViz.linea(host, { etiquetas: [..], series: [{ nombre, datos: [..], color? }], fmt?, area? })   tendencia (con puntero y valores)
 //   DwViz.barras(host, { etiquetas, series: [{ nombre, datos, color? }], fmt?, apiladas? })           comparar periodos o categorías
@@ -24,13 +25,20 @@
   const TONO = { ok: '#16a34a', mal: '#dc2626', aviso: '#d97706' };
 
   const st = document.createElement('style');
-  st.textContent = `.dv-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
-.dv-kpi{position:relative;display:flex;flex-direction:column;gap:2px;padding:14px 16px;border-radius:16px;border:1px solid var(--dw-borde,var(--bs-border-color));background:var(--dw-tarjeta,var(--bs-body-bg));color:inherit;text-decoration:none;text-align:left;overflow:hidden;transition:transform .12s,box-shadow .12s}
-.dv-kpi[data-ruta]{cursor:pointer}.dv-kpi[data-ruta]:hover{transform:translateY(-2px);box-shadow:var(--bs-box-shadow)}
-.dv-kpi .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;margin-bottom:8px;color:var(--t,var(--dw-p,#6d28d9));background:color-mix(in srgb,var(--t,var(--dw-p,#6d28d9)) 14%,transparent)}
-.dv-kpi .v{font-size:1.55rem;font-weight:700;line-height:1.1;word-break:break-word}.dv-kpi .t{font-size:.82rem;color:var(--bs-secondary-color)}.dv-kpi .d{font-size:.76rem;color:var(--bs-secondary-color);margin-top:2px}
-.dv-kpi .dl{font-size:.76rem;font-weight:600}.dv-kpi .dl.up{color:#16a34a}.dv-kpi .dl.dn{color:#dc2626}
-.dv-kpi svg.sp{position:absolute;right:8px;bottom:8px;width:84px;height:34px;opacity:.9}
+  st.textContent = `.dv-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}.dv-kpis.m{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.dv-kpi{--t:var(--dw-p,#6d28d9);position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:start;padding:14px 16px;border-radius:16px;border:1px solid var(--dw-borde,var(--bs-border-color));background:var(--dw-tarjeta,var(--bs-body-bg));color:inherit;text-decoration:none;text-align:left;width:100%;min-width:0;overflow:hidden;transition:transform .12s,box-shadow .12s,border-color .12s}
+.dv-kpi[data-ruta],.dv-kpi[data-sel],button.dv-kpi{cursor:pointer}.dv-kpi[data-ruta]:hover,.dv-kpi[data-sel]:hover{transform:translateY(-2px);box-shadow:var(--bs-box-shadow)}.dv-kpi.on{border-color:var(--t);box-shadow:0 0 0 1px var(--t)}
+.dv-kpi .tx{min-width:0;display:flex;flex-direction:column;gap:3px}
+.dv-kpi .t{font:600 .68rem/1.25 var(--dw-mono,inherit);text-transform:uppercase;letter-spacing:.07em;color:var(--bs-secondary-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dv-kpi .v{font-size:1.5rem;font-weight:700;line-height:1.12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dv-kpi .d{font-size:.76rem;color:var(--bs-secondary-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dv-kpi .ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-size:1.05rem;color:var(--t);background:color-mix(in srgb,var(--t) 14%,transparent)}
+.dv-kpi .dl{font-size:.74rem;font-weight:600;margin-left:6px}.dv-kpi .dl.up{color:#16a34a}.dv-kpi .dl.dn{color:#dc2626}
+.dv-kpi .pie{grid-column:1/-1;margin-top:10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.dv-kpi .pie svg.sp{width:100%;height:34px}.dv-kpi .pie .br{height:6px;border-radius:99px;background:rgba(var(--bs-body-color-rgb),.08);overflow:hidden}.dv-kpi .pie .br i{display:block;height:100%;border-radius:99px;background:var(--t)}
+.dv-kpi .pie .x{font-size:.78rem;color:var(--bs-secondary-color);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dv-kpi .sel{grid-column:1/-1;margin-top:8px;font-size:.76rem;padding:2px 26px 2px 8px;height:auto;max-width:100%}
+.dv-kpi.off{filter:grayscale(1);opacity:.62}.dv-kpi.off .ic{color:var(--bs-secondary-color);background:rgba(var(--bs-body-color-rgb),.07)}.dv-kpi.off .v{color:var(--bs-secondary-color)}
 .dv-p{border:1px solid var(--dw-borde,var(--bs-border-color));border-radius:16px;background:var(--dw-tarjeta,var(--bs-body-bg));padding:16px;height:100%}
 .dv-p h3{font-size:.95rem;margin:0 0 2px}.dv-p .sub{font-size:.78rem;color:var(--bs-secondary-color);margin-bottom:10px}.dv-p .ph{display:flex;align-items:flex-start;gap:8px}.dv-p .ph>div:first-child{flex:1}
 .dv-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;margin-bottom:16px}
@@ -57,7 +65,7 @@
 .dv-vc{text-align:center;padding:34px 16px;color:var(--bs-secondary-color)}.dv-vc .ic{width:62px;height:62px;border-radius:20px;display:inline-grid;place-items:center;font-size:1.7rem;color:var(--dw-p,#6d28d9);background:color-mix(in srgb,var(--dw-p,#6d28d9) 12%,transparent);margin-bottom:12px}
 .dv-vc b{display:block;color:var(--bs-body-color);font-size:1rem;margin-bottom:4px}.dv-vc p{margin:0 auto 12px;max-width:340px;font-size:.86rem}
 .dv-sk{height:84px;border-radius:16px;margin-bottom:12px;background:linear-gradient(90deg,rgba(var(--bs-body-color-rgb),.05),rgba(var(--bs-body-color-rgb),.11),rgba(var(--bs-body-color-rgb),.05));background-size:200% 100%;animation:dvsk 1.2s infinite}@keyframes dvsk{to{background-position:-200% 0}}
-@media(max-width:575.98px){.dv-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dv-kpi{padding:12px}.dv-kpi .v{font-size:1.2rem}.dv-kpi svg.sp{width:60px}}
+@media(max-width:575.98px){.dv-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dv-kpis.m{grid-template-columns:minmax(0,1fr)}.dv-kpi{padding:12px}.dv-kpi .v{font-size:1.2rem}.dv-kpi .ic{width:30px;height:30px;font-size:.95rem}}
 @media(prefers-reduced-motion:reduce){.dv-sk{animation:none}.dv-kpi,.dv-em .b,.dv-av .bar i{transition:none}}`;
   document.head.appendChild(st);
 
@@ -113,13 +121,19 @@
       const pts = datos.map((v, i) => `${(i / (datos.length - 1) * W).toFixed(1)},${(H - 4 - ((v - mn) / r) * (H - 8)).toFixed(1)}`).join(' ');
       return `<svg class="sp" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polygon points="0,${H} ${pts} ${W},${H}" fill="${color}" opacity=".13"/><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     },
-    kpis(host, items) {
-      host.innerHTML = `<div class="dv-kpis">${items.map((k) => {
-        const tag = k.ruta ? 'a' : 'div', t = TONO[k.tono] || 'var(--dw-p,#6d28d9)';
-        const dl = typeof k.delta === 'number' && isFinite(k.delta) ? `<span class="dl ${k.delta >= 0 ? 'up' : 'dn'}"><i class="bi bi-arrow-${k.delta >= 0 ? 'up' : 'down'}-short"></i>${Math.abs(Math.round(k.delta))}%</span>` : '';
-        return `<${tag} class="dv-kpi" style="--t:${t}" ${k.ruta ? `href="${esc(k.ruta)}" data-ruta="${esc(k.ruta)}"` : ''}>${k.icono ? `<span class="ic"><i class="bi ${esc(k.icono)}"></i></span>` : ''}
-          <span class="v">${esc(k.valor)}</span><span class="t">${esc(k.titulo)}</span>${dl}${k.detalle ? `<span class="d">${esc(k.detalle)}</span>` : ''}${D.spark(k.serie, t)}</${tag}>`;
-      }).join('')}</div>`;
+    // Tarjeta estándar (ícono a la derecha). tam 's' (pequeña): título + valor + 1 línea; 'm' (mediana): además pie con serie/avance y texto de 2 líneas.
+    // activo:false = toda gris (módulo apagado, sin agente, sin datos). attrs/extra/tag = HTML de confianza para tarjetas interactivas (selector, botón).
+    kpi(k, o = {}) {
+      const tam = k.tam || (k.serie || k.avance || k.texto ? 'm' : o.tam || 's'), tag = k.tag || o.tag || (k.ruta ? 'a' : 'div'), t = TONO[k.tono] || col(k.color, 0);
+      const dl = typeof k.delta === 'number' && isFinite(k.delta) ? `<span class="dl ${k.delta >= 0 ? 'up' : 'dn'}"><i class="bi bi-arrow-${k.delta >= 0 ? 'up' : 'down'}-short"></i>${Math.abs(Math.round(k.delta))}%</span>` : '';
+      const av = k.avance && k.avance.total ? Math.max(0, Math.min(100, Math.round((k.avance.valor / k.avance.total) * 100))) : null;
+      const pie = tam === 'm' && (k.serie || av != null || k.texto) ? `<div class="pie">${k.serie ? D.spark(k.serie, t).replace('<svg', '<svg preserveAspectRatio="none"') : ''}${av != null ? `<div class="br" title="${av}%"><i style="width:${av}%"></i></div>` : ''}${k.texto ? `<div class="x">${esc(k.texto)}</div>` : ''}</div>` : '';
+      return `<${tag} class="dv-kpi ${tam === 'm' ? 'm' : ''} ${k.activo === false ? 'off' : ''} ${k.clase || ''}" style="--t:${t}" ${k.ruta ? `${tag === 'a' ? `href="${esc(k.ruta)}"` : ''} data-ruta="${esc(k.ruta)}"` : ''} ${k.attrs || ''}>
+        <span class="tx"><span class="t" title="${esc(k.titulo)}">${esc(k.titulo)}</span><span class="v">${esc(k.valor)}${dl}</span>${k.detalle ? `<span class="d" title="${esc(k.detalle)}">${esc(k.detalle)}</span>` : ''}</span>
+        ${k.icono ? `<span class="ic"><i class="bi ${esc(k.icono)}"></i></span>` : '<span></span>'}${pie}${k.extra || ''}</${tag}>`;
+    },
+    kpis(host, items, o = {}) {
+      host.innerHTML = `<div class="dv-kpis ${o.tam === 'm' ? 'm' : ''}">${items.map((k) => D.kpi(k, o)).join('')}</div>`;
     },
     linea_svg(host, { etiquetas = [], series = [], fmt = peso, area = true } = {}) {
       if (!etiquetas.length || !series.some((s) => s.datos.some((v) => v))) return D.vacio(host, { icono: 'bi-graph-up', titulo: 'Aún no hay datos para graficar', texto: 'Cuando registres movimientos, aquí verás la tendencia.' });

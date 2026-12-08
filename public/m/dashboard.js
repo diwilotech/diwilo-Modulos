@@ -22,6 +22,17 @@ DW.ready.then((me) => {
   const PANEL = { ai: 'ia' };   // id de la pestaña del panel cuando difiere del módulo
   const VISTAS = new Set(JSON.parse(sessionStorage.getItem('dw_dash_ocultas') || '[]'));
   let timer = null, fig = null, figTimer = null, figUltimo = 0;
+  // Tarjetas estándar (DwViz.kpi: ícono a la derecha, tamaños s/m, gris si no está activa)
+  const vizListo = window.DwViz ? Promise.resolve() : new Promise((ok) => { const s = document.createElement('script'); s.src = `${location.pathname.startsWith('/admin/m/') ? '/admin/m/' : '/m/'}dwviz.js`; s.onload = s.onerror = () => ok(); document.head.appendChild(s); });
+  const K = (k, o) => window.DwViz?.kpi(k, o) || `<div class="dw-card">${esc(k.titulo)}: <b>${esc(k.valor)}</b></div>`;
+  // «Indicadores»: UNA tarjeta con todos los widgets de los módulos centrales y un selector (en vez de una tarjeta por widget)
+  let WID = [], IND = localStorage.getItem('dw_dash_ind') || '';
+  const tarjetaInd = () => {
+    if (!WID.length) return K({ titulo: 'Indicadores', valor: '—', detalle: 'Activa Finanzas, Marketing o Nómina', icono: 'bi-bar-chart', activo: false });
+    const w = WID.find((x) => x.modulo + x.titulo === IND) || WID[0];
+    const sel = WID.length > 1 ? `<select class="form-select form-select-sm sel" data-ind aria-label="Indicador">${WID.map((x) => `<option value="${esc(x.modulo + x.titulo)}" ${x === w ? 'selected' : ''}>${esc(x.titulo)}</option>`).join('')}</select>` : '';
+    return K({ titulo: w.titulo, valor: w.valor, detalle: w.detalle, icono: w.icono || 'bi-grid', ruta: w.ruta, tono: w.tono }, { tag: 'div', extra: sel });
+  };
 
   const style = document.createElement('style');
   style.textContent = `.dsh-hero{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
@@ -60,6 +71,10 @@ DW.ready.then((me) => {
     .dsh-atajos{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
     .dsh-atajo{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;border-radius:14px;border:1px solid var(--bs-border-color);background:var(--bs-body-bg);color:inherit;text-decoration:none;font-size:.9rem;min-height:84px;justify-content:center}
     .dsh-atajo:hover{border-color:var(--dw-p,#6d28d9)}.dsh-atajo i{font-size:1.4rem;color:var(--dw-p,#6d28d9)}
+    .dsh-top{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px;align-items:stretch}.dsh-top:not(:has([data-inicio])){grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+    .dsh-top>.dw-card{margin:0}.dsh-lado{display:grid;gap:14px;grid-auto-rows:1fr}.dsh-top:not(:has([data-inicio])) .dsh-lado{display:contents}
+    .dsh-lado .dv-kpi{height:100%}.dsh-agr .dv-kpi>.btn{grid-column:1/-1;justify-self:start;margin-top:8px}.dsh-agr.sel .dv-kpi:not(.on){opacity:.55}.dsh-agr .dv-kpi.off .btn{filter:none}
+    @media(max-width:991.98px){.dsh-top{grid-template-columns:minmax(0,1fr)}.dsh-lado{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto}}
     .dsh-h{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--bs-secondary-color);margin:22px 0 10px}
     @media(max-width:575.98px){.dsh-hero h1{font-size:1.15rem}.dsh-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dsh-kpi .v{font-size:1.25rem}}
     @media(prefers-reduced-motion:reduce){.dsh-sk{animation:none}.dsh-kpi,.dsh-ag{transition:none}}`;
@@ -84,8 +99,7 @@ DW.ready.then((me) => {
   const selectorSede = (amb, items) => `<div class="dropdown"><button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-buildings me-1"></i>${esc(items.find((i) => String(i.id) === String(amb.actual()))?.nombre || `Todos los ${String(amb.plural || amb.etiqueta).toLowerCase()}`)}</button>
       <ul class="dropdown-menu dropdown-menu-end"><li><button type="button" class="dropdown-item ${amb.actual() ? '' : 'active'}" data-sede="">Todos los ${esc(String(amb.plural || amb.etiqueta).toLowerCase())}</button></li>
       ${items.map((i) => `<li><button type="button" class="dropdown-item ${String(i.id) === String(amb.actual()) ? 'active' : ''}" data-sede="${esc(i.id)}">${esc(i.nombre)}</button></li>`).join('')}</ul></div>`;
-  const tarjetaSede = (i) => `<button type="button" class="dw-card dsh-kpi" data-sede="${esc(i.id)}"><div class="ico"><i class="bi bi-building"></i></div><div class="t fw-semibold" style="font-size:1rem;color:inherit">${esc(i.nombre)}</div>${i.detalle ? `<div class="d">${esc(i.detalle)}</div>` : ''}${(i.kpis || []).length ? `<div class="d-flex gap-3 mt-2 flex-wrap">${i.kpis.map((k) => `<div><div class="v" style="font-size:1.15rem">${esc(k.valor)}</div><div class="d mt-0">${esc(k.titulo)}</div></div>`).join('')}</div>` : ''}</button>`;
-  const kpi = (w) => `<${w.ruta ? 'button type="button"' : 'div'} class="dw-card dsh-kpi" ${w.ruta ? `data-ruta="${esc(w.ruta)}"` : ''}><div class="ico"><i class="bi ${esc(w.icono || 'bi-grid')}"></i></div><div class="v">${esc(w.valor)}</div><div class="t">${esc(w.titulo)}</div>${w.detalle ? `<div class="d">${esc(w.detalle)}</div>` : ''}</${w.ruta ? 'button' : 'div'}>`;
+  const tarjetaSede = (i) => { const [k0, ...resto] = i.kpis || []; return K({ titulo: i.nombre, valor: k0 ? k0.valor : '—', detalle: k0 ? k0.titulo : '', icono: 'bi-building', texto: [i.detalle, ...resto.map((k) => `${k.valor} ${k.titulo.toLowerCase()}`)].filter(Boolean).join(' · ') }, { tag: 'button', attrs: `type="button" data-sede="${esc(i.id)}"` }); };
 
   // «Así funciona tu negocio»: figura isométrica de la línea con los números reales y los movimientos (skill inicio-isometrico). Si algo falla, el Inicio sigue igual.
   async function figura(F, T) {
@@ -132,9 +146,9 @@ DW.ready.then((me) => {
     const host = $('[data-agentes]', view), { items, ia } = AG;
     const conAg = items.filter((i) => i.agente).length, cur = items.find((i) => i.modulo === AGSEL && i.agente);
     const tarjeta = (i) => {
-      const a = i.agente, est = !a ? '' : a.pendientes ? 'pend' : a.estado === 'error' ? 'error' : '';
-      return a ? `<button type="button" class="dsh-ag ${cur === i ? 'on' : ''}" style="--c:${i.color}" data-sel="${esc(i.modulo)}" aria-pressed="${cur === i}"><div class="top"><span class="bot"><i class="bi ${esc(i.icono || 'bi-grid')}"></i></span><span class="pt ${est}" title="Activo"></span></div><div class="n">${esc(i.nombre)}</div><div class="e">${esc(a.nombre)}</div><div class="m"><i class="bi bi-lightning-charge-fill"></i> ${a.total} ${a.total === 1 ? 'tarea' : 'tareas'} · 7 días${a.pendientes ? ` · ${a.pendientes} por aprobar` : ''}</div></button>`
-        : `<div class="dsh-ag nuevo" style="--c:${i.color}"><div class="top"><span class="bot"><i class="bi ${esc(i.icono || 'bi-grid')}"></i></span></div><div class="n">${esc(i.nombre)}</div><div class="e">Aún sin agente</div>${puedeCrear ? `<button type="button" class="btn btn-sm btn-outline-primary" data-crear="${esc(i.modulo)}"><i class="bi bi-plus-lg"></i> Crear agente</button>` : ''}</div>`;
+      const a = i.agente;
+      return a ? K({ titulo: i.nombre, valor: `${a.total} ${a.total === 1 ? 'tarea' : 'tareas'}`, detalle: a.pendientes ? `${a.pendientes} por aprobar` : a.estado === 'error' ? 'Con error' : `${a.nombre} · 7 días`, icono: i.icono || 'bi-grid', color: i.color, tono: a.estado === 'error' ? 'mal' : a.pendientes ? 'aviso' : '', clase: cur === i ? 'on' : '' }, { tag: 'button', attrs: `type="button" data-sel="${esc(i.modulo)}" aria-pressed="${cur === i}"` })
+        : K({ titulo: i.nombre, valor: 'Sin agente', icono: i.icono || 'bi-grid', activo: false, extra: puedeCrear ? `<button type="button" class="btn btn-sm btn-outline-primary" data-crear="${esc(i.modulo)}"><i class="bi bi-plus-lg"></i> Crear agente</button>` : '' });
     };
     const detalle = () => {
       const a = cur.agente, max = Math.max(...a.semana, 1);
@@ -144,13 +158,17 @@ DW.ready.then((me) => {
         <div class="sem" role="img" aria-label="Ejecuciones por día">${a.semana.map((v, k) => `<div title="${v}"><span>${v || ''}</span><i style="height:${Math.max(3, v / max * 62)}px"></i><span>${['D', 'L', 'M', 'X', 'J', 'V', 'S'][new Date(a.dias[k] + 'T12:00:00Z').getUTCDay()]}</span></div>`).join('')}</div>
         ${a.recientes.length ? `<ul class="rec">${a.recientes.map((r) => `<li><div>${esc(r.texto || (r.estado === 'error' ? 'No pudo terminar' : r.estado === 'en_curso' ? 'Trabajando…' : 'Terminó sin novedades'))}</div><small>${hace(r.cuando)}</small></li>`).join('')}</ul>` : '<div class="small text-body-secondary mt-3">Aún no ha trabajado esta semana. Pulsa «Ejecutar ahora».</div>'}</div>`;
     };
+    const res = $('[data-agres]', view), tareas = items.reduce((n, i) => n + (i.agente?.total || 0), 0), porAprobar = items.reduce((n, i) => n + (i.agente?.pendientes || 0), 0);
+    if (res) res.outerHTML = K({ titulo: 'Agentes IA', valor: `${conAg} de ${items.length}`, detalle: porAprobar ? `${porAprobar} por aprobar` : `${tareas} tareas · 7 días`, icono: 'bi-robot', color: '#A78BFA', tono: porAprobar ? 'aviso' : '', activo: conAg > 0 }, { tag: 'button', attrs: 'type="button" data-ir-agentes' });
     host.innerHTML = `<div class="small text-body-secondary mb-2">${conAg} de ${items.length} módulos con agente</div>
-      <div class="dsh-agr ${cur ? 'sel' : ''}">${ia ? `<button type="button" class="dsh-ag" style="--c:#A78BFA" data-ruta="${esc(ia)}"><div class="top"><span class="bot"><i class="bi bi-cpu"></i></span></div><div class="n">Asistente IA</div><div class="e">Pregúntale por todos tus módulos</div></button>` : ''}${items.map(tarjeta).join('')}</div>${cur ? detalle() : ''}`;
+      <div class="dsh-agr ${cur ? 'sel' : ''}">${ia ? K({ titulo: 'Asistente IA', valor: 'Pregúntale', detalle: 'por todos tus módulos', icono: 'bi-cpu', color: '#A78BFA', ruta: ia }, { tag: 'button', attrs: 'type="button"' }) : ''}${items.map(tarjeta).join('')}</div>${cur ? detalle() : ''}`;
   }
   async function pintar(primera) {
     if (primera) view.innerHTML = `<div class="dsh-sk" style="height:72px;margin-bottom:18px"></div><div class="dsh-grid">${'<div class="dsh-sk"></div>'.repeat(4)}</div>`;
     let T, M, F = { linea: null }, SEDES = [];
+    await vizListo;
     try { [T, M, F] = await Promise.all([api('/api/dashboard'), marca(), api('/api/dashboard/figura').catch(() => ({ linea: null }))]); if (AMB()) SEDES = await AMB().items().catch(() => []); } catch (x) { view.innerHTML = `<div class="dw-card text-danger">${esc(x.message)}</div>`; return; }
+    WID = T.widgets || [];
     const porSede = !AMB() || !!AMB().actual();   // sin sede elegida, lo propio de la app (por sede) no se muestra
     const alertas = T.alertas.filter((a) => !VISTAS.has(a.id)), extras = porSede ? window.DwDashboard || [] : [];
     // La campana del panel/app junta estas alertas con sus avisos
@@ -161,9 +179,8 @@ DW.ready.then((me) => {
         <button type="button" class="btn btn-outline-secondary btn-sm" data-refrescar aria-label="Actualizar"><i class="bi bi-arrow-clockwise"></i><span class="d-none d-sm-inline ms-1">Actualizar</span></button></div>
       ${alertas.length ? `<div class="dsh-alertas" role="region" aria-label="Alertas">${alertas.map((a) => `<div class="dsh-alerta" data-nivel="${esc(a.nivel)}" ${a.ruta ? `data-ruta="${esc(a.ruta)}" role="button" tabindex="0" style="cursor:pointer"` : ''}><i class="bi ${esc(a.icono)} ic"></i><span>${esc(a.texto)}</span><button type="button" class="btn-close x" data-ocultar="${esc(a.id)}" aria-label="Ocultar alerta"></button></div>`).join('')}</div>` : ''}
       ${AMB() && !AMB().actual() && SEDES.length ? `<div class="dsh-h">Tus ${esc(String(AMB().plural || AMB().etiqueta).toLowerCase())}</div><div class="dsh-grid">${SEDES.map(tarjetaSede).join('')}</div>` : ''}
-      ${window.DwSinComoVa || MODS() ? '' : `<div class="dsh-h">${AMB() ? 'De toda la empresa' : 'Cómo va'}</div>
-      ${T.widgets.length ? `<div class="dsh-grid">${T.widgets.map(kpi).join('')}</div>` : '<div class="dw-card text-body-secondary">Aún no hay indicadores: activa Finanzas, Marketing o Nómina para verlos aquí.</div>'}`}
-      ${F.linea && !window.DwSinFigura && !MODS() ? '<div class="dsh-h">Así funciona tu negocio</div><div class="dw-card" data-inicio></div>' : ''}
+      ${MODS() || (window.DwSinComoVa && window.DwSinAgentes && (!F.linea || window.DwSinFigura)) ? '' : `<div class="dsh-h">${AMB() && !AMB().actual() ? 'Toda la empresa' : 'Así funciona tu negocio'}</div>
+      <div class="dsh-top">${F.linea && !window.DwSinFigura ? '<div class="dw-card" data-inicio></div>' : ''}<div class="dsh-lado">${window.DwSinComoVa ? '' : `<div data-indw>${tarjetaInd()}</div>`}${window.DwSinAgentes ? '' : `<div data-agres>${K({ titulo: 'Agentes IA', valor: '…', icono: 'bi-robot', color: '#A78BFA' })}</div>`}</div></div>`}
       ${MODS() ? '<div data-modulos></div>' : ''}
       ${extras.map((e) => `<div class="dsh-h">${esc(e.titulo)}</div><div data-extra="${esc(e.id)}"></div>`).join('')}
       ${window.DwSinAgentes || MODS() ? '' : '<section><div class="dsh-h">Agentes IA</div><div data-agentes><div class="dsh-sk" style="height:96px"></div></div></section>'}`;
@@ -196,7 +213,13 @@ DW.ready.then((me) => {
     await agentes({ agentes: AG.items, ia_ruta: AG.ia });
   }
 
+  view.addEventListener('change', (e) => {
+    const s = e.target.closest('[data-ind]');
+    if (s) { IND = s.value; localStorage.setItem('dw_dash_ind', IND); $('[data-indw]', view).innerHTML = tarjetaInd(); }
+  });
   view.addEventListener('click', (e) => {
+    if (e.target.closest('[data-ind]')) return;
+    if (e.target.closest('[data-ir-agentes]')) return $('[data-agentes]', view)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const x = e.target.closest('[data-ocultar]');
     if (x) { e.stopPropagation(); VISTAS.add(x.dataset.ocultar); sessionStorage.setItem('dw_dash_ocultas', JSON.stringify([...VISTAS])); x.closest('.dsh-alerta').remove(); return; }
     if (e.target.closest('[data-refrescar]')) return pintar(false);
