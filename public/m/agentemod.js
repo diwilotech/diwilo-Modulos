@@ -29,6 +29,8 @@
     const titulo = o.titulo || document.querySelector('main[data-modulo]')?.dataset.titulo || NOMBRES[o.modulo] || 'este módulo', stats = o.stats || [];
     host.innerHTML = `<details class="dw-agente-pleg"><summary><i class="bi bi-stars"></i><span><b>Agente de ${esc(titulo)}</b><span class="d-none d-sm-inline text-body-secondary"> · pregúntale qué hay pendiente o pídele que haga algo</span></span><i class="bi bi-chevron-down ms-auto"></i></summary><div class="pt-2" data-pan></div></details>${stats.length ? '<div class="dwam-kp" data-kp></div>' : ''}`;
     if (stats.length) { await viz(); const kp = host.querySelector('[data-kp]'); if (window.DwViz) window.DwViz.kpis(kp, stats.map(([titulo, valor, detalle, icono]) => ({ titulo, valor, detalle, icono }))); else kp.innerHTML = `<ul class="dwam-stats">${stats.map(([l, v, sub]) => `<li>${esc(l)}: <b>${esc(v)}</b>${sub ? ` · ${esc(sub)}` : ''}</li>`).join('')}</ul>`; }
+    const me = await (window.DW?.ready || Promise.resolve(null)).catch(() => null);
+    if (Array.isArray(me?.modules) && !me.modules.some((m) => m.id === 'ai')) { host.querySelector('details').remove(); return; }   // IA apagada: solo las cifras
     const box = host.querySelector('details'), clave = 'dw_agente_abierto';
     let listo = false;
     box.addEventListener('toggle', () => { try { localStorage.setItem(clave, box.open ? '1' : '0'); } catch { /* sin almacenamiento */ } if (box.open && !listo) { listo = true; panel(box.querySelector('[data-pan]'), { ...o, stats: [] }); } });

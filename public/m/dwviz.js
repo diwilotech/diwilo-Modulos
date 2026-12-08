@@ -28,7 +28,7 @@
   st.textContent = `.dv-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}.dv-kpis.m{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
 .dv-kpi{--t:var(--dw-p,#6d28d9);position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:start;padding:14px 16px;border-radius:16px;border:1px solid var(--dw-borde,var(--bs-border-color));background:var(--dw-tarjeta,var(--bs-body-bg));color:inherit;text-decoration:none;text-align:left;width:100%;min-width:0;overflow:hidden;transition:transform .12s,box-shadow .12s,border-color .12s}
 .dv-kpi[data-ruta],.dv-kpi[data-sel],button.dv-kpi{cursor:pointer}.dv-kpi[data-ruta]:hover,.dv-kpi[data-sel]:hover{transform:translateY(-2px);box-shadow:var(--bs-box-shadow)}.dv-kpi.on{border-color:var(--t);box-shadow:0 0 0 1px var(--t)}
-.dv-kpi .tx{min-width:0;display:flex;flex-direction:column;gap:3px}
+.dv-kpi .tx{display:contents}.dv-kpi .t{grid-column:1;grid-row:1;align-self:center}.dv-kpi .ic{grid-column:2;grid-row:1}.dv-kpi .v{grid-column:1/-1;margin-top:6px}.dv-kpi .d{grid-column:1/-1;margin-top:2px}
 .dv-kpi .t{font:600 .68rem/1.25 var(--dw-mono,inherit);text-transform:uppercase;letter-spacing:.07em;color:var(--bs-secondary-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dv-kpi .v{font-size:1.5rem;font-weight:700;line-height:1.12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dv-kpi .d{font-size:.76rem;color:var(--bs-secondary-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
