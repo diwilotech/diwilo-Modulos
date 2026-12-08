@@ -1,6 +1,9 @@
 // Cabecera de cada módulo: a la izquierda el ícono y el nombre de SU agente con las estadísticas del módulo en líneas de texto pequeñas;
 // a la derecha el chat para conversar con él (qué ha hecho, qué hay pendiente, pedirle cosas) y ejecutarlo. Reemplaza las tarjetas de estadísticas.
-//   DwAgenteMod.montar(el, { modulo: 'finanzas', stats: [[etiqueta, valor, detalle, icono], …] })   (mismo formato que Crud.kpis)
+//   DwAgenteMod.montar(el, { modulo: 'finanzas', titulo?: 'Finanzas', stats: [[etiqueta, valor, detalle, icono], …], plegado?: true })
+//   Estándar (diseño de CD PMO PMI): una barra delgada «Agente de …» plegada; al darle clic se abre y recién ahí carga el agente y su chat
+//   (queda abierta si así se dejó, clave dw_agente_abierto). Las estadísticas van como tarjetas estándar (DwViz.kpis) debajo de la barra.
+//   plegado: false = el panel abierto de siempre (dentro de algo que ya pliega).
 // Lo que el agente quiera cambiar queda como PROPUESTA con botón Aprobar. No consulta nada por su cuenta: solo cuando la persona escribe o ejecuta.
 (function () {
   if (window.DwAgenteMod) return;
@@ -16,7 +19,22 @@
 .dwam-p{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:12px}.dwam-vacio{font-size:13px;color:var(--bs-secondary-color)}`;
 
   const cache = { t: 0, p: null };
-  async function montar(host, { modulo, stats = [] } = {}) {
+  const NOMBRES = { finanzas: 'Finanzas', marketing: 'Marketing', nomina: 'Nómina', whatsapp: 'Mensajes', proyectos: 'Proyectos', ai: 'IA' };
+  const PLEG = '.dw-agente-pleg{margin-bottom:14px}.dw-agente-pleg>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:9px 14px;border:1px solid var(--dw-borde,rgba(0,0,0,.1));border-radius:12px;background:var(--bs-body-bg);cursor:pointer;font-size:.9rem}.dw-agente-pleg>summary::-webkit-details-marker{display:none}.dw-agente-pleg>summary>.bi-stars{color:var(--dw-p);font-size:1.1rem}.dw-agente-pleg>summary>.bi-chevron-down{transition:transform .15s}.dw-agente-pleg[open]>summary>.bi-chevron-down{transform:rotate(180deg)}.dw-agente-pleg>summary:hover{border-color:var(--dw-p)}.dwam-kp{margin-bottom:14px}.dwam-kp .dv-kpis{margin-bottom:0}';
+  const viz = () => window.DwViz ? Promise.resolve() : new Promise((ok) => { const s = document.createElement('script'); s.src = (location.pathname.startsWith('/admin/m/') ? '/admin/m/' : '/m/') + 'dwviz.js'; s.onload = s.onerror = ok; document.head.appendChild(s); });
+  async function montar(host, o = {}) {
+    if (o.plegado === false) return panel(host, o);
+    if (!document.getElementById('dw-agente-pleg-css')) document.head.insertAdjacentHTML('beforeend', `<style id="dw-agente-pleg-css">${PLEG}</style>`);
+    host.classList.remove('dw-grid', 'dw-grid--kpi', 'row', 'g-2');
+    const titulo = o.titulo || document.querySelector('main[data-modulo]')?.dataset.titulo || NOMBRES[o.modulo] || 'este módulo', stats = o.stats || [];
+    host.innerHTML = `<details class="dw-agente-pleg"><summary><i class="bi bi-stars"></i><span><b>Agente de ${esc(titulo)}</b><span class="d-none d-sm-inline text-body-secondary"> · pregúntale qué hay pendiente o pídele que haga algo</span></span><i class="bi bi-chevron-down ms-auto"></i></summary><div class="pt-2" data-pan></div></details>${stats.length ? '<div class="dwam-kp" data-kp></div>' : ''}`;
+    if (stats.length) { await viz(); const kp = host.querySelector('[data-kp]'); if (window.DwViz) window.DwViz.kpis(kp, stats.map(([titulo, valor, detalle, icono]) => ({ titulo, valor, detalle, icono }))); else kp.innerHTML = `<ul class="dwam-stats">${stats.map(([l, v, sub]) => `<li>${esc(l)}: <b>${esc(v)}</b>${sub ? ` · ${esc(sub)}` : ''}</li>`).join('')}</ul>`; }
+    const box = host.querySelector('details'), clave = 'dw_agente_abierto';
+    let listo = false;
+    box.addEventListener('toggle', () => { try { localStorage.setItem(clave, box.open ? '1' : '0'); } catch { /* sin almacenamiento */ } if (box.open && !listo) { listo = true; panel(box.querySelector('[data-pan]'), { ...o, stats: [] }); } });
+    try { if (localStorage.getItem(clave) === '1') box.open = true; } catch { /* sin almacenamiento */ }
+  }
+  async function panel(host, { modulo, stats = [] } = {}) {
     const { api, toast } = window.App;
     if (!document.getElementById('dwam-css')) document.head.insertAdjacentHTML('beforeend', `<style id="dwam-css">${CSS}</style>`);
     host.classList.remove('dw-grid', 'dw-grid--kpi', 'row', 'g-2');
