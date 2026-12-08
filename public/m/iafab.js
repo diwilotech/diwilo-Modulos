@@ -48,6 +48,13 @@
 .ia-hoy{display:flex;flex-direction:column;gap:6px;margin-top:10px}.ia-hoy b{font-weight:600;font-size:11.5px;color:#6d28d9;text-transform:uppercase;letter-spacing:.04em}
 .ia-av{display:flex;gap:8px;align-items:center;width:100%;text-align:left;padding:8px 10px;border-radius:10px;border:1px solid var(--bs-border-color,#dee2e6);background:var(--bs-body-bg,#fff);color:inherit;font:inherit;font-size:13px;cursor:pointer}.ia-av:hover{border-color:#a855f7;background:rgba(124,58,237,.06)}
 .ia-av .d{flex:none;width:8px;height:8px;border-radius:50%;background:#0ea5e9}.ia-av .d.mala{background:#dc2626}.ia-av .d.aviso{background:#d97706}.ia-av .t{flex:1;min-width:0}.ia-av .t small{display:block;color:#6d28d9;font-size:11.5px}.ia-av .go{flex:none;color:var(--bs-secondary-color,#6c757d)}
+.ia-panel header .ia-hb{position:relative;width:26px;height:26px;border:0;opacity:.5;font-size:13px;padding:0}.ia-panel header .ia-hb:hover{opacity:1}.ia-panel header .ia-hb small{position:absolute;top:-3px;right:-4px;display:block;font-size:9px;line-height:13px;min-width:13px;border-radius:9px;background:var(--bs-secondary-bg,#e9ecef);color:inherit}
+.ia-chats{position:absolute;top:56px;right:12px;left:12px;z-index:3;max-height:55%;overflow:auto;padding:6px;border-radius:12px;border:1px solid var(--bs-border-color,#dee2e6);background:var(--bs-body-bg,#fff);box-shadow:0 12px 32px rgba(0,0,0,.14)}.ia-chats[hidden]{display:none}
+.ia-chats b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--bs-secondary-color,#6c757d);padding:4px 8px}
+.ia-ch{display:flex;align-items:center;gap:6px;width:100%;padding:7px 8px;border:0;border-radius:8px;background:transparent;color:inherit;text-align:left;font-size:13px;cursor:pointer}.ia-ch:hover,.ia-ch.on{background:var(--bs-tertiary-bg,#f1f3f5)}
+.ia-ch span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ia-ch small{color:var(--bs-secondary-color,#6c757d);font-size:11px}.ia-ch i{font-style:normal;opacity:.45;padding:0 4px}.ia-ch i:hover{opacity:1;color:#dc2626}
+.ia-panel{position:fixed}.ia-form .ia-clip{background:transparent;color:var(--bs-secondary-color,#6c757d);width:30px;font-size:17px;padding:0}.ia-form .ia-clip:hover{color:#6d28d9}
+.ia-adj{display:flex;align-items:center;gap:6px;margin:0 12px 6px;padding:5px 10px;border-radius:999px;background:rgba(124,58,237,.1);font-size:12px;width:max-content;max-width:calc(100% - 24px)}.ia-adj[hidden]{display:none}.ia-adj span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ia-adj button{border:0;background:transparent;color:inherit;cursor:pointer;padding:0 2px}
 @media (prefers-reduced-motion:reduce){.ia-tip{animation:none}}
 @media (max-width:991.98px){
 .ia-fab{right:14px;bottom:calc(var(--dw-bottom-h,64px) + env(safe-area-inset-bottom,0px) + 12px);width:52px;height:52px;padding:0;justify-content:center;gap:0}.ia-fab>span:not(.ia-n){display:none}.ia-fab svg{width:28px;height:28px}
@@ -63,7 +70,18 @@
     const B = '/api/ai', KEY = `dw_ia_hist_${me.business?.id || ''}`;
     let hist = [];
     try { hist = JSON.parse(sessionStorage.getItem(KEY) || '[]'); } catch (_) {}
-    const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(hist.slice(-30))); } catch (_) {} };
+    // Tus chats (en este navegador): los últimos 15, para volver a uno con el botón discreto de la esquina
+    const CH = `dw_ia_chats_${me.business?.id || ''}`;
+    let CHATS = []; try { CHATS = JSON.parse(localStorage.getItem(CH) || '[]'); } catch (_) {}
+    const guardarChats = () => { try { localStorage.setItem(CH, JSON.stringify(CHATS.slice(0, 15))); } catch (_) { CHATS = CHATS.slice(0, 8); } };
+    const save = () => {
+      try { sessionStorage.setItem(KEY, JSON.stringify(hist.slice(-30))); } catch (_) {}
+      if (!hist.length) return;
+      const titulo = (hist.find((m) => m.role === 'user')?.content || 'Chat').replace(/^Archivo adjunto[^\n]*\n/, '').slice(0, 60);
+      CHATS = [{ id: convId, titulo, t: Date.now(), hist: hist.slice(-30) }, ...CHATS.filter((c) => c.id !== convId)].slice(0, 15);
+      guardarChats(); contarChats();
+    };
+    const contarChats = () => { const n = document.getElementById('iaChatsN'); if (n) { n.hidden = CHATS.length < 2; n.textContent = CHATS.length > 9 ? '9+' : String(CHATS.length); } };
     // Cada conversación lleva un id: el servidor la guarda para que el equipo pueda revisarla (IA → IA Diwilo)
     const nuevoId = () => `a-${crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`}`;
     let convId = null;
@@ -77,9 +95,11 @@
       <div class="ia-back" id="iaBack" hidden></div>
       <aside class="ia-panel" id="iaPanel" hidden aria-label="IA Diwilo">
         <header><span class="ia-logo">${MARK}</span><div><b>IA Diwilo</b><small>Consulta y gestiona tu negocio. Las acciones te piden confirmar.</small></div>
-          <button id="iaNew" title="Nueva conversación" aria-label="Nueva conversación">✎</button><button id="iaClose" aria-label="Cerrar">✕</button></header>
+          <button class="ia-hb" id="iaChats" title="Tus chats" aria-label="Ver tus chats" aria-expanded="false">☰<small id="iaChatsN" hidden></small></button><button id="iaNew" title="Chat nuevo" aria-label="Chat nuevo">✎</button><button id="iaClose" aria-label="Cerrar">✕</button></header>
+        <div class="ia-chats" id="iaChatsL" hidden></div>
         <div class="ia-log" id="iaLog" aria-live="polite"></div><div class="ia-sugg" id="iaSugg"></div>
-        <form class="ia-form" id="iaForm"><textarea name="q" rows="1" maxlength="2000" placeholder="Pregunta o pide algo…" aria-label="Pregunta"></textarea><button aria-label="Enviar">➤</button></form>
+        <div class="ia-adj" id="iaAdj" hidden><span id="iaAdjN"></span><button type="button" id="iaAdjX" aria-label="Quitar archivo">✕</button></div>
+        <form class="ia-form" id="iaForm"><button type="button" class="ia-clip" id="iaClip" title="Adjuntar un archivo de texto (CSV, TXT…) para registrar su información" aria-label="Adjuntar archivo">📎</button><input type="file" id="iaFile" accept=".csv,.txt,.tsv,.md,.json,text/*" hidden><textarea name="q" rows="1" maxlength="2000" placeholder="Pregunta o pide algo…" aria-label="Pregunta"></textarea><button aria-label="Enviar">➤</button></form>
       </aside>`);
     const $ = (s) => document.querySelector(s), panel = $('#iaPanel'), log = $('#iaLog'), form = $('#iaForm'), ta = form.q;
     const md = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^[-•]\s+(.*)$/gm, '<span class="li">$1</span>').replace(/\n/g, '<br>');
@@ -144,7 +164,7 @@
         : `<div class="ia-msg assistant">Hola. Soy la IA de ${esc(me.business?.name || 'tu negocio')}. Hoy no veo nada urgente. Puedo consultar tus datos y crear o cambiar cosas con las herramientas de tus módulos; antes de cambiar algo siempre te pido confirmar.</div>`;
       for (const m of hist) {
         const div = document.createElement('div'); div.className = `ia-msg ${m.role}`;
-        div.innerHTML = m.role === 'user' ? esc(m.content) : md(m.content) + usados(m.todos || m.pasos);
+        div.innerHTML = m.role === 'user' ? esc(String(m.content).replace(/^Archivo adjunto «([^»]+)»[^\n]*\n[\s\S]*\n\n/, '📄 $1\n')) : md(m.content) + usados(m.todos || m.pasos);
         (m.props || []).forEach((p) => propuesta(div, p));
         log.appendChild(div);
       }
@@ -167,6 +187,36 @@
       } catch (x) { hist.push({ role: 'assistant', content: `No pude responder: ${x.message}` }); }
       clearInterval(t); form.querySelector('button').disabled = false; save(); draw();
     }
+    const cuando = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'ahora' : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`; };
+    const listaChats = (on) => {
+      const L = $('#iaChatsL'); L.hidden = !on; $('#iaChats').setAttribute('aria-expanded', String(on));
+      if (on) L.innerHTML = `<b>Tus chats</b>${CHATS.length ? CHATS.map((c) => `<button type="button" class="ia-ch ${c.id === convId ? 'on' : ''}" data-ch="${esc(c.id)}"><span>${esc(c.titulo)}</span><small>${cuando(c.t)}</small><i data-chx="${esc(c.id)}" title="Quitar de la lista" aria-label="Quitar">✕</i></button>`).join('') : '<div class="small text-body-secondary px-2 pb-2">Aún no tienes chats guardados.</div>'}`;
+    };
+    $('#iaChats').onclick = (e) => { e.stopPropagation(); listaChats($('#iaChatsL').hidden); };
+    $('#iaChatsL').onclick = (e) => {
+      const x = e.target.closest('[data-chx]');
+      if (x) { e.stopPropagation(); CHATS = CHATS.filter((c) => c.id !== x.dataset.chx); guardarChats(); contarChats(); return listaChats(true); }
+      const b = e.target.closest('[data-ch]'), c = b && CHATS.find((k) => k.id === b.dataset.ch);
+      if (!c) return;
+      convId = c.id; hist = c.hist || []; try { sessionStorage.setItem(`${KEY}_id`, convId); sessionStorage.setItem(KEY, JSON.stringify(hist)); } catch (_) {}
+      listaChats(false); draw();
+    };
+    panel.addEventListener('click', (e) => { if (!$('#iaChatsL').hidden && !e.target.closest('#iaChatsL,#iaChats')) listaChats(false); });
+    contarChats();
+    // Adjuntar: se lee el texto del archivo aquí mismo y va con la pregunta para que la IA registre su información (los PDF e imágenes se suben en su módulo)
+    let ADJ = null;
+    $('#iaClip').onclick = () => $('#iaFile').click();
+    $('#iaFile').onchange = async (e) => {
+      const f = e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      if (f.size > 200000 || !(/^text\//.test(f.type) || /\.(csv|tsv|txt|md|json)$/i.test(f.name))) { hist.push({ role: 'assistant', content: 'Puedo leer archivos de texto (CSV, TXT, JSON) de hasta 200 KB. Los PDF, imágenes y documentos se suben en su módulo.' }); draw(); return; }
+      const texto = (await f.text()).slice(0, 6000);
+      ADJ = { nombre: f.name, texto, cortado: f.size > 6000 };
+      $('#iaAdjN').textContent = `📄 ${f.name}${ADJ.cortado ? ' (primeras líneas)' : ''}`; $('#iaAdj').hidden = false;
+      if (!ta.value) ta.value = 'Registra la información de este archivo.';
+      ta.focus();
+    };
+    $('#iaAdjX').onclick = () => { ADJ = null; $('#iaAdj').hidden = true; };
     const open = (on) => { panel.hidden = !on; $('#iaBack').hidden = !on; $('#iaFab').classList.toggle('on', on); if (on) { if (!$('#iaTip').hidden) cerrarTip(); draw(); cargarAvisos(false); setTimeout(() => ta.focus(), 50); } };
     // Tocar un aviso: la IA lo atiende (su pregunta lleva el aviso como contexto) o, si no hay nada que preguntar, abre el módulo
     log.addEventListener('click', (e) => {
@@ -182,9 +232,11 @@
     $('#iaFab').onclick = () => open(panel.hidden);
     $('#iaClose').onclick = () => open(false);
     $('#iaBack').onclick = () => open(false);
-    $('#iaNew').onclick = () => { hist = []; convId = nuevoId(); try { sessionStorage.setItem(`${KEY}_id`, convId); } catch (_) {} save(); draw(); };
+    $('#iaNew').onclick = () => { hist = []; convId = nuevoId(); ADJ = null; $('#iaAdj').hidden = true; listaChats(false); try { sessionStorage.setItem(`${KEY}_id`, convId); } catch (_) {} save(); draw(); ta.focus(); };
     $('#iaSugg').onclick = (e) => { const b = e.target.closest('.pill'); if (b) ask(b.dataset.q || b.textContent); };
-    form.onsubmit = (e) => { e.preventDefault(); const q = ta.value; ta.value = ''; ta.style.height = ''; ask(q); };
+    form.onsubmit = (e) => { e.preventDefault(); let q = ta.value; ta.value = ''; ta.style.height = '';
+      if (ADJ && q.trim()) { q = `Archivo adjunto «${ADJ.nombre}»${ADJ.cortado ? ' (solo el comienzo)' : ''}:\n${ADJ.texto}\n\n${q}`; ADJ = null; $('#iaAdj').hidden = true; }
+      ask(q); };
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight) + 'px'; });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) open(false); });

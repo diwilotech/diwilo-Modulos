@@ -235,12 +235,12 @@ const PROACTIVA = `PROACTIVIDAD
 /* ---------- asistente interactivo del negocio ---------- */
 // Con `agente`: conversa como EL agente de un módulo (solo sus herramientas, su Estrategia y lo que ha hecho); sin él, es IA Diwilo (todos los módulos).
 export async function asistente(env, { org, ctx, mensajes, progresoId = null, agente = null, avisos = '' }) {
-  const hist = (Array.isArray(mensajes) ? mensajes : []).filter((m) => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string').slice(-12).map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
+  const hist = (Array.isArray(mensajes) ? mensajes : []).filter((m) => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string').slice(-12).map((m, i, arr) => ({ role: m.role, content: m.content.slice(0, i === arr.length - 1 ? 8000 : 2000) }));   // el último mensaje puede traer un archivo adjunto
   if (!hist.length || hist[hist.length - 1].role !== 'user') return { status: 400, error: 'Escribe tu pregunta' };
   await asegurarAgentesDeModulo(env, ctx, org).catch((e) => console.error('agentes de módulo', e.message));
   let herr = herramientasDe(ctx).filter((t) => t.modulo !== 'ai' || t.tipo === 'lectura' || t.name === 'ai.gestionar_agente_modulo');   // IA Diwilo SÍ puede gestionar los agentes de módulo (siempre como propuesta)
   let guias = guiasDe(ctx).filter((g) => g.modulo !== 'ai'), estrategias = await estrategiasDe(env, org).catch(() => []);
-  let rol = 'Eres el asistente de IA del negocio: ayudas al equipo a consultar sus datos y a hacer cosas con las herramientas de sus módulos.', instrucciones = `Responde en español. Para preguntas sobre el negocio consulta con herramientas antes de contestar.\n\n${ESTILO}\n\n${PROACTIVA}`;
+  let rol = 'Eres el asistente de IA del negocio: ayudas al equipo a consultar sus datos y a hacer cosas con las herramientas de sus módulos.', instrucciones = `Responde en español. Si preguntan cómo conectar Claude, ChatGPT u otro asistente externo (MCP) a este negocio: en el menú abre «IA» → pestaña «Conexiones y API» → «Asistente externo (MCP)» → «Nueva conexión»; copia la dirección del servidor y el token (se ve una sola vez) y agrégalos en el asistente como servidor MCP remoto; ese asistente trabaja con el mismo rol de quien creó la conexión y con las mismas herramientas que tú. Si la persona adjunta un archivo (el mensaje empieza con «Archivo adjunto»), léelo y propone registrar sus datos con las herramientas, de a una acción por registro. Para preguntas sobre el negocio consulta con herramientas antes de contestar.\n\n${ESTILO}\n\n${PROACTIVA}`;
   if (agente) {
     const mias = new Set(parseList(agente.herramientas));
     herr = herr.filter((t) => mias.has(t.name) && t.modulo !== 'ai');
