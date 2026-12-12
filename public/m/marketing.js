@@ -100,12 +100,11 @@ DW.ready.then((me) => {
       from.value = s.from; to.value = s.to;
       const open = s.deals.pipeline.reduce((a, p) => a + p.value, 0);
       cabeceraAgente($('[data-kpis]', el), 'marketing', [
-        ['Leads nuevos', num(s.contacts.new), '', 'bi-person-plus'], ['Leads abiertos', num(s.contacts.by_stage.lead || 0), '', 'bi-hourglass'], ['Clientes', num(s.contacts.by_stage.cliente || 0), '', 'bi-person-check'],
-        ['Oportunidades abiertas', money(open), `${num(s.deals.pipeline.reduce((a, p) => a + p.n, 0))} en curso`, 'bi-funnel'],
-        ['Ganado en el periodo', money(s.deals.won_value), `${num(s.deals.won)} cerradas · ${pct(s.deals.win_rate)} de éxito`, 'bi-trophy'],
-        ['Gasto del periodo', money(s.totals.spend_period), `Presupuesto total ${money(s.totals.budget)}`, 'bi-cash'],
-        ['Costo por lead', money(s.totals.cpl), '', 'bi-tag'], ['Retorno (ROI)', pct(s.totals.roi), `Ingresos atribuidos ${money(s.totals.revenue)}`, 'bi-graph-up-arrow'],
-        ['Herramientas', money(s.tools.monthly), `${num(s.tools.active)} activas · al mes`, 'bi-plug']]);
+        { titulo: 'Leads nuevos', valor: num(s.contacts.new), icono: 'bi-person-plus', detalle: 'En el periodo', activo: !!s.contacts.new },
+        { titulo: 'Oportunidades abiertas', valor: money(open), icono: 'bi-funnel', detalle: `${num(s.deals.pipeline.reduce((a, p) => a + p.n, 0))} en curso` },
+        { titulo: 'Ganado en el periodo', valor: money(s.deals.won_value), icono: 'bi-trophy', tono: s.deals.won ? 'ok' : undefined, detalle: `${num(s.deals.won)} cerradas · ${pct(s.deals.win_rate)} éxito` },
+        { titulo: 'Retorno (ROI)', valor: pct(s.totals.roi), icono: 'bi-graph-up-arrow', tono: s.totals.roi == null ? undefined : s.totals.roi >= 0 ? 'ok' : 'mal',
+          texto: `Gasto ${money(s.totals.spend_period)} de ${money(s.totals.budget)} · ${money(s.totals.cpl)} por lead · atribuido ${money(s.totals.revenue)}` }]);
       const maxF = Math.max(1, ...s.deals.pipeline.map((p) => p.n));
       $('[data-funnel]', el).innerHTML = s.deals.pipeline.map((p) => `<div class="d-flex align-items-center gap-2 small mb-2"><span style="width:96px">${esc(p.name || etapaNombre(p.stage))}</span><div class="progress flex-grow-1" style="height:8px"><div class="progress-bar" style="width:${(p.n / maxF * 100).toFixed(1)}%"></div></div><b style="width:28px" class="text-end">${num(p.n)}</b><span class="text-body-secondary text-end" style="width:96px">${money(p.value)}</span></div>`).join('')
         + `<p class="small text-body-secondary mb-0">Ganadas ${num(s.deals.won)} · perdidas ${num(s.deals.lost)} en el periodo</p>`;

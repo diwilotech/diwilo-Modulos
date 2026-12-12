@@ -115,10 +115,10 @@ body.ia-page{--hi:var(--bs-emphasis-color);--ink:var(--bs-body-color);--ink2:var
     if (!t.agentes.length && !t.conversaciones_14d && !u.mes.calls) { V.vacio(el, { icono: 'bi-stars', titulo: 'Tu IA aún no ha trabajado', texto: 'Crea un chat para tu sitio o un agente y aquí verás cuánto responde, cuánto cuesta y qué te propone.' }); return; }
     el.innerHTML = `${t.propuestas_pendientes ? `<div class="alert alert-warning py-2 d-flex gap-2 align-items-center"><i class="bi bi-hourglass-split"></i><span>Tus agentes dejaron ${t.propuestas_pendientes} ${t.propuestas_pendientes === 1 ? 'propuesta' : 'propuestas'} por aprobar.</span></div>` : ''}
       <div data-k></div><div class="dv-g"><div data-a></div><div data-b></div></div><div class="dv-g"><div data-c></div><div data-d></div></div>`;
-    V.kpis($('[data-k]', el), [{ titulo: 'Costo del mes', valor: cop(u.mes.usd), icono: 'bi-cash-coin', detalle: `Proyección ${cop(u.mes.proyeccion_usd)}`, serie: u.dias.map((d) => d.usd) },
+    V.kpis($('[data-k]', el), [{ titulo: 'Costo del mes', valor: cop(u.mes.usd), icono: 'bi-cash-coin', detalle: `Proyección ${cop(u.mes.proyeccion_usd)}` },
       { titulo: 'Tokens hoy', valor: n(hoyT), icono: 'bi-speedometer2', tono: pct >= 100 ? 'mal' : pct >= 80 ? 'aviso' : 'ok', detalle: aj.tope_tokens ? `${pct}% del tope diario` : 'Sin tope diario' },
-      { titulo: 'Conversaciones (14 días)', valor: n(t.conversaciones_14d), icono: 'bi-chat-dots', serie: t.dias.map((d) => d.conversaciones) },
-      { titulo: 'Ejecuciones de agentes', valor: n(t.ejecuciones_14d), icono: 'bi-lightning-charge', tono: t.errores_14d ? 'aviso' : 'ok', detalle: t.errores_14d ? `${t.errores_14d} con error` : 'Sin errores', serie: t.dias.map((d) => d.ejecuciones) }]);
+      { titulo: 'Conversaciones (14 d)', valor: n(t.conversaciones_14d), icono: 'bi-chat-dots', activo: !!t.conversaciones_14d },
+      { titulo: 'Agentes: ejecuciones', valor: n(t.ejecuciones_14d), icono: 'bi-lightning-charge', tono: t.errores_14d ? 'aviso' : 'ok', detalle: t.errores_14d ? `${t.errores_14d} con error` : 'Sin errores en 14 días', activo: !!t.ejecuciones_14d }]);
     const box = (id, titulo, sub) => { $(`[data-${id}]`, el).innerHTML = V.tarjeta(titulo, '<div data-in></div>', { sub }); return $('[data-in]', $(`[data-${id}]`, el)); };
     V.linea(box('a', 'Gasto diario de IA', 'Últimos 30 días, en pesos'), { etiquetas: u.dias.map((d) => dia(d.day)), series: [{ nombre: 'Costo', datos: u.dias.map((d) => Math.round(d.usd * aj.usd_cop)) }], fmt: (v) => `$${n(v)}` });
     V.dona(box('b', 'Quién gasta este mes', 'Por origen'), u.fuentes.map((f) => ({ nombre: FUENTE[f.fuente] || f.fuente, valor: f.tin + f.tout })), { fmt: n, centro: 'Tokens' });
@@ -466,17 +466,10 @@ body.ia-page{--hi:var(--bs-emphasis-color);--ink:var(--bs-body-color);--ink2:var
     const cop = (usd) => `$${Math.round(usd * aj.usd_cop).toLocaleString('es-CO')}`, usd = (x) => `US$${x.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: x < 1 ? 3 : 2 })}`;
     const hoyT = u.hoy.tin + u.hoy.tout, mesT = u.mes.tin + u.mes.tout, pct = aj.tope_tokens ? Math.min(100, Math.round((hoyT / aj.tope_tokens) * 100)) : 0;
     const max = Math.max(1, ...u.dias.map((d) => d.tin + d.tout)), puede = CAN && me.canManage;
-    const meter = (v, m) => { const p = m ? Math.round((v / m) * 100) : 0; return `<div class="meter ${p > 100 ? 'over' : p >= 80 ? 'warn' : ''}"><i style="width:${Math.min(100, p)}%"></i></div><span class="text-body-secondary" style="font-size:12px">${p}%</span>`; };
-    const kpi = (l, v, sub) => `<div class="dw-card kpi"><div class="v">${v}</div><div class="l">${l}</div>${sub ? `<div class="text-body-secondary" style="font-size:12px;margin-top:4px">${sub}</div>` : ''}</div>`;
     el.innerHTML = `<style>.cs{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;margin-top:14px}.cs>*{grid-column:span 6;min-width:0;margin:0}.cs>.c7{grid-column:span 7}.cs>.c5{grid-column:span 5}.cs>.c12{grid-column:1/-1}@media(max-width:991.98px){.cs>*{grid-column:1/-1!important}}.cs-prot{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 18px}.cs-prot span{display:block;font-size:13px}</style>
       <p class="text-body-secondary" style="margin:0 0 12px;font-size:13px;max-width:820px">Cada vez que la IA responde se cuentan los tokens (lo que lee + lo que escribe). Motor actual: <b>${esc(u.motor)}</b>. Los costos son estimados.</p>
       ${pct >= 80 ? `<div class="dw-card" style="border-color:var(--${pct >= 100 ? 'bad' : 'warn'});margin-bottom:12px"><b><i class="bi bi-exclamation-triangle"></i> ${pct >= 100 ? 'La IA está en pausa hasta mañana: se llegó al tope diario.' : `Llevas el ${pct}% del tope diario de tokens.`}</b></div>` : ''}
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px">
-        ${kpi('Tokens hoy', tok(hoyT), aj.tope_tokens ? `${meter(hoyT, aj.tope_tokens)}<br>Tope diario: ${tok(aj.tope_tokens)}` : 'Sin tope diario')}
-        ${kpi('Costo hoy', cop(u.hoy.usd), `${usd(u.hoy.usd)} · ${n(u.hoy.calls)} de ${n(u.tope_dia)} llamadas`)}
-        ${kpi('Tokens del mes', tok(mesT), `${tok(u.mes.tin)} leídos · ${tok(u.mes.tout)} escritos`)}
-        ${kpi('Costo del mes', cop(u.mes.usd), `${usd(u.mes.usd)} · proyección ${cop(u.mes.proyeccion_usd)}`)}
-        ${u.neuronas_gratis ? kpi('Cuota gratis de Cloudflare hoy', n(u.hoy.neuronas), `${meter(u.hoy.neuronas, u.neuronas_gratis)}<br>de ${n(u.neuronas_gratis)} neuronas · se renueva 7:00 p. m.`) : ''}</div>
+      <div data-ck></div>
       <div class="cs">
         <div class="dw-card c7"><h2 class="h6">Últimos 30 días</h2>${u.dias.length ? `<div class="ubars">${u.dias.map((d, i) => `<div title="${esc(d.day)} · ${tok(d.tin + d.tout)} tokens · ${cop(d.usd)}"><i style="height:${(d.tin / max * 100).toFixed(1)}%"></i><b style="height:${(d.tout / max * 100).toFixed(1)}%"></b><span>${i % 5 === 4 || i === u.dias.length - 1 ? +d.day.slice(8) : ''}</span></div>`).join('')}</div>
           <div class="legend"><span><i class="ba"></i>Leídos (entrada)</span><span><i class="bb"></i>Escritos (salida)</span><span class="text-body-secondary">Día más alto: ${tok(max)} tokens</span></div>` : '<p class="text-body-secondary mb-0">Aún no hay consumo.</p>'}</div>
@@ -494,6 +487,15 @@ body.ia-page{--hi:var(--bs-emphasis-color);--ink:var(--bs-body-color);--ink2:var
           <div><b>Uno a la vez</b><span>Un agente no corre dos veces a la vez; las ejecuciones cortadas se cierran a los 15 minutos.</span></div>
           <div><b>Chats</b><span>Máximo 20 mensajes por visitante cada 10 minutos y un tope diario por chat.</span></div></div></div>
       </div>`;
+    await (new Promise((ok) => { if (window.DwViz) return ok(); const j = document.createElement('script'); j.src = `${location.pathname.startsWith('/admin/m/') ? '/admin/m/' : '/m/'}dwviz.js`; j.onload = j.onerror = () => ok(); document.head.appendChild(j); }));
+    const ck = el.querySelector('[data-ck]'), items = [
+      { titulo: 'Tokens hoy', valor: tok(hoyT), icono: 'bi-speedometer2', tono: pct >= 100 ? 'mal' : pct >= 80 ? 'aviso' : undefined, ...(aj.tope_tokens ? { avance: { valor: hoyT, total: aj.tope_tokens } } : {}),
+        texto: `Costo ${cop(u.hoy.usd)} (${usd(u.hoy.usd)}) · ${n(u.hoy.calls)} de ${n(u.tope_dia)} llamadas${aj.tope_tokens ? ` · tope ${tok(aj.tope_tokens)}` : ' · sin tope diario'}` },
+      { titulo: 'Costo del mes', valor: cop(u.mes.usd), icono: 'bi-cash-coin', detalle: `${usd(u.mes.usd)} · proyección ${cop(u.mes.proyeccion_usd)}` },
+      { titulo: 'Tokens del mes', valor: tok(mesT), icono: 'bi-cpu', detalle: `${tok(u.mes.tin)} leídos · ${tok(u.mes.tout)} escritos` },
+      ...(u.neuronas_gratis ? [{ titulo: 'Cuota gratis hoy', valor: n(u.hoy.neuronas), icono: 'bi-cloud', avance: { valor: u.hoy.neuronas, total: u.neuronas_gratis }, texto: `de ${n(u.neuronas_gratis)} neuronas de Cloudflare · se renueva 7:00 p. m.` }] : [])];
+    if (window.DwViz) window.DwViz.kpis(ck, items);
+    else ck.innerHTML = items.map((x) => `<div class="dw-card"><b>${esc(x.valor)}</b> <span class="text-body-secondary">${esc(x.titulo)}</span></div>`).join('');
     el.querySelector('[data-topes]')?.addEventListener('submit', async (e) => {
       e.preventDefault(); const f = e.target;
       try { await api(`${B}/uso`, { method: 'PATCH', body: { tope_tokens: f.tope_tokens.value, tope_ejecucion: f.tope_ejecucion.value, usd_cop: f.usd_cop.value } }); toast('Topes guardados'); consumo(el); }

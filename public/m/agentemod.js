@@ -1,6 +1,6 @@
 // Cabecera de cada módulo: a la izquierda el ícono y el nombre de SU agente con las estadísticas del módulo en líneas de texto pequeñas;
 // a la derecha el chat para conversar con él (qué ha hecho, qué hay pendiente, pedirle cosas) y ejecutarlo. Reemplaza las tarjetas de estadísticas.
-//   DwAgenteMod.montar(el, { modulo: 'finanzas', titulo?: 'Finanzas', stats: [[etiqueta, valor, detalle, icono], …], plegado?: true })
+//   DwAgenteMod.montar(el, { modulo: 'finanzas', titulo?: 'Finanzas', stats: [[etiqueta, valor, detalle, icono] | {titulo, valor, …de DwViz.kpi}, …], plegado?: true })
 //   Estándar (diseño de CD PMO PMI): una barra delgada «Agente de …» plegada; al darle clic se abre y recién ahí carga el agente y su chat
 //   (queda abierta si así se dejó, clave dw_agente_abierto). Las estadísticas van como tarjetas estándar (DwViz.kpis) debajo de la barra.
 //   plegado: false = el panel abierto de siempre (dentro de algo que ya pliega).
@@ -28,7 +28,7 @@
     host.classList.remove('dw-grid', 'dw-grid--kpi', 'row', 'g-2');
     const titulo = o.titulo || document.querySelector('main[data-modulo]')?.dataset.titulo || NOMBRES[o.modulo] || 'este módulo', stats = o.stats || [];
     host.innerHTML = `<details class="dw-agente-pleg"><summary><i class="bi bi-stars"></i><span><b>Agente de ${esc(titulo)}</b><span class="d-none d-sm-inline text-body-secondary"> · pregúntale qué hay pendiente o pídele que haga algo</span></span><i class="bi bi-chevron-down ms-auto"></i></summary><div class="pt-2" data-pan></div></details>${stats.length ? '<div class="dwam-kp" data-kp></div>' : ''}`;
-    if (stats.length) { await viz(); const kp = host.querySelector('[data-kp]'); if (window.DwViz) window.DwViz.kpis(kp, stats.map(([titulo, valor, detalle, icono]) => ({ titulo, valor, detalle, icono }))); else kp.innerHTML = `<ul class="dwam-stats">${stats.map(([l, v, sub]) => `<li>${esc(l)}: <b>${esc(v)}</b>${sub ? ` · ${esc(sub)}` : ''}</li>`).join('')}</ul>`; }
+    if (stats.length) { await viz(); const kp = host.querySelector('[data-kp]'), its = stats.map((x) => (Array.isArray(x) ? { titulo: x[0], valor: x[1], detalle: x[2], icono: x[3] } : x)); if (window.DwViz) window.DwViz.kpis(kp, its); else kp.innerHTML = `<ul class="dwam-stats">${its.map((x) => `<li>${esc(x.titulo)}: <b>${esc(x.valor)}</b>${x.detalle ? ` · ${esc(x.detalle)}` : ''}</li>`).join('')}</ul>`; }
     const me = await (window.DW?.ready || Promise.resolve(null)).catch(() => null);
     if (Array.isArray(me?.modules) && !me.modules.some((m) => m.id === 'ai')) { host.querySelector('details').remove(); return; }   // IA apagada: solo las cifras
     const box = host.querySelector('details'), clave = 'dw_agente_abierto';

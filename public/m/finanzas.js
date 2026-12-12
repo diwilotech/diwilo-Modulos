@@ -271,14 +271,14 @@ DW.ready.then((me) => {
     async function load() {
       let s; try { s = await api(`${B}/summary${m.value ? `?month=${m.value}` : ''}`); } catch (x) { $('[data-kpis]', el).innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
       m.value = s.month;
+      const reales = s.cash_flow.filter((r) => !r.projected), pres = s.totals.budget;
       cabeceraAgente($('[data-kpis]', el), 'finanzas', [
-        ['Ingresos del mes', money(s.totals.income), '', 'bi-arrow-down-circle'], ['Gastos del mes', money(s.totals.expense), '', 'bi-arrow-up-circle'],
-        ['Resultado', `<span class="${s.totals.net >= 0 ? 'text-success' : 'text-danger'}">${money(s.totals.net)}</span>`, '', 'bi-wallet2'],
-        ['Presupuesto del mes', money(s.totals.budget), s.totals.budget ? `usado ${Math.round(s.totals.expense / s.totals.budget * 100)}%` : 'sin presupuesto', 'bi-bullseye'],
-        ['Por cobrar', money(s.receivable.total), s.receivable.overdue ? `<span class="text-danger">${money(s.receivable.overdue)} vencido</span>` : 'al día', 'bi-hourglass-split'],
-        ['Por pagar', money(s.payable.total), s.payable.overdue ? `<span class="text-danger">${money(s.payable.overdue)} vencido</span>` : 'al día', 'bi-receipt'],
-        ['Recurrentes al mes', money(s.recurring_total), '', 'bi-arrow-repeat'],
-        ['Banco sin conciliar', num(s.bank_pending), s.bank_pending ? 'líneas del extracto' : 'todo conciliado', 'bi-bank']]);
+        { titulo: 'Ingresos del mes', valor: money(s.totals.income), icono: 'bi-arrow-down-circle', delta: reales.length > 1 ? (window.DwViz?.variacion?.(reales.at(-1).income, reales.at(-2).income) ?? null) : null },
+        { titulo: 'Gastos del mes', valor: money(s.totals.expense), icono: 'bi-arrow-up-circle', detalle: pres ? `${Math.round((s.totals.expense / pres) * 100)}% del presupuesto` : 'Sin presupuesto', ...(pres ? { avance: { valor: s.totals.expense, total: pres }, tono: s.totals.expense > pres ? 'mal' : undefined } : {}) },
+        { titulo: 'Resultado', valor: money(s.totals.net), icono: 'bi-wallet2', tono: s.totals.net >= 0 ? 'ok' : 'mal', detalle: 'Ingresos menos gastos' },
+        { titulo: 'Banco sin conciliar', valor: num(s.bank_pending), icono: 'bi-bank', detalle: s.bank_pending ? 'Líneas del extracto' : 'Todo conciliado', activo: !!s.bank_pending, tono: s.bank_pending ? 'aviso' : undefined }]);
+      const tot = (sel, a) => { const h = $(sel, el).closest('.dw-card').querySelector('h2'); h.innerHTML = `${h.dataset.t || (h.dataset.t = h.textContent)} · ${money(a.total)}${a.overdue ? ` <span class="text-danger small fw-normal">${money(a.overdue)} vencido</span>` : ''}`; };
+      tot('[data-ar]', s.receivable); tot('[data-ap]', s.payable); tot('[data-rec]', { total: s.recurring_total });
       C.bars($('[data-flow]', el), s.cash_flow.map((r) => ({ label: monthName(r.month), a: r.income, b: r.expense, projected: r.projected })), { la: 'Ingresos', lb: 'Gastos' });
       $('[data-cc]', el).innerHTML = s.cost_centers.length ? window.App.table([
         { label: 'Centro de costo', main: true, html: (c) => esc(c.name) }, { label: 'Ingresos', cls: 'text-end', html: (c) => money(c.income) },

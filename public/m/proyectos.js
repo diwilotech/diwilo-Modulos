@@ -387,9 +387,9 @@ DW.ready.then((me) => {
     el.innerHTML = `${t.sugerencia ? `<div class="alert alert-info d-flex gap-2 align-items-center py-2"><i class="bi bi-stars"></i><span>${esc(t.sugerencia)}</span></div>` : ''}
       <div data-k></div><div class="dv-g"><div data-a></div><div data-b></div></div><div class="dv-g"><div data-c></div><div data-d></div></div>`;
     V.kpis($('[data-k]', el), [
-      { titulo: 'En juego (enviadas)', valor: money(k.en_juego), detalle: `${k.enviadas} esperando respuesta`, icono: 'bi-send', delta: V.variacion(k.cotizado_mes, k.cotizado_mes_anterior), serie: t.meses.map((m) => m.cotizado) },
+      { titulo: 'En juego (enviadas)', valor: money(k.en_juego), detalle: `${k.enviadas} esperando respuesta`, icono: 'bi-send', delta: V.variacion(k.cotizado_mes, k.cotizado_mes_anterior) },
       { titulo: 'Aprobado', valor: money(k.aprobado), detalle: `${k.aprobadas} cotizaciones${k.tasa_aprobacion != null ? ` · ${k.tasa_aprobacion}% de éxito` : ''}`, icono: 'bi-patch-check', tono: 'ok' },
-      { titulo: 'Por cobrar', valor: money(k.por_cobrar), detalle: `${k.cuentas_abiertas} cuentas abiertas`, icono: 'bi-receipt', delta: V.variacion(k.cobrado_mes, k.cobrado_mes_anterior), serie: t.meses.map((m) => m.cobrado) },
+      { titulo: 'Por cobrar', valor: money(k.por_cobrar), detalle: `${k.cuentas_abiertas} cuentas abiertas`, icono: 'bi-receipt', delta: V.variacion(k.cobrado_mes, k.cobrado_mes_anterior) },
       { titulo: 'Vencido', valor: money(k.vencido), detalle: k.vencido ? 'Cóbralo primero' : 'Todo al día', icono: 'bi-exclamation-triangle', tono: k.vencido ? 'mal' : 'ok' }]);
     const caja = (id, titulo, sub, cuerpo) => { $(`[data-${id}]`, el).innerHTML = V.tarjeta(titulo, `<div data-in></div>`, { sub }); return $('[data-in]', $(`[data-${id}]`, el)); };
     V.barras(caja('a', 'Cotizado vs cobrado', 'Últimos 6 meses', ''), { etiquetas: t.meses.map((m) => mes(m.mes)), series: [{ nombre: 'Cotizado', datos: t.meses.map((m) => m.cotizado) }, { nombre: 'Cobrado', datos: t.meses.map((m) => m.cobrado), color: '#34D399' }], fmt: money });

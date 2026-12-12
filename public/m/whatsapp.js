@@ -111,10 +111,9 @@ DW.ready.then((me) => {
     el.innerHTML = `${t.sin_atender.length ? `<div class="alert alert-warning d-flex gap-2 align-items-center py-2"><i class="bi bi-person-raised-hand"></i><span>${t.sin_atender.length} ${t.sin_atender.length === 1 ? 'chat espera' : 'chats esperan'} a una persona: respóndelos primero.</span></div>` : ''}
       <div data-k></div><div class="dv-g"><div data-a></div><div data-b></div></div><div class="dv-g"><div data-c></div><div data-d></div></div>`;
     V.kpis($('[data-k]', el), [
-      { titulo: 'Mensajes recibidos (14 días)', valor: num(t.recibidos_14d), icono: 'bi-inbox', serie: t.dias.map((x) => x.recibidos) },
-      { titulo: 'Respuestas enviadas', valor: num(t.enviados_14d), icono: 'bi-send', serie: t.dias.map((x) => x.enviados) },
-      { titulo: 'Tiempo típico de respuesta', valor: fmtMin(resp), icono: 'bi-stopwatch', tono: resp == null ? undefined : resp <= 15 ? 'ok' : resp <= 120 ? 'aviso' : 'mal', detalle: t.respuestas_medidas ? `${t.respuestas_medidas} respuestas medidas (30 días)` : 'Aún sin respuestas' },
-      { titulo: 'Chats que llegaron a contacto', valor: conv == null ? '—' : `${conv}%`, icono: 'bi-person-check', detalle: `${t.con_contacto_30d} de ${t.chats_nuevos_30d} chats nuevos (30 días)` }]);
+      { titulo: 'Mensajes (14 días)', valor: num(t.recibidos_14d), icono: 'bi-inbox', detalle: `${num(t.enviados_14d)} respuestas enviadas`, activo: !!(t.recibidos_14d || t.enviados_14d) },
+      { titulo: 'Tiempo de respuesta', valor: fmtMin(resp), icono: 'bi-stopwatch', tono: resp == null ? undefined : resp <= 15 ? 'ok' : resp <= 120 ? 'aviso' : 'mal', detalle: t.respuestas_medidas ? `Típico · ${t.respuestas_medidas} medidas (30 d)` : 'Aún sin respuestas' },
+      { titulo: 'Chats a contacto', valor: conv == null ? '—' : `${conv}%`, icono: 'bi-person-check', activo: conv != null, detalle: `${t.con_contacto_30d} de ${t.chats_nuevos_30d} nuevos (30 d)` }]);
     const box = (id, titulo, sub) => { $(`[data-${id}]`, el).innerHTML = V.tarjeta(titulo, '<div data-in></div>', { sub }); return $('[data-in]', $(`[data-${id}]`, el)); };
     V.barras(box('a', 'Mensajes por día', 'Recibidos y enviados'), { etiquetas: t.dias.map((x) => dia(x.dia)), series: [{ nombre: 'Recibidos', datos: t.dias.map((x) => x.recibidos) }, { nombre: 'Enviados', datos: t.dias.map((x) => x.enviados), color: '#34D399' }], fmt: num });
     V.dona(box('b', 'Por dónde te escriben', 'Últimos 30 días'), t.por_canal.map((x) => ({ nombre: (CAN_[x.canal] || {}).n || x.canal, valor: x.n, color: (CAN_[x.canal] || {}).c })), { fmt: num, centro: 'Mensajes' });
