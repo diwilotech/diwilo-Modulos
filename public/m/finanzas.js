@@ -276,7 +276,7 @@ DW.ready.then((me) => {
         { titulo: 'Ingresos del mes', valor: money(s.totals.income), icono: 'bi-arrow-down-circle', delta: reales.length > 1 ? (window.DwViz?.variacion?.(reales.at(-1).income, reales.at(-2).income) ?? null) : null },
         { titulo: 'Gastos del mes', valor: money(s.totals.expense), icono: 'bi-arrow-up-circle', detalle: pres ? `${Math.round((s.totals.expense / pres) * 100)}% del presupuesto` : 'Sin presupuesto', ...(pres ? { avance: { valor: s.totals.expense, total: pres }, tono: s.totals.expense > pres ? 'mal' : undefined } : {}) },
         { titulo: 'Resultado', valor: money(s.totals.net), icono: 'bi-wallet2', tono: s.totals.net >= 0 ? 'ok' : 'mal', detalle: 'Ingresos menos gastos' },
-        { titulo: 'Banco sin conciliar', valor: num(s.bank_pending), icono: 'bi-bank', detalle: s.bank_pending ? 'Líneas del extracto' : 'Todo conciliado', activo: !!s.bank_pending, tono: s.bank_pending ? 'aviso' : undefined }]);
+        { titulo: 'Por conciliar', valor: num(s.bank_pending), icono: 'bi-bank', detalle: s.bank_pending ? 'Líneas del extracto bancario' : 'Banco al día', activo: !!s.bank_pending, tono: s.bank_pending ? 'aviso' : undefined }]);
       const tot = (sel, a) => { const h = $(sel, el).closest('.dw-card').querySelector('h2'); h.innerHTML = `${h.dataset.t || (h.dataset.t = h.textContent)} · ${money(a.total)}${a.overdue ? ` <span class="text-danger small fw-normal">${money(a.overdue)} vencido</span>` : ''}`; };
       tot('[data-ar]', s.receivable); tot('[data-ap]', s.payable); tot('[data-rec]', { total: s.recurring_total });
       C.bars($('[data-flow]', el), s.cash_flow.map((r) => ({ label: monthName(r.month), a: r.income, b: r.expense, projected: r.projected })), { la: 'Ingresos', lb: 'Gastos' });

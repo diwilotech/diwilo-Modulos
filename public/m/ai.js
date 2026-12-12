@@ -117,8 +117,8 @@ body.ia-page{--hi:var(--bs-emphasis-color);--ink:var(--bs-body-color);--ink2:var
       <div data-k></div><div class="dv-g"><div data-a></div><div data-b></div></div><div class="dv-g"><div data-c></div><div data-d></div></div>`;
     V.kpis($('[data-k]', el), [{ titulo: 'Costo del mes', valor: cop(u.mes.usd), icono: 'bi-cash-coin', detalle: `Proyección ${cop(u.mes.proyeccion_usd)}` },
       { titulo: 'Tokens hoy', valor: n(hoyT), icono: 'bi-speedometer2', tono: pct >= 100 ? 'mal' : pct >= 80 ? 'aviso' : 'ok', detalle: aj.tope_tokens ? `${pct}% del tope diario` : 'Sin tope diario' },
-      { titulo: 'Conversaciones (14 d)', valor: n(t.conversaciones_14d), icono: 'bi-chat-dots', activo: !!t.conversaciones_14d },
-      { titulo: 'Agentes: ejecuciones', valor: n(t.ejecuciones_14d), icono: 'bi-lightning-charge', tono: t.errores_14d ? 'aviso' : 'ok', detalle: t.errores_14d ? `${t.errores_14d} con error` : 'Sin errores en 14 días', activo: !!t.ejecuciones_14d }]);
+      { titulo: 'Conversaciones', valor: n(t.conversaciones_14d), icono: 'bi-chat-dots', detalle: 'Últimos 14 días', activo: !!t.conversaciones_14d },
+      { titulo: 'Agentes', valor: n(t.ejecuciones_14d), icono: 'bi-lightning-charge', tono: t.errores_14d ? 'aviso' : 'ok', detalle: t.errores_14d ? `Ejecuciones · ${t.errores_14d} con error` : 'Ejecuciones en 14 días', activo: !!t.ejecuciones_14d }]);
     const box = (id, titulo, sub) => { $(`[data-${id}]`, el).innerHTML = V.tarjeta(titulo, '<div data-in></div>', { sub }); return $('[data-in]', $(`[data-${id}]`, el)); };
     V.linea(box('a', 'Gasto diario de IA', 'Últimos 30 días, en pesos'), { etiquetas: u.dias.map((d) => dia(d.day)), series: [{ nombre: 'Costo', datos: u.dias.map((d) => Math.round(d.usd * aj.usd_cop)) }], fmt: (v) => `$${n(v)}` });
     V.dona(box('b', 'Quién gasta este mes', 'Por origen'), u.fuentes.map((f) => ({ nombre: FUENTE[f.fuente] || f.fuente, valor: f.tin + f.tout })), { fmt: n, centro: 'Tokens' });

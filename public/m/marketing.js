@@ -101,8 +101,8 @@ DW.ready.then((me) => {
       const open = s.deals.pipeline.reduce((a, p) => a + p.value, 0);
       cabeceraAgente($('[data-kpis]', el), 'marketing', [
         { titulo: 'Leads nuevos', valor: num(s.contacts.new), icono: 'bi-person-plus', detalle: 'En el periodo', activo: !!s.contacts.new },
-        { titulo: 'Oportunidades abiertas', valor: money(open), icono: 'bi-funnel', detalle: `${num(s.deals.pipeline.reduce((a, p) => a + p.n, 0))} en curso` },
-        { titulo: 'Ganado en el periodo', valor: money(s.deals.won_value), icono: 'bi-trophy', tono: s.deals.won ? 'ok' : undefined, detalle: `${num(s.deals.won)} cerradas · ${pct(s.deals.win_rate)} éxito` },
+        { titulo: 'Oportunidades', valor: money(open), icono: 'bi-funnel', detalle: `${num(s.deals.pipeline.reduce((a, p) => a + p.n, 0))} abiertas` },
+        { titulo: 'Ganado', valor: money(s.deals.won_value), icono: 'bi-trophy', tono: s.deals.won ? 'ok' : undefined, detalle: `${num(s.deals.won)} cerradas · ${pct(s.deals.win_rate)} éxito` },
         { titulo: 'Retorno (ROI)', valor: pct(s.totals.roi), icono: 'bi-graph-up-arrow', tono: s.totals.roi == null ? undefined : s.totals.roi >= 0 ? 'ok' : 'mal',
           texto: `Gasto ${money(s.totals.spend_period)} de ${money(s.totals.budget)} · ${money(s.totals.cpl)} por lead · atribuido ${money(s.totals.revenue)}` }]);
       const maxF = Math.max(1, ...s.deals.pipeline.map((p) => p.n));
