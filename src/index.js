@@ -52,7 +52,7 @@ REG.manifests = MODULOS.map((m) => m.manifest);
 REG.tras = (env, ctx, modulo) => refrescarTablero(env, ctx, modulo);
 const TABLA = /^[a-z][a-z0-9_]{1,40}$/;
 
-const asText = async (res) => ({ status: res.status, headers: Object.fromEntries([...res.headers].filter(([k]) => ['content-type', 'content-disposition', 'cache-control', 'location'].includes(k))), body: await res.text() });
+const asText = async (res) => ({ status: res.status, headers: Object.fromEntries([...res.headers].filter(([k]) => ['content-type', 'content-disposition', 'cache-control', 'location'].includes(k))), body: /^(image|audio|video)\/|^application\/(pdf|octet-stream)/.test(res.headers.get('content-type') || '') ? new Uint8Array(await res.arrayBuffer()) : await res.text() });   // imágenes y binarios viajan como bytes (p. ej. fotos de Sitios web)
 function fail(err) {
   if (err instanceof HttpError) return { status: err.status, headers: { 'content-type': 'application/json; charset=utf-8' }, body: JSON.stringify({ error: err.message, code: err.code }) };
   if (/UNIQUE/i.test(String(err?.message))) return { status: 409, headers: { 'content-type': 'application/json; charset=utf-8' }, body: JSON.stringify({ error: 'Ya existe un registro con ese mismo código o referencia' }) };
