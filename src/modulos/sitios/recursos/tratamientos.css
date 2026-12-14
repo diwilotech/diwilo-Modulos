@@ -1,0 +1,96 @@
+/* Tratamientos de foto + texto (héroes) — Diwilo Sitio Web
+   Variables que espera el contenedor: --p --s --ink --bg --on-p --on-s --fh --fb --r --hw --ht
+   La foto va en --img:url(...). Sin --img se ve un paisaje de marcador.
+   Todo escala solo (container queries): el mismo bloque sirve en miniatura y a pantalla completa. */
+.hx{--ph:radial-gradient(circle at 74% 26%,#ffe9a8 0 6%,transparent 6.5%),linear-gradient(180deg,#9fc7e8 0%,#e9d8b8 55%,transparent 55%),radial-gradient(120% 60% at 18% 105%,#4e6b4a 0 55%,transparent 56%),radial-gradient(120% 55% at 92% 105%,#6e8a58 0 55%,transparent 56%),linear-gradient(#3b4a3a,#3b4a3a);
+ position:relative;overflow:hidden;isolation:isolate;container-type:inline-size;min-height:var(--hx-h,430px);display:flex;align-items:center;font-family:var(--fb);color:var(--ink);background:var(--bg)}
+.hx *{box-sizing:border-box}
+.hx h1,.hx h2{font-family:var(--fh);margin:0;line-height:1.03;letter-spacing:-.02em;font-weight:var(--hw,700);text-transform:var(--ht,none)}
+.hx-t{font-size:clamp(22px,7cqw,84px)}
+.hx p{margin:.8em 0 0;font-size:clamp(11px,1.9cqw,20px);line-height:1.55;max-width:46ch}
+.hx-k{display:inline-block;font-size:clamp(9px,1.35cqw,13px);letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:var(--s);margin-bottom:1em}
+.hx-btn{display:inline-block;margin-top:1.5em;padding:.75em 1.4em;background:var(--s);color:var(--on-s,#111);border-radius:var(--r,8px);font-weight:700;font-size:clamp(10px,1.65cqw,16px)}
+.hx-in{position:relative;z-index:2;padding:clamp(18px,6cqw,76px);width:100%}
+.hx-img{position:absolute;inset:0;background-size:cover;background-position:center;background-image:var(--img,var(--ph));z-index:0}
+.hx-ov{position:absolute;inset:0;z-index:1}
+.hx-luz,.hx-luz h1,.hx-luz h2,.hx-luz p{color:#fff}
+
+/* 1 · Foto completa + degradado lateral */
+.hx-degradado .hx-ov{background:linear-gradient(100deg,rgba(8,12,24,.86) 0%,rgba(8,12,24,.55) 45%,rgba(8,12,24,.05) 100%)}
+/* 2 · Capa de color de marca */
+.hx-marca .hx-ov{background:linear-gradient(100deg,color-mix(in srgb,var(--p) 96%,#000) 0%,color-mix(in srgb,var(--p) 82%,transparent) 48%,color-mix(in srgb,var(--p) 22%,transparent) 100%)}
+/* 3 · Panel de vidrio */
+.hx-vidrio .hx-ov{background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.35))}
+.hx-vidrio .panel{max-width:58%;padding:clamp(14px,3.6cqw,44px);border-radius:calc(var(--r,12px)*2);background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.42);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);box-shadow:0 20px 50px rgba(0,0,0,.25)}
+/* 4 · Mitad bloque, mitad foto */
+.hx-split{display:grid;grid-template-columns:1fr 1fr;align-items:stretch}
+.hx-split .hx-in{background:var(--p);display:flex;flex-direction:column;justify-content:center}
+.hx-split .hx-img{position:relative;min-height:100%}
+/* 5 · Duotono con colores de marca */
+.hx-duotono .hx-img{filter:grayscale(1) contrast(1.15)}
+.hx-duotono .hx-ov{background:linear-gradient(135deg,var(--p),var(--s));mix-blend-mode:multiply}
+.hx-duotono .hx-ov2{position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(0,0,0,.55),transparent 70%)}
+/* 6 · Foto dentro de las letras */
+.hx-letras{justify-content:center;text-align:center;background:var(--bg)}
+.hx-letras h1{font-size:clamp(40px,19cqw,240px);font-weight:900;text-transform:uppercase;line-height:.9;background-image:var(--img,var(--ph));background-size:cover;background-position:center;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.hx-letras p{margin-inline:auto;text-align:center}
+/* 7 · Tarjeta que se monta sobre la foto */
+.hx-tarjeta{justify-content:flex-start}
+.hx-tarjeta .hx-img{left:26%}
+.hx-tarjeta .card{max-width:50%;background:var(--surface,#fff);color:var(--ink);padding:clamp(16px,4cqw,52px);border-radius:var(--r,10px);box-shadow:0 24px 60px rgba(0,0,0,.22);margin-left:clamp(14px,5cqw,64px)}
+.hx-tarjeta .card h1{color:var(--ink)}
+/* 8 · Foto en arco */
+.hx-arco{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(12px,4cqw,56px);align-items:center;padding-right:clamp(18px,6cqw,76px)}
+.hx-arco .foto{aspect-ratio:4/5;max-height:92%;justify-self:center;width:min(100%,380px);border-radius:999px 999px var(--r,12px) var(--r,12px);background-size:cover;background-position:center;background-image:var(--img,var(--ph));box-shadow:0 0 0 clamp(6px,1.4cqw,14px) var(--s)}
+/* 9 · Recorte (PNG transparente) sobre color, texto detrás */
+.hx-recorte{justify-content:center;text-align:center;background:radial-gradient(circle at 50% 60%,color-mix(in srgb,var(--p) 78%,#fff) 0,var(--p) 62%)}
+.hx-recorte .gigante{position:absolute;z-index:1;left:0;right:0;top:8%;font-family:var(--fh);font-weight:900;text-transform:uppercase;font-size:clamp(46px,21cqw,280px);line-height:.85;color:var(--s);opacity:.95;text-align:center;letter-spacing:-.03em}
+.hx-recorte .sujeto{position:absolute;z-index:2;bottom:0;left:50%;transform:translateX(-50%);height:88%;filter:drop-shadow(0 18px 24px rgba(0,0,0,.3))}
+.hx-recorte .pie{position:absolute;z-index:3;left:0;right:0;bottom:6%;color:#fff;text-align:center;font-size:clamp(10px,1.8cqw,18px);font-weight:600}
+/* 10 · Video de fondo (el <video class="hx-img"> reemplaza al div) */
+.hx-video .hx-img,.hx-video video.hx-img{object-fit:cover;width:100%;height:100%}
+.hx-video .hx-ov{background:linear-gradient(0deg,rgba(0,0,0,.62),rgba(0,0,0,.15) 60%)}
+.hx-video .hx-in{align-self:flex-end}
+.hx-video .tag{position:absolute;z-index:3;top:5%;right:4%;width:clamp(30px,6cqw,56px);height:clamp(30px,6cqw,56px);border-radius:50%;background:rgba(255,255,255,.9);display:grid;place-items:center}
+.hx-video .tag::after{content:"";border-left:.9em solid var(--p);border-top:.55em solid transparent;border-bottom:.55em solid transparent;margin-left:.25em;font-size:clamp(8px,1.6cqw,16px)}
+/* 11 · Mosaico de fotos */
+.hx-mosaico{display:grid;grid-template-columns:1fr 1.3fr 1fr;grid-template-rows:1fr 1fr;gap:clamp(4px,1cqw,10px);padding:clamp(6px,1.4cqw,14px);background:var(--p)}
+.hx-mosaico .t{background-size:cover;background-image:var(--img,var(--ph));border-radius:var(--r,8px);min-height:60px}
+.hx-mosaico .t:nth-child(1){background-position:0 40%}.hx-mosaico .t:nth-child(3){background-position:100% 30%}.hx-mosaico .t:nth-child(4){background-position:30% 100%}.hx-mosaico .t:nth-child(5){background-position:80% 90%}
+.hx-mosaico .c{grid-column:2;grid-row:1/3;background:var(--bg);border-radius:var(--r,8px);padding:clamp(10px,3cqw,40px);display:flex;flex-direction:column;justify-content:center;text-align:center;align-items:center}
+/* 12 · Corte diagonal */
+.hx-diagonal{background:var(--p)}
+.hx-diagonal .hx-img{left:34%;clip-path:polygon(18% 0,100% 0,100% 100%,0 100%)}
+.hx-diagonal .hx-in{max-width:56%}
+/* 13 · Zoom lento (Ken Burns) con texto centrado */
+@keyframes hx-kb{from{transform:scale(1.02)}to{transform:scale(1.14) translate(-2%,-1.5%)}}
+.hx-kb .hx-img{animation:hx-kb 22s ease-in-out infinite alternate}
+.hx-kb .hx-ov{background:radial-gradient(ellipse at center,rgba(0,0,0,.25),rgba(0,0,0,.7))}
+.hx-kb .hx-in{text-align:center}.hx-kb p{margin-inline:auto}
+/* 14 · Polaroids inclinadas */
+.hx-polaroid{display:grid;grid-template-columns:1.1fr 1fr;align-items:center}
+.hx-polaroid .pila{position:relative;height:84%;min-height:200px}
+.hx-polaroid .pila i{position:absolute;width:52%;aspect-ratio:1;background-color:#fff;padding:3%;box-shadow:0 12px 28px rgba(0,0,0,.25);border-radius:2px}
+.hx-polaroid .pila i::before{content:"";position:absolute;inset:3% 3% 16% 3%;background-size:cover;background-image:var(--img,var(--ph))}
+.hx-polaroid .pila i:nth-child(1){left:2%;top:4%;transform:rotate(-7deg)}.hx-polaroid .pila i:nth-child(2){right:4%;top:0;transform:rotate(6deg)}.hx-polaroid .pila i:nth-child(3){left:24%;bottom:0;transform:rotate(-2deg)}
+.hx-polaroid .pila i:nth-child(2)::before{background-position:100% 20%}.hx-polaroid .pila i:nth-child(3)::before{background-position:30% 80%}
+/* 15 · Foto oscurecida, texto centrado */
+.hx-centrado .hx-ov{background:rgba(6,10,22,.58)}
+.hx-centrado .hx-in{text-align:center}.hx-centrado p{margin-inline:auto}
+/* 16 · Banda inferior (lower third) */
+.hx-banda{align-items:flex-end}
+.hx-banda .banda{position:relative;z-index:2;width:100%;background:color-mix(in srgb,var(--p) 90%,transparent);color:var(--on-p,#fff);padding:clamp(12px,3cqw,34px) clamp(18px,6cqw,76px);display:flex;justify-content:space-between;align-items:center;gap:20px}
+.hx-banda .banda h1{color:var(--on-p,#fff);font-size:clamp(18px,4.6cqw,54px)}
+.hx-banda .banda .hx-btn{margin:0;white-space:nowrap}
+/* 17 · Sin foto: ilustración/logo con transparencia sobre patrón */
+.hx-patron{background:var(--p);color:#fff}
+.hx-patron::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.22) 1.4px,transparent 1.6px);background-size:26px 26px;z-index:0}
+.hx-patron .hx-in{display:grid;grid-template-columns:1.2fr .8fr;gap:4cqw;align-items:center}
+.hx-patron h1,.hx-patron p{color:#fff}
+.hx-patron .figura{aspect-ratio:1;border-radius:50%;background:var(--s);display:grid;place-items:center;width:min(100%,320px);justify-self:end}
+.hx-patron .figura i{width:62%;aspect-ratio:1;border-radius:50%;border:clamp(6px,1.6cqw,18px) solid var(--p);box-shadow:inset 0 0 0 clamp(6px,1.6cqw,18px) rgba(255,255,255,.35)}
+/* 18 · Portada de página interior (banner bajo) */
+.hx-interior{--hx-h:230px;align-items:flex-end}
+.hx-interior .hx-ov{background:linear-gradient(0deg,color-mix(in srgb,var(--p) 94%,#000) 0%,color-mix(in srgb,var(--p) 55%,transparent) 100%)}
+.hx-interior .mig{font-size:clamp(9px,1.4cqw,13px);opacity:.85;margin-bottom:.6em}
+.hx-interior .hx-t{font-size:clamp(20px,5cqw,56px)}

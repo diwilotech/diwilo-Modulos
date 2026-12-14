@@ -1,0 +1,89 @@
+{
+  "id": "sitios",
+  "nombre": "Sitios web",
+  "version": "1.0.0",
+  "descripcion": "Páginas y sitios web completos para cualquier negocio: la persona sube su logo y fotos y elige estilo, colores, fuentes de Google, tono de voz, portada, animaciones y secciones del catálogo; la IA (Claude) escribe las páginas con su contenido real; se editan con un clic desde el dashboard, se ven en borrador y se publican con versiones. Incluye visitas y mapa de calor de los clics. También se exporta como HTML listo para cualquier hosting.",
+  "icono": "bi-window-stack",
+  "menu": {
+    "ruta": "/staff/sitios.html",
+    "orden": 55
+  },
+  "permisos": {
+    "ver": "staff",
+    "configurar": "admin"
+  },
+  "widgets": [
+    {
+      "id": "resumen",
+      "api": "/api/sitios/summary"
+    }
+  ],
+  "ia": [
+    "sitios.resumen",
+    "sitios.catalogo_diseno",
+    "sitios.formato_secciones",
+    "sitios.listar_sitios",
+    "sitios.ver_sitio",
+    "sitios.crear_sitio",
+    "sitios.editar_diseno",
+    "sitios.configurar_sitio",
+    "sitios.guardar_pagina",
+    "sitios.borrar_pagina",
+    "sitios.vista_previa",
+    "sitios.listar_imagenes",
+    "sitios.visitas",
+    "sitios.exportar",
+    "sitios.publicar",
+    "sitios.despublicar"
+  ],
+  "tablas": [
+    "sw_sitios",
+    "sw_paginas",
+    "sw_versiones",
+    "sw_imagenes",
+    "sw_eventos"
+  ],
+  "rutas_publicas": [
+    "/s/:direccion/*"
+  ],
+  "depende_de": [],
+  "pagina": "/m/sitios.js",
+  "central": true,
+  "mcp": {
+    "guia": "Sitios web: un SITIO tiene un diseño (estilo, paleta, fuentes de Google, portada, animaciones, ajustes) y PÁGINAS hechas de SECCIONES. Se crea siempre en este orden: (1) sitios.catalogo_diseno para ver las opciones con sus ids (o recibe el brief del selector del skill diwilo-sitio-web y pásalo en `brief`), y CONFIRMA con la persona el estilo, los colores, las fuentes, la portada y las animaciones antes de crear; (2) sitios.crear_sitio (queda en borrador); (3) sitios.ver_sitio: lee el BRIEF que dejó la persona (qué debe decir, páginas, referencias, tono y trato: escribe en ese tono y trato) y sitios.listar_imagenes (usa sus logos y fotos como `img/<nombre>`); sitios.configurar_sitio con logo, menú, pie y contacto; (4) sitios.formato_secciones para ver qué lleva cada sección y sitios.guardar_pagina para cada página (la principal es «inicio», con un `hero` primero); (5) sitios.vista_previa para que la persona la vea; (6) con su visto bueno, sitios.publicar (pide confirmación; deja el sitio en /s/<dirección>/). Un solo estilo manda: no mezcles. Usa SOLO contenido real que la persona dio (textos, cifras, nombres, contacto, fotos con https://): lo que no se sabe no se inventa, se pregunta o se deja fuera; nada de testimonios, cifras ni correos de relleno. Para cambiar el diseño después usa sitios.editar_diseno (solo lo que pases). Lo ya publicado no cambia hasta volver a publicar. sitios.exportar entrega los archivos si el sitio va a otro hosting. Los clubes Rotary llevan Royal Blue #17458F y Gold #F7A81B (paleta `rotary`). Después de publicar, sitios.visitas muestra qué páginas se ven y hasta dónde bajan.",
+    "ejemplos": [
+      "Crea un sitio para el Club Rotario Envigado con el estilo corporativo y la paleta Rotary",
+      "Hazle la página «Nuestro club» con quiénes somos, cifras y línea de tiempo",
+      "Cambia el sitio de Casa Almarita al estilo lujo oscuro con fuente Cormorant Garamond",
+      "Muéstrame cómo va quedando el inicio y, si me gusta, publícalo",
+      "Mira cómo va la página de inicio de Club Demo en visitas y dime qué mejorarías"
+    ],
+    "flujos": [
+      {
+        "id": "crear_sitio",
+        "nombre": "Crear un sitio nuevo",
+        "descripcion": "Del catálogo de diseño a un sitio publicado.",
+        "pasos": [
+          "sitios.catalogo_diseno",
+          "sitios.crear_sitio",
+          "sitios.configurar_sitio",
+          "sitios.formato_secciones",
+          "sitios.guardar_pagina",
+          "sitios.vista_previa",
+          "sitios.publicar"
+        ]
+      },
+      {
+        "id": "redisenar",
+        "nombre": "Cambiar el diseño de un sitio",
+        "descripcion": "Probar otro estilo, colores o fuentes sin tocar el contenido.",
+        "pasos": [
+          "sitios.listar_sitios",
+          "sitios.editar_diseno",
+          "sitios.vista_previa",
+          "sitios.publicar"
+        ]
+      }
+    ]
+  }
+}

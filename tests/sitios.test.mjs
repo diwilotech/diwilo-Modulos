@@ -1,0 +1,110 @@
+// Pruebas del módulo Sitios web: sitio con diseño del catálogo, páginas por secciones, HTML seguro, vista previa, publicación con versiones,
+// aislamiento entre negocios, permisos, módulo inactivo = 403 y herramientas de IA (MCP).
+export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
+  const A = await newBusiness('Sitios A', { login: true });
+  const B = await newBusiness('Sitios B', { login: true });
+  const P = '/api/sitios', S = `${P}/sitios`;
+
+  // Catálogo
+  const cat = (await A.app(`${P}/catalogo`)).data;
+  check('Sitios: el catálogo trae estilos, paletas, portadas y animaciones', cat.estilos >= 40 && cat.paletas >= 30 && cat.portadas >= 18 && cat.animaciones >= 40 && cat.secciones >= 20, JSON.stringify(cat).slice(0, 200));
+  const estilos = (await A.app(`${P}/catalogo?seccion=estilos`)).data;
+  check('Sitios: se puede pedir la lista de una sección', Array.isArray(estilos.estilos) && estilos.estilos.some((x) => x.id === 'corporativo'));
+
+  // Crear: el diseño sale del catálogo y se valida
+  const mal = await A.app(S, { method: 'POST', body: { name: 'Malo', estilo: 'no-existe' } });
+  check('Sitios: un estilo que no existe se rechaza con las opciones', mal.status === 400 && /Opciones/.test(JSON.stringify(mal.data)), JSON.stringify(mal.data).slice(0, 200));
+  check('Sitios: una dirección reservada se rechaza', (await A.app(S, { method: 'POST', body: { name: 'Admin', slug: 'admin' } })).status === 400);
+  const c = await A.app(S, { method: 'POST', body: { name: 'Club Demo', frase: 'Servimos primero', tipo: 'club', estilo: 'corporativo', animaciones: ['fade-up', 'stagger', 'count', 'lift'] } });
+  check('Sitios: crea un sitio en borrador con su dirección', c.status === 201 && c.data.id > 0, JSON.stringify(c.data));
+  const id = c.data.id;
+  const det = (await A.app(`${S}/${id}`)).data;
+  check('Sitios: el diseño queda completo (colores, fuentes, portada)', det.status === 'borrador' && det.slug === 'club-demo' && /^#[0-9a-f]{6}$/i.test(det.diseno.colores?.p) && det.diseno.fuentes?.h && det.diseno.portada, JSON.stringify(det.diseno).slice(0, 250));
+  check('Sitios: la dirección es única en la app', (await A.app(S, { method: 'POST', body: { name: 'Otro', slug: 'club-demo' } })).status === 409);
+
+  // Vista previa sin páginas
+  check('Sitios: sin páginas no hay vista previa', (await A.app(`${S}/${id}/vista`)).status === 404);
+  check('Sitios: no se publica sin la página inicio', (await A.app(`${S}/${id}/publicar`, { method: 'POST', body: {} })).status === 409);
+
+  // Páginas
+  check('Sitios: una sección con tipo inventado se rechaza', (await A.app(`${S}/${id}/paginas/inicio`, { method: 'PUT', body: { titulo: 'Inicio', secciones: [{ tipo: 'magia' }] } })).status === 400);
+  const inicio = await A.app(`${S}/${id}/paginas/inicio`, { method: 'PUT', body: { titulo: 'Inicio', seo_desc: 'Club de servicio', secciones: [
+    { tipo: 'hero', datos: { kicker: 'Desde 1928', titulo: 'Servir <script>alert(1)</script> primero', texto: 'Texto de prueba', boton: { texto: 'Conócenos', href: 'javascript:alert(2)' }, imagen: 'https://ejemplo.co/foto.jpg' } },
+    { tipo: 'cifras', datos: { items: [{ valor: '94', sufijo: '+', etiqueta: 'años de servicio' }] } },
+    { tipo: 'programas', datos: { titulo: 'Programas', items: [{ icono: 'bi-heart', titulo: 'Salud', texto: 'Jornadas', href: 'salud.html' }] } },
+    { tipo: 'contacto', datos: { correo: 'club@ejemplo.co', whatsapp: '+57 300 123 4567' } }] } });
+  check('Sitios: guarda la página inicio', inicio.status === 200 && inicio.data.creada === true && inicio.data.secciones === 4, JSON.stringify(inicio.data));
+  const nos = await A.app(`${S}/${id}/paginas/nosotros`, { method: 'PUT', body: { titulo: 'Nosotros', secciones: [{ tipo: 'quienes', datos: { titulo: 'Quiénes somos', texto: 'Somos un club.' } }] } });
+  check('Sitios: guarda una segunda página', nos.status === 200);
+  const dos = await A.app(`${S}/${id}/paginas/inicio`, { method: 'PUT', body: { titulo: 'Inicio', secciones: inicio.data ? [{ tipo: 'hero', datos: { titulo: 'Servir primero' } }] : [] } });
+  check('Sitios: guardar de nuevo reemplaza (no duplica) la página', dos.status === 200 && dos.data.creada === false && (await A.app(`${S}/${id}/detalle`)).data.paginas.length === 2);
+  await A.app(`${S}/${id}/paginas/inicio`, { method: 'PUT', body: { titulo: 'Inicio', seo_desc: 'Club de servicio', secciones: [
+    { tipo: 'hero', datos: { kicker: 'Desde 1928', titulo: 'Servir <script>alert(1)</script> primero', texto: 'Texto de prueba', boton: { texto: 'Conócenos', href: 'javascript:alert(2)' }, imagen: 'https://ejemplo.co/foto.jpg' } },
+    { tipo: 'cifras', datos: { items: [{ valor: '94', sufijo: '+', etiqueta: 'años de servicio' }] } },
+    { tipo: 'contacto', datos: { correo: 'club@ejemplo.co', whatsapp: '+57 300 123 4567' } }] } });
+
+  // HTML
+  const v = await A.app(`${S}/${id}/vista`);
+  const html = v.data?.text || '';
+  check('Sitios: la vista previa es HTML con el diseño, la portada y las fuentes', v.status === 200 && html.startsWith('<!DOCTYPE html>') && html.includes('--p:') && html.includes('fonts.googleapis.com') && html.includes('class="hx ') && html.includes('Servir &lt;script&gt;'), html.slice(0, 200));
+  check('Sitios: el contenido se escapa y no queda javascript: en los enlaces', !html.includes('<script>alert') && !html.includes('javascript:') && html.includes("--img:url('https://ejemplo.co/foto.jpg')"));
+  check('Sitios: la animación de cifras usa data-count y el contacto sale con WhatsApp', html.includes('data-count="94"') && html.includes('https://wa.me/573001234567') && html.includes('mailto:club@ejemplo.co'));
+  check('Sitios: la segunda página tiene su vista y la inexistente da 404', (await A.app(`${S}/${id}/vista?pagina=nosotros`)).status === 200 && (await A.app(`${S}/${id}/vista?pagina=nada`)).status === 404);
+
+  // Cambiar el diseño: solo lo que se pide
+  const antes = det.diseno;
+  const cd = await A.app(`${S}/${id}/diseno`, { method: 'PUT', body: { colores: { p: '#112233' } } });
+  check('Sitios: cambiar un color no toca lo demás', cd.status === 200 && cd.data.diseno.colores.p === '#112233' && cd.data.diseno.estilo === antes.estilo && cd.data.diseno.fuentes.h === antes.fuentes.h, JSON.stringify(cd.data).slice(0, 250));
+  const aj = await A.app(`${S}/${id}/diseno`, { method: 'PUT', body: { ajustes: { densidad: 'airy' }, fuentes: { h: 'Lora', b: 'Inter' } } });
+  check('Sitios: ajustes y fuentes sueltos (pantalla) se guardan sin pisar lo demás', aj.status === 200 && aj.data.diseno.ajustes.dens === 'airy' && aj.data.diseno.ajustes.pila && aj.data.diseno.fuentes.h === 'Lora', JSON.stringify(aj.data).slice(0, 250));
+  check('Sitios: un color inválido se rechaza', (await A.app(`${S}/${id}/diseno`, { method: 'PUT', body: { colores: { p: 'rojo' } } })).status === 400);
+  const cc = await A.app(`${S}/${id}/config`, { method: 'PUT', body: { menu: [{ texto: 'Nosotros', href: 'nosotros.html' }], footer: { texto: 'Club de servicio', redes: [{ nombre: 'Instagram', href: 'https://instagram.com/club' }, { nombre: 'Mala', href: 'javascript:x' }] } } });
+  check('Sitios: guarda el menú y el pie; descarta redes no https', cc.status === 200 && cc.data.config.menu.length === 1 && cc.data.config.footer.redes.length === 1);
+
+  // Exportar y publicar
+  const ex = (await A.app(`${S}/${id}/exportar`)).data.archivos;
+  check('Sitios: exporta los archivos del sitio', ex['index.html'] && ex['nosotros.html'] && ex['css/sitio.css'].includes('--p:#112233') && ex['js/animaciones.js'] && /href="css\/sitio\.css"/.test(ex['index.html']), Object.keys(ex || {}).join());
+  const staff = await newMember(A.id, 'staff');
+  check('Sitios: el personal ve el sitio pero no publica (403)', (await staff.app(S)).status === 200 && (await staff.app(`${S}/${id}/publicar`, { method: 'POST', body: {} })).status === 403);
+  const pub = await A.app(`${S}/${id}/publicar`, { method: 'POST', body: { nota: 'Primera versión' } });
+  check('Sitios: publica y guarda la versión 1', pub.status === 200 && pub.data.version === 1 && pub.data.paginas === 2 && pub.data.direccion === '/s/club-demo/', JSON.stringify(pub.data));
+  const pub2 = await A.app(`${S}/${id}/publicar`, { method: 'POST', body: {} });
+  const dt = (await A.app(`${S}/${id}/detalle`)).data;
+  check('Sitios: cada publicación suma una versión', pub2.data.version === 2 && dt.versiones.length === 2 && dt.status === 'publicado');
+  check('Sitios: un sitio publicado no cambia de dirección', (await A.app(`${S}/${id}`, { method: 'PATCH', body: { slug: 'otra-direccion' } })).status === 409);
+  const sm = (await A.app(`${P}/summary`)).data;
+  check('Sitios: el indicador del Inicio cuenta publicados', sm.publicados === 1 && /publicado/.test(sm.valor) && sm.icono === 'bi-window-stack');
+
+  // Aislamiento
+  check('Sitios: otro negocio no ve ni toca el sitio', (await B.app(S)).data.rows.length === 0 && (await B.app(`${S}/${id}`)).status === 404 && (await B.app(`${S}/${id}/vista`)).status === 404
+    && (await B.app(`${S}/${id}/paginas/inicio`, { method: 'PUT', body: { titulo: 'x', secciones: [{ tipo: 'hero' }] } })).status === 404 && (await B.app(`${S}/${id}/publicar`, { method: 'POST', body: {} })).status === 404 && (await B.app(`${S}/${id}/exportar`)).status === 404);
+
+  // Despublicar y borrar
+  check('Sitios: despublicar lo devuelve a borrador', (await A.app(`${S}/${id}/despublicar`, { method: 'POST', body: {} })).data.estado === 'borrador');
+  check('Sitios: se borra una página', (await A.app(`${S}/${id}/paginas/nosotros`, { method: 'DELETE' })).status === 200 && (await A.app(`${S}/${id}/detalle`)).data.paginas.length === 1);
+
+  // IA (MCP)
+  const tk = (await A.app('/api/ia/tokens', { method: 'POST', body: { name: 'Prueba sitios' } })).data.token;
+  const T = async (name, args) => (await mcp(tk, { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } })).data.result;
+  const cd2 = await T('sitios_catalogo_diseno', {});
+  check('Sitios IA: consulta el catálogo de diseño', cd2?.structuredContent?.estilos >= 40, JSON.stringify(cd2).slice(0, 200));
+  const cs = await T('sitios_crear_sitio', { nombre: 'Sitio por IA', tipo: 'corporativo', estilo: 'lujo-oscuro' });
+  const nid = cs?.structuredContent?.id;
+  check('Sitios IA: crea un sitio en borrador', !cs?.isError && nid > 0 && cs.structuredContent.estado === 'borrador', JSON.stringify(cs).slice(0, 250));
+  const gp = await T('sitios_guardar_pagina', { id: nid, slug: 'inicio', titulo: 'Inicio', secciones: [{ tipo: 'hero', datos: { titulo: 'Hola' } }, { tipo: 'faq', datos: { items: [{ pregunta: '¿Qué?', respuesta: 'Así.' }] } }] });
+  check('Sitios IA: guarda una página y devuelve la vista previa', !gp?.isError && gp.structuredContent.secciones === 2 && /\/vista/.test(gp.structuredContent.vista_previa || ''), JSON.stringify(gp).slice(0, 250));
+  const fs = await T('sitios_formato_secciones', { tipo: 'faq' });
+  check('Sitios IA: explica el formato de cada sección', !!fs?.structuredContent?.faq?.items);
+  const mal2 = await T('sitios_guardar_pagina', { id: nid, slug: 'inicio', secciones: [{ tipo: 'inventada' }] });
+  check('Sitios IA: una sección inválida da error claro', mal2?.isError === true);
+  const pb = await T('sitios_publicar', { id: nid });
+  check('Sitios IA: publica con permiso de propietario', !pb?.isError && pb.structuredContent.version === 1, JSON.stringify(pb).slice(0, 200));
+  check('Sitios IA: el sitio de la IA es de su negocio', (await A.app(`${S}/${nid}`)).status === 200 && (await B.app(`${S}/${nid}`)).status === 404);
+  check('Sitios IA: la guía de MCP del módulo existe', (await A.app(`${P}/mcp`)).data.flujos?.some((f) => f.id === 'crear_sitio'));
+
+  // Módulo inactivo = 403
+  await diwilo('PUT', `/businesses/${A.id}/modules`, { modules: [{ modulo: 'sitios', activo: false }] });
+  check('Sitios: módulo inactivo responde 403', (await A.app(S)).status === 403);
+  await diwilo('PUT', `/businesses/${A.id}/modules`, { modules: [] });
+  check('Sitios: al reactivarlo los datos siguen ahí', (await A.app(S)).data.rows.length >= 2);
+}
