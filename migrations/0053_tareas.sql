@@ -1,8 +1,6 @@
 -- Módulo central Tareas (v1). Amplía mk_tasks (la tabla de tareas que ya usa Marketing) en lugar de crear otra:
 -- las tareas de Marketing, Mensajes y las automatizaciones siguen igual y aparecen solas en Tareas.
 -- Solo AGREGA columnas con valor por defecto (compatible con todo lo que ya lee o escribe mk_tasks).
--- OJO: este archivo está en migraciones-pendientes/ a propósito. Antes de unir el PR, muévelo a migrations/
--- (el build de Workers aplica migrations/ en la base remota en cada build de CI).
 ALTER TABLE mk_tasks ADD COLUMN status TEXT NOT NULL DEFAULT 'por_hacer';   -- por_hacer | en_curso | revision | detenida | hecha | descartada
 ALTER TABLE mk_tasks ADD COLUMN priority TEXT NOT NULL DEFAULT 'media';     -- alta | media | baja
 ALTER TABLE mk_tasks ADD COLUMN due_time TEXT;                              -- HH:MM (hora de Colombia), opcional
