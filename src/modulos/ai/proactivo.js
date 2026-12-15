@@ -13,6 +13,8 @@ const PREGUNTAS = {
   cartera: '¿A quién le cobro primero?',
   pagos: '¿Qué pagos tengo vencidos?',
   tareas: '¿Qué tareas tengo vencidas?',
+  'tareas-revision': '¿Qué tareas esperan una decisión mía?',
+  'tareas-sugeridas': '¿Qué tareas me sugieren?',
   leads: '¿Qué hago con los contactos nuevos?',
   seguimientos: '¿A qué oportunidades les hago seguimiento hoy y qué les digo?',
   'mensajes-rojo': '¿Qué chats necesitan a una persona?',

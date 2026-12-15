@@ -60,6 +60,9 @@ function fail(err) {
   return { status: 500, headers: { 'content-type': 'application/json; charset=utf-8' }, body: JSON.stringify({ error: 'Error interno de los módulos' }) };
 }
 
+// Módulos que comparten datos: una escritura en uno también recalcula el Inicio del otro (Tareas usa las tareas de Marketing)
+const COMPARTEN = { tareas: ['marketing'], marketing: ['tareas'] };
+
 const worker = {
   // Sin acceso desde internet: todo llega por RPC.
   fetch: () => new Response('Diwilo Modulos solo atiende a las apps de Diwilo por service binding.', { status: 404 }),
@@ -92,7 +95,7 @@ export class Modulos extends WorkerEntrypoint {
       const c = { req, env: this.env, ctx, url, params, waitUntil: (p) => this.ctx.waitUntil(p) };
       authorize(c, route.auth);
       const res = await route.handler(c);
-      if (method !== 'GET' && method !== 'HEAD' && res.status < 400) { const m = moduloDeRuta(path); if (m) this.ctx.waitUntil(refrescarTablero(this.env, ctx, m)); }   // el módulo empuja su estado al Inicio
+      if (method !== 'GET' && method !== 'HEAD' && res.status < 400) { const m = moduloDeRuta(path); for (const x of m ? [m, ...(COMPARTEN[m] || [])] : []) this.ctx.waitUntil(refrescarTablero(this.env, ctx, x)); }   // el módulo empuja su estado al Inicio
       return { ...(await asText(res)), audit: c.auditLog || [] };
     } catch (err) { return { ...fail(err), audit: [] }; }
   }

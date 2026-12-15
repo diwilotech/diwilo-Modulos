@@ -8,10 +8,11 @@ import * as marketingApi from '../modulos/marketing/api.js';
 import * as nominaApi from '../modulos/nomina/api.js';
 import * as mensajesApi from '../modulos/whatsapp/api.js';
 import * as proyectosApi from '../modulos/proyectos/api.js';
+import * as tareasApi from '../modulos/tareas/api.js';
 
 let router;
 const rutas = () => {
-  if (!router) { router = new Router(); finanzasApi.routes(router); marketingApi.routes(router); nominaApi.routes(router); mensajesApi.routes(router); proyectosApi.routes(router); }
+  if (!router) { router = new Router(); finanzasApi.routes(router); marketingApi.routes(router); nominaApi.routes(router); mensajesApi.routes(router); proyectosApi.routes(router); tareasApi.routes(router); }
   return router;
 };
 

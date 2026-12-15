@@ -24,6 +24,9 @@ import whatsappManifest from './whatsapp/modulo.json';
 import * as proyectos from './proyectos/api.js';
 import proyectosIa from './proyectos/ia.js';
 import proyectosManifest from './proyectos/modulo.json';
+import * as tareas from './tareas/api.js';
+import tareasIa from './tareas/ia.js';
+import tareasManifest from './tareas/modulo.json';
 import * as sitios from './sitios/api.js';
 import sitiosIa from './sitios/ia.js';
 import sitiosManifest from './sitios/modulo.json';
@@ -37,5 +40,6 @@ export const MODULOS = [
   { manifest: dashboardManifest, api: dashboard, tools: dashboardTools },
   { manifest: whatsappManifest, api: whatsapp, tools: whatsappTools },
   { manifest: proyectosManifest, api: proyectos, tools: proyectosIa },
+  { manifest: tareasManifest, api: tareas, tools: tareasIa },
   { manifest: sitiosManifest, api: sitios, tools: sitiosIa },
 ];

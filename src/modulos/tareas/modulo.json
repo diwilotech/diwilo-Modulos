@@ -1,0 +1,63 @@
+{
+  "id": "tareas",
+  "nombre": "Tareas",
+  "version": "1.0.0",
+  "descripcion": "Todas las tareas del negocio en un solo lugar: las tuyas y las que crean Marketing, Mensajes, las automatizaciones y la IA. Cada tarea tiene estado (por hacer, en curso, en revisión, detenida, hecha), prioridad, responsable (persona o agente), pasos y de dónde viene. Vista de hoy, tablero para arrastrar y lista. Todo se puede pedir a la IA.",
+  "icono": "bi-check2-square",
+  "menu": {
+    "ruta": "/staff/tareas.html",
+    "orden": 40
+  },
+  "permisos": {
+    "ver": "staff",
+    "configurar": "admin"
+  },
+  "widgets": [
+    {
+      "id": "resumen",
+      "api": "/api/tareas/summary"
+    }
+  ],
+  "ia": [
+    "tareas.hoy",
+    "tareas.resumen",
+    "tareas.listar",
+    "tareas.crear",
+    "tareas.editar",
+    "tareas.mover",
+    "tareas.completar",
+    "tareas.preguntar",
+    "tareas.responder",
+    "tareas.aceptar",
+    "tareas.borrar"
+  ],
+  "tablas": [
+    "mk_tasks"
+  ],
+  "rutas_publicas": [],
+  "depende_de": [],
+  "pagina": "/m/tareas.js",
+  "central": true,
+  "mcp": {
+    "guia": "Tareas: una sola lista para todo el negocio (comparte la tabla con las tareas de Marketing, que aparecen aquí solas). Empieza con tareas.hoy para ver lo vencido, lo de hoy, lo que espera una decisión (en revisión) y lo detenido. Crea con tareas.crear (título con verbo; `origen` dice de dónde viene, p. ej. whatsapp:chat:5). Si la idea es tuya y nadie la pidió, créala con `sugerida: true` para que una persona la acepte. Cambia el estado con tareas.mover (detenida pide `esperando` o `motivo`) y termina con tareas.completar. Cuando necesites una decisión de la persona usa tareas.preguntar con 2 a 4 opciones, y guarda solo lo que ella responda con tareas.responder.",
+    "ejemplos": [
+      "¿Qué tareas tengo vencidas?",
+      "Crea una tarea para llamar al Club Rotario el viernes, prioridad alta",
+      "Mueve la tarea de la landing a detenida: esperamos los textos del cliente",
+      "Cada lunes recuérdame revisar las campañas"
+    ],
+    "flujos": [
+      {
+        "id": "dia",
+        "nombre": "Organizar el día",
+        "descripcion": "Ver lo pendiente, decidir lo que espera y cerrar lo hecho.",
+        "pasos": [
+          "tareas.hoy",
+          "tareas.responder",
+          "tareas.mover",
+          "tareas.completar"
+        ]
+      }
+    ]
+  }
+}

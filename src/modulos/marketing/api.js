@@ -24,6 +24,7 @@ import { readFeed } from './web.js';
 import { orgUsa } from '../../lib/contexto.js';
 import { CARD_ENTITY, cardRoutes } from './tarjetas.js';
 import { llamar } from '../../lib/interno.js';
+import { siguiente as siguienteTarea } from '../tareas/api.js';
 
 const MOD = 'marketing';
 const B = '/api/marketing';
@@ -105,7 +106,7 @@ function stepsOf(a, fallback) {
 async function addTask(env, biz, title, { due, contact_id = null, deal_id = null, source }) {
   if (source && await one(env, 'SELECT 1 FROM mk_tasks WHERE business_id = ? AND source = ? AND done = 0', biz, source)) return false; // no duplicar
   const t = now();
-  await env.DB.prepare('INSERT INTO mk_tasks (business_id, title, due_date, contact_id, deal_id, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+  await env.DB.prepare("INSERT INTO mk_tasks (business_id, title, due_date, contact_id, deal_id, source, modulo, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'marketing', ?, ?)")
     .bind(biz, title.slice(0, 300), due || today(), contact_id, deal_id, source || 'manual', t, t).run();
   return true;
 }
@@ -509,7 +510,10 @@ export const ENTITIES = {
   tasks: { table: 'mk_tasks', label: 'la tarea', title: 'title', search: ['title', 'notes', 'assignee'], order: "done, COALESCE(due_date, '9999'), created_at DESC", borrar: 'tenant',
     fields: { title: 'text!', due_date: 'date', done: 'bool', contact_id: 'int', deal_id: 'int', assignee: 'text', notes: 'long', source: ['manual', 'plantilla'] },
     refs: { contact_id: 'mk_contacts', deal_id: 'mk_deals' },
-    beforeUpdate(c, row) { if ('done' in row) row.done_at = row.done ? now() : null; } },
+    beforeCreate(c, row) { row.modulo = 'marketing'; },
+    // Marcar «hecha» aquí mueve también el estado del módulo Tareas (y, si la tarea se repite, crea la siguiente)
+    beforeUpdate(c, row, before) { if ('done' in row) { row.done_at = row.done ? now() : null; row.status = row.done ? 'hecha' : (['hecha', 'descartada'].includes(before.status) ? 'por_hacer' : before.status || 'por_hacer'); } },
+    async afterUpdate(c, id, row, before) { if (row.done && !before.done) await siguienteTarea(c, before); } },
   automations: { table: 'mk_automations', label: 'la automatización', title: 'name', search: ['name'], order: 'created_at DESC', crear: 'manager',
     fields: { name: 'text!', trigger: ['lead_nuevo', 'sin_contacto', 'presupuesto_campana', 'factura_vencida', 'semanal'], action: ['crear_tarea', 'crear_oportunidad', 'informe_ia'], days: 'int', percent: 'int', task_title: 'long', active: 'bool+' } },
   lists: { table: 'mk_lists', label: 'la lista', title: 'name', search: ['name', 'description'], order: 'name',
