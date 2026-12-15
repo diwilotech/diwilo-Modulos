@@ -31,6 +31,7 @@ import { linkBySlug, countClick, registrarLead, marcarMatriculado } from './modu
 import { publicCard } from './modulos/marketing/tarjetas.js';
 import { validatePage } from './modulos/finanzas/api.js';
 import { documentoPublico, archivoPublico } from './modulos/proyectos/api.js';
+import { servirSitio } from './modulos/sitios/api.js';
 import { kitOf } from './lib/marca.js';
 import { REG, ejecutarHerramienta } from './lib/registro.js';
 import { guiasDe } from './lib/guias.js';
@@ -51,7 +52,7 @@ REG.manifests = MODULOS.map((m) => m.manifest);
 REG.tras = (env, ctx, modulo) => refrescarTablero(env, ctx, modulo);
 const TABLA = /^[a-z][a-z0-9_]{1,40}$/;
 
-const asText = async (res) => ({ status: res.status, headers: Object.fromEntries([...res.headers].filter(([k]) => ['content-type', 'content-disposition', 'cache-control', 'location'].includes(k))), body: await res.text() });
+const asText = async (res) => ({ status: res.status, headers: Object.fromEntries([...res.headers].filter(([k]) => ['content-type', 'content-disposition', 'cache-control', 'location'].includes(k))), body: /^(image|audio|video)\/|^application\/(pdf|octet-stream)/.test(res.headers.get('content-type') || '') ? new Uint8Array(await res.arrayBuffer()) : await res.text() });   // imágenes y binarios viajan como bytes (p. ej. fotos de Sitios web)
 function fail(err) {
   if (err instanceof HttpError) return { status: err.status, headers: { 'content-type': 'application/json; charset=utf-8' }, body: JSON.stringify({ error: err.message, code: err.code }) };
   if (/UNIQUE/i.test(String(err?.message))) return { status: 409, headers: { 'content-type': 'application/json; charset=utf-8' }, body: JSON.stringify({ error: 'Ya existe un registro con ese mismo código o referencia' }) };
@@ -140,6 +141,8 @@ export class Modulos extends WorkerEntrypoint {
     return { status: res.status, type: path.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8', body: res.ok ? await res.text() : 'No encontrado' };
   }
 
+  // Sitios web publicados: la app reenvía /s/<dirección>/… y aquí se entrega la última versión PUBLICADA → { status, headers, body }
+  sitio(app, slug, ruta = '', opciones = {}) { return servirSitio(this.env, app, slug, ruta, opciones); }   // opciones: { method, body } (el medidor envía POST a «_e»)
   link(app, slug) { return linkBySlug(this.env, app, slug); }
   async click(app, id) { await countClick(this.env, app, id); return { ok: true }; }
   // Embudo de matrícula: la página pública de la app registra el interesado (lead del link) y, al matricular, lo pasa a cliente

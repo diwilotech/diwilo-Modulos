@@ -6,4 +6,4 @@
 - Rutas `/api/tareas/tareas` (CRUD), `/mover`, `/preguntar`, `/responder`, `/aceptar`, `GET /api/tareas/hoy` y `GET /api/tareas/summary`.
 - Herramientas de IA `tareas.*` y alerta en el Inicio (vencidas y en revisión).
 - Página con vistas Hoy, Tablero (arrastrar cambia el estado) y Lista.
-- Migración 0052 (solo agrega columnas a `mk_tasks`). Marketing sigue igual: marcar «hecha» allí también mueve el estado.
+- Migración 0053 (solo agrega columnas a `mk_tasks`). Marketing sigue igual: marcar «hecha» allí también mueve el estado.
