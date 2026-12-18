@@ -24,7 +24,7 @@ DW.ready.then((me) => {
     try { await navigator.clipboard.writeText(q); toast('Pedido copiado: pégalo en Claude'); } catch (_) { toast('No se pudo copiar', false); }
   };
 
-  // ───────── Inicio: un negocio = un sitio web (con su blog). Diwilo ve además los de todos los negocios ─────────
+  // ───────── Inicio: un negocio = un sitio web (con su blog). Por ahora UN solo sitio: Diwilo abre diwilo.com ─────────
   // Blog y Medios son entradas propias del menú (módulos blog y medios) que usan esta misma pantalla: data-modulo del <main>.
   const MODO = document.querySelector('main[data-modulo]')?.dataset.modulo || 'sitios';
   const usa = (id) => (me.modules || []).some((m) => m.id === id);
@@ -48,7 +48,7 @@ DW.ready.then((me) => {
     let rows; try { rows = (await api(`${B}/sitios?limit=200`)).rows; } catch (x) { root.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
     varios = rows.length > 1;
     if (MODO !== 'sitios') return pantallaParte(rows);
-    // Un negocio = un sitio: se abre de una vez (Diwilo abre diwilo.com; los sitios de los negocios están en su pestaña)
+    // Un negocio = un sitio: se abre de una vez (Diwilo abre diwilo.com)
     const suyo = rows.find((x) => x.slug === 'diwilo') || rows[0];
     if (suyo && (DIWILO || rows.length === 1)) return editor(suyo.id, pestanaInicial());
     if (!rows.length && !DIWILO) {
@@ -65,21 +65,7 @@ DW.ready.then((me) => {
         <span class="small text-body-secondary ms-1">${esc(s.diseno?.fuentes?.h || '')}</span></div>
       <div class="small text-body-secondary">${s.paginas} ${s.paginas === 1 ? 'página' : 'páginas'} · ${s.dominio ? `<i class="bi bi-globe2"></i> ${esc(s.dominio)}` : `/s/${esc(s.slug)}/`}${s.version ? ` · v${s.version}` : ''}${s.config?.blog?.activo ? ' · <i class="bi bi-journal-text"></i> blog' : ''}</div>
       <div class="mt-auto pt-2"><button class="btn btn-sm btn-outline-primary" data-abrir="${s.id}"><i class="bi bi-pencil"></i> Abrir</button></div>
-    </div></div></div>`; }).join('')}</div>
-    ${DIWILO ? '<h2 class="h6 mt-4 mb-2">Sitios de los negocios</h2><div data-todos><p class="text-body-secondary small">Cargando…</p></div>' : ''}`;
-    if (DIWILO) todos($('[data-todos]', root));
-  }
-  // Solo en el panel de Diwilo: los sitios de todos los negocios; «Abrir» entra al sitio en la organización de ese negocio
-  async function todos(box) {
-    let rows; try { rows = (await api(`${B}/todos`)).rows.filter((x) => x.org !== 'diwilo'); } catch (x) { box.innerHTML = `<p class="text-danger small">${esc(x.message)}</p>`; return; }
-    if (!rows.length) { box.innerHTML = '<p class="small text-body-secondary">Ningún negocio ha creado su sitio todavía. Se crea desde el negocio (Sitio web) o desde aquí, abriendo su organización.</p>'; return; }
-    box.innerHTML = window.App.table([
-      { label: 'Negocio', main: true, html: (x) => `${esc(x.negocio || x.business_id)}<div class="small text-body-secondary">${esc(x.app)}</div>` },
-      { label: 'Sitio', html: (x) => `${esc(x.name)}<div class="small text-body-secondary">${x.dominio ? esc(x.dominio) : `/s/${esc(x.slug)}/`}</div>` },
-      { label: 'Estado', html: (x) => chip(...(ESTADO[x.status] || ['free', x.status])) },
-      { label: 'Contenido', html: (x) => `${x.paginas} ${x.paginas === 1 ? 'página' : 'páginas'} · ${x.entradas} ${x.entradas === 1 ? 'entrada' : 'entradas'}` },
-      { label: 'Cambió', html: (x) => fecha(x.updated_at) },
-      { label: '', cls: 'text-end', html: (x) => `<a class="btn btn-sm btn-outline-primary" href="/admin/m/sitios?org=${encodeURIComponent(x.org)}"><i class="bi bi-pencil"></i> Abrir</a>` }], rows);
+    </div></div></div>`; }).join('')}</div>`;
   }
   // Las entradas Blog y Medios del menú: la misma pantalla del sitio del negocio, solo esa parte
   async function pantallaParte(rows) {
@@ -95,25 +81,24 @@ DW.ready.then((me) => {
   }
 
   // ───────── Editor ─────────
-  // Primero lo del día a día (en vivo, ver y editar, tarjetas, SEO, avisos); luego lo que se arma una vez (datos y estilo, páginas y tono) y al final publicar.
-  // Los colores y las letras ya no están aquí: salen de Marca → Color y letra. Los idiomas van dentro de «Ver y editar».
-  const PESTANAS = [['vivo', 'bi-broadcast', 'En vivo'], ['ver', 'bi-eye', 'Ver y editar'], ['tarjetas', 'bi-person-vcard', 'Tarjetas'], ['seo', 'bi-search', 'SEO'], ['avisos', 'bi-megaphone', 'Avisos y formulario'],
-    ['datos', 'bi-card-text', 'Datos y estilo'], ['paginas', 'bi-layout-text-window', 'Páginas, tono y secciones'], ['marca', 'bi-images', 'Medios'], ['blog', 'bi-journal-text', 'Blog'], ['publicar', 'bi-globe', 'Publicar y dominio'],
-    ['negocios', 'bi-buildings', 'Sitios de los negocios']];
-  // Enlaces viejos (#look, #voz…) llevan a la pestaña donde quedó esa parte
-  const ANTES = { look: 'datos', estilo: 'datos', voz: 'paginas', idiomas: 'ver', visitas: 'vivo', dominio: 'publicar' };
+  // En vivo y Ver y editar primero; luego «Contenido, estilo y SEO» (datos, páginas, portada y tono, estilo y Google en UNA pestaña con un solo Guardar),
+  // avisos, tarjetas, medios, blog y publicar. Los colores y las letras salen de Marca → Color y letra. Los idiomas van dentro de «Ver y editar».
+  const PESTANAS = [['vivo', 'bi-broadcast', 'En vivo'], ['ver', 'bi-eye', 'Ver y editar'], ['contenido', 'bi-ui-checks-grid', 'Contenido, estilo y SEO'], ['avisos', 'bi-megaphone', 'Avisos y formulario'],
+    ['tarjetas', 'bi-person-vcard', 'Tarjetas'], ['marca', 'bi-images', 'Medios'], ['blog', 'bi-journal-text', 'Blog'], ['publicar', 'bi-globe', 'Publicar y dominio']];
+  // Enlaces viejos (#datos, #seo, #voz…) llevan a la pestaña donde quedó esa parte
+  const ANTES = { datos: 'contenido', paginas: 'contenido', seo: 'contenido', look: 'contenido', estilo: 'contenido', voz: 'contenido', idiomas: 'ver', visitas: 'vivo', dominio: 'publicar', negocios: 'vivo' };
   // Blog y Medios salen de aquí cuando tienen su propia entrada en el menú; Tarjetas, si el negocio usa Marketing
-  const pestanas = () => PESTANAS.filter(([k]) => !(k === 'blog' && usa('blog') && !OTRO) && !(k === 'marca' && usa('medios') && !OTRO) && !(k === 'tarjetas' && !usa('marketing')) && !(k === 'negocios' && !DIWILO));
+  const pestanas = () => PESTANAS.filter(([k]) => !(k === 'blog' && usa('blog') && !OTRO) && !(k === 'marca' && usa('medios') && !OTRO) && !(k === 'tarjetas' && !usa('marketing')));
   const pestanaInicial = () => { const h = ANTES[location.hash.slice(1)] || location.hash.slice(1); return pestanas().some(([k]) => k === h) ? h : 'vivo'; };
 
-  async function editor(id, pestana = 'datos') {
+  async function editor(id, pestana = 'contenido') {
     acciones.innerHTML = '';
     root.innerHTML = '<p class="text-body-secondary">Cargando…</p>';
     let s = null, C;
     try { C = await catalogo(); if (id) s = await api(`${B}/sitios/${id}`); } catch (x) { root.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
-    const nuevo = !s, items = nuevo ? [['datos', 'Datos y estilo', 'bi-card-text']] : pestanas().map(([k, i, t]) => [k, t, i]);
+    const nuevo = !s, items = nuevo ? [['contenido', 'Datos', 'bi-card-text']] : pestanas().map(([k, i, t]) => [k, t, i]);
     pestana = ANTES[pestana] || pestana;
-    if (!items.some(([k]) => k === pestana)) pestana = nuevo ? 'datos' : 'vivo';
+    if (!items.some(([k]) => k === pestana)) pestana = nuevo ? 'contenido' : 'vivo';
     root.innerHTML = `${avisoOtro()}<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
         ${varios || nuevo ? '<button class="btn btn-sm btn-outline-secondary" data-volver><i class="bi bi-arrow-left"></i> Volver</button>' : ''}
         <h2 class="h5 mb-0 me-auto">${nuevo ? 'Nuevo sitio web' : `${esc(s.name)} ${chip(...(ESTADO[s.status] || ['free', s.status]))}`}</h2>
@@ -133,15 +118,11 @@ DW.ready.then((me) => {
       vivo: (el) => panelVivo(el, s),
       ver: (el) => panelVer(el, s, () => recargar('ver')),
       tarjetas: (el) => panelTarjetas(el),
-      seo: (el) => panelSeo(el, s, () => recargar('seo')),
       avisos: (el) => panelAvisos(el, s, () => recargar('avisos')),
-      datos: (el) => (nuevo ? panelDatos(el, s, C, (nuevoId) => editor(nuevoId, 'paginas'))
-        : partes(el, (b) => panelMarcaUsada(b, s, () => recargar('datos')), (b) => panelDatos(b, s, C, () => recargar('datos')), (b) => panelEstilo(b, s, C, () => recargar('datos')))),
-      paginas: (el) => panelPaginas(el, s, C, () => recargar('paginas')),
+      contenido: (el) => (nuevo ? panelDatos(el, s, C, (nuevoId) => editor(nuevoId, 'contenido')) : panelContenido(el, s, C, () => recargar('contenido'))),
       marca: (el) => panelMedios(el, s, () => recargar('marca')),
       blog: (el) => panelBlog(el, s, () => recargar('blog')),
       publicar: (el) => partes(el, (b) => panelPublicar(b, s, () => recargar('publicar')), (b) => panelDominio(b, s)),
-      negocios: (el) => { el.innerHTML = `<h3 class="h6">Sitios de los negocios</h3>${ia('Cada negocio tiene un sitio. «Abrir» entra a ese sitio para verlo y editarlo desde aquí.')}<div data-todos><p class="text-body-secondary small">Cargando…</p></div>`; todos($('[data-todos]', el)); },
     };
     ir(pestana);
   }
@@ -151,7 +132,7 @@ DW.ready.then((me) => {
   const leer = (el) => Object.fromEntries($$('[name]', el).map((i) => [i.name, i.type === 'checkbox' ? i.checked : i.value.trim()]));
   const alGuardar = (el, fn) => { const b = $('[data-guardar]', el); if (b) b.onclick = async () => { b.disabled = true; try { await fn(); toast('Guardado'); } catch (x) { toast(x.message, false); } finally { b.disabled = false; } }; };
 
-  // 1. Datos y contenido real
+  // Crear el sitio: solo lo mínimo (lo demás se completa en «Contenido, estilo y SEO»)
   function panelDatos(el, s, C, listo) {
     const b = s?.config?.brief || {}, k = s?.config?.contacto || {};
     el.innerHTML = `<h3 class="h6"><i class="bi bi-card-text"></i> Datos</h3>${ia('Con esto la IA escribe los textos de cada página. El logo, los colores, las letras, el lema y la descripción del negocio salen de <b>Marca</b>; aquí va lo demás: servicios, historia, horarios y cómo contactarlos.')}
@@ -242,7 +223,7 @@ DW.ready.then((me) => {
     };
   }
 
-  // SEO: revisión, buscadores y redes, título y descripción de cada página, redirecciones 301
+  // Google y redes (SEO): tipos de organización e imágenes del sitio para elegir
   const TIPOS_ORG = [['Organization', 'Empresa u organización'], ['LocalBusiness', 'Negocio local'], ['NGO', 'Fundación u ONG'], ['EducationalOrganization', 'Educación'], ['ProfessionalService', 'Servicios profesionales'],
     ['Restaurant', 'Restaurante'], ['Store', 'Tienda'], ['MedicalBusiness', 'Salud'], ['SportsClub', 'Club deportivo'], ['LodgingBusiness', 'Hospedaje']];
   const filaRed = (r = {}) => `<div class="row g-2 mb-2" data-fila><div class="col-md-5"><input class="form-control form-control-sm" data-de value="${esc(r.de || '')}" placeholder="/direccion-vieja"></div>
@@ -251,61 +232,6 @@ DW.ready.then((me) => {
     <div class="col-4 col-md-1">${RO ? '' : '<button class="btn btn-sm btn-link text-danger" data-quitar-red aria-label="Quitar"><i class="bi bi-trash"></i></button>'}</div></div>`;
   async function imagenesOpc(s) { try { return (await api(`${B}/sitios/${s.id}/imagenes`)).rows; } catch (_) { return []; } }
   const opcImg = (imgs, v) => `<option value="">— Ninguna —</option>${imgs.map((i) => opt(`img/${i.nombre}`, i.nombre, v)).join('')}${v && !v.startsWith('img/') ? opt(v, v, v) : ''}`;
-  async function panelSeo(el, s, listo) {
-    const seo = s.config.seo || {}, red = s.config.redirecciones || [];
-    const [rev, imgs] = await Promise.all([api(`${B}/sitios/${s.id}/seo`).catch(() => null), imagenesOpc(s)]);
-    const color = (n) => (n >= 80 ? 'success' : n >= 50 ? 'warning' : 'danger');
-    el.innerHTML = `${ia('Cómo te encuentran en Google y cómo se ve el sitio al compartirlo por WhatsApp o redes. Los cambios de las páginas se ven al volver a publicar; las redirecciones y el blog, de una vez. La IA puede revisarlo y arreglarlo.')}
-      <div class="row g-3">
-        <div class="col-lg-6"><div class="card h-100"><div class="card-body">
-          <h3 class="h6 d-flex align-items-center gap-2">Revisión ${rev ? `<span class="badge text-bg-${color(rev.puntaje)}">${rev.puntaje}/100</span>` : ''}</h3>
-          ${rev?.problemas?.length ? `<ul class="list-unstyled small mb-0" style="max-height:260px;overflow:auto">${rev.problemas.slice(0, 40).map((x) => `<li class="mb-1"><i class="bi ${x.nivel === 'error' ? 'bi-x-circle text-danger' : 'bi-exclamation-circle text-warning'}"></i> <b>${esc(x.donde)}:</b> ${esc(x.texto)}</li>`).join('')}</ul>` : '<p class="small text-success mb-0"><i class="bi bi-check-circle"></i> Todo en orden.</p>'}
-          ${RO ? '' : '<button class="btn btn-sm btn-outline-primary mt-2" data-ia-seo><i class="bi bi-stars"></i> Que la IA lo arregle</button>'}
-        </div></div></div>
-        <div class="col-lg-6"><div class="card h-100"><div class="card-body" data-buscadores><h3 class="h6">Buscadores y redes</h3>
-          <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="sIdx" name="indexar"${seo.indexar !== false ? ' checked' : ''}><label class="form-check-label" for="sIdx">Que Google y los buscadores lo muestren</label></div>
-          <div class="row g-2">
-            ${campo('Imagen al compartir', `<select class="form-select" name="imagen">${opcImg(imgs, seo.imagen || '')}</select>`, 'col-md-6', 'Ideal 1200×630. Si no hay, la portada o el logo.')}
-            ${campo('Ícono de la pestaña', `<select class="form-select" name="favicon">${opcImg(imgs, seo.favicon || '')}</select>`, 'col-md-6', 'Si no hay, el logo.')}
-            ${campo('Tipo de organización', `<select class="form-select" name="tipo">${TIPOS_ORG.map(([v, t]) => opt(v, t, seo.tipo || 'Organization')).join('')}</select>`, 'col-md-6', 'Para los datos que lee Google.')}
-            ${campo('Verificación de Google', `<input class="form-control" name="google" value="${esc(seo.google || '')}" placeholder="código de Search Console">`, 'col-md-6', 'Solo el código de la etiqueta meta.')}
-          </div>${guardarBtn()}</div></div></div>
-      </div>
-      <div class="card mt-3"><div class="card-body"><h3 class="h6">Título y descripción de cada página en Google</h3>
-        <div class="table-responsive"><table class="table table-sm align-middle mb-2"><thead><tr><th>Página</th><th>Título <span class="text-body-secondary small fw-normal">≤ 60</span></th><th>Descripción <span class="text-body-secondary small fw-normal">70-160</span></th></tr></thead><tbody>
-        ${s.paginas.map((x) => `<tr data-p="${esc(x.slug)}"><td class="small fw-semibold">${esc(x.title)}</td><td style="min-width:200px"><input class="form-control form-control-sm" data-st value="${esc(x.seo_title || '')}" maxlength="120" placeholder="${esc(x.title)}"${RO ? ' disabled' : ''}></td>
-          <td style="min-width:260px"><textarea class="form-control form-control-sm" data-sd rows="2" maxlength="200"${RO ? ' disabled' : ''}>${esc(x.seo_desc || '')}</textarea><div class="form-text" data-n>${(x.seo_desc || '').length} letras</div></td></tr>`).join('') || '<tr><td colspan="3" class="text-body-secondary small">Aún no hay páginas.</td></tr>'}
-        </tbody></table></div>${RO || !s.paginas.length ? '' : '<button class="btn btn-sm btn-primary" data-guardar-pags><i class="bi bi-check2"></i> Guardar títulos y descripciones</button>'}</div></div>
-      <div class="card mt-3"><div class="card-body"><h3 class="h6">Redirecciones 301</h3>
-        <p class="small text-body-secondary">Si cambias la dirección de una página o vienes de otro sitio, quien entre por la dirección vieja llega a la nueva y Google no pierde la posición. <code>/viejo/*</code> lleva una carpeta entera.</p>
-        <div data-red>${red.map(filaRed).join('')}</div>
-        ${RO ? '' : '<button class="btn btn-sm btn-outline-secondary" data-mas-red><i class="bi bi-plus"></i> Agregar</button> <button class="btn btn-sm btn-primary" data-guardar-red><i class="bi bi-check2"></i> Guardar redirecciones</button>'}</div></div>`;
-    const bus = $('[data-buscadores]', el);
-    alGuardar(bus, async () => { const v = leer(bus); await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: { seo: v } }); listo(); });
-    el.oninput = (e) => { if (e.target.matches('[data-sd]')) e.target.nextElementSibling.textContent = `${e.target.value.length} letras`; };
-    el.onclick = async (e) => {
-      try {
-        if (e.target.closest('[data-ia-seo]')) { const q = `Revisa el SEO del sitio «${s.name}» (id ${s.id}) con sitios.revisar_seo y arréglalo: títulos y descripciones de cada página (sitios.guardar_pagina con las mismas secciones), imagen para compartir y lo que falte en sitios.configurar_sitio. Usa solo datos reales; dime qué cambiaste.`; if (window.DwIA?.ask) return window.DwIA.ask(q); await navigator.clipboard.writeText(q); return toast('Pedido copiado: pégalo en Claude'); }
-        if (e.target.closest('[data-mas-red]')) return $('[data-red]', el).insertAdjacentHTML('beforeend', filaRed());
-        const q = e.target.closest('[data-quitar-red]'); if (q) return q.closest('[data-fila]').remove();
-        if (e.target.closest('[data-guardar-red]')) {
-          const lista = $$('[data-fila]', el).map((f) => ({ de: $('[data-de]', f).value.trim(), a: $('[data-a]', f).value.trim(), tipo: +$('[data-tipo]', f).value })).filter((x) => x.de || x.a);
-          await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: { redirecciones: lista } }); toast('Redirecciones guardadas'); return listo();
-        }
-        const g = e.target.closest('[data-guardar-pags]');
-        if (g) {
-          g.disabled = true; let n = 0;
-          for (const tr of $$('[data-p]', el)) {
-            const pg = s.paginas.find((x) => x.slug === tr.dataset.p), st = $('[data-st]', tr).value.trim(), sd = $('[data-sd]', tr).value.trim();
-            if (!pg || (st === (pg.seo_title || '') && sd === (pg.seo_desc || ''))) continue;
-            await api(`${B}/sitios/${s.id}/paginas/${encodeURIComponent(pg.slug)}`, { method: 'PUT', body: { titulo: pg.title, secciones: pg.secciones, seo_title: st, seo_desc: sd, orden: pg.orden } }); n++;
-          }
-          toast(n ? `${n} ${n === 1 ? 'página actualizada' : 'páginas actualizadas'}` : 'No había cambios'); return listo();
-        }
-      } catch (x) { toast(x.message, false); $$('[data-guardar-pags]', el).forEach((b) => { b.disabled = false; }); }
-    };
-  }
-
   // Avisos (barra, ventana emergente, WhatsApp, cookies) y formulario de contacto con sus mensajes
   async function panelAvisos(el, s, listo) {
     const a = s.config.avisos || {}, b = a.barra || {}, e = a.emergente || {}, w = a.whatsapp || {}, k = a.cookies || {}, ch = a.chat || {}, f = s.config.formulario || {}, imgs = await imagenesOpc(s);
@@ -324,12 +250,12 @@ DW.ready.then((me) => {
           ${campo('Aparece después de', `<div class="input-group"><input class="form-control" type="number" min="0" max="120" name="e_retraso" value="${esc(e.retraso ?? 3)}"><span class="input-group-text">segundos</span></div>`, 'col-md-4')}
           ${campo('Cada cuánto', `<select class="form-select" name="e_frecuencia">${[['sesion', 'Una vez por visita'], ['dia', 'Una vez al día'], ['semana', 'Una vez a la semana'], ['una', 'Solo la primera vez'], ['siempre', 'Siempre']].map(([v, t]) => opt(v, t, e.frecuencia || 'dia')).join('')}</select>`, 'col-md-4')}
           ${campo('Dónde', `<select class="form-select" name="e_paginas">${opt('todas', 'Todas las páginas', e.paginas || 'todas')}${opt('inicio', 'Solo el inicio', e.paginas || 'todas')}</select>`, 'col-md-4')}</div>`)}
-        ${marco ? tarjeta('WhatsApp y asistente de IA', 'bi-whatsapp', `<p class="small mb-1"><span class="badge text-bg-success">Activos</span> Este sitio ya trae su botón flotante de WhatsApp y su asistente de IA (con el paso a WhatsApp y el resumen de la conversación).</p><p class="small text-body-secondary mb-0">Vienen en su marco propio; sus conversaciones llegan a Mensajes.</p>`)
-        : `${tarjeta('Botón de WhatsApp', 'bi-whatsapp', `${sw('w_activo', 'Mostrar el botón flotante', w.activo)}<div class="row g-2">${campo('Número', `<input class="form-control" name="w_numero" value="${esc(w.numero || '')}" placeholder="${esc(s.config.contacto?.whatsapp || '573001234567')}">`, 'col-md-5', 'Si lo dejas vacío, el de tu tarjeta de presentación.')}
+        ${tarjeta('Botón de WhatsApp', 'bi-whatsapp', `${sw('w_activo', 'Mostrar el botón flotante', marco && !a.whatsapp ? true : w.activo)}<div class="row g-2">${campo('Número', `<input class="form-control" name="w_numero" value="${esc(w.numero || '')}" placeholder="${esc(s.config.contacto?.whatsapp || '573001234567')}">`, 'col-md-5', 'Si lo dejas vacío, el de tu tarjeta de presentación.')}
           ${campo('Mensaje que llega escrito', `<input class="form-control" name="w_mensaje" maxlength="300" value="${esc(w.mensaje || '')}" placeholder="Hola, vengo del sitio web">`, 'col-md-7')}</div>`)}
-        ${tarjeta('Asistente de IA', 'bi-robot', EN_ADMIN ? '<p class="small text-body-secondary mb-0">Se elige desde la app del negocio (Sitio web → Avisos y formulario).</p>'
+        ${marco ? tarjeta('Asistente de IA', 'bi-robot', `${sw('c_propio', 'Mostrar el asistente del sitio', a.chat ? ch.activo : true)}<p class="small text-body-secondary mb-0">Responde con el tono de tu marca, pasa a WhatsApp con el resumen de la conversación y todo llega a <b>Mensajes</b>.</p>`)
+        : tarjeta('Asistente de IA', 'bi-robot', EN_ADMIN ? '<p class="small text-body-secondary mb-0">Se elige desde la app del negocio (Sitio web → Avisos y formulario).</p>'
           : chats.length ? `${sw('c_activo', 'Mostrar la burbuja del chat', ch.activo)}${campo('Chat', `<select class="form-select" name="c_slug">${chats.map((x) => opt(x.slug, x.nombre || x.slug, ch.slug || chats[0].slug)).join('')}</select>`, 'col-12', 'Responde con el tono de tu marca; las conversaciones quedan en IA y en Mensajes.')}`
-          : '<p class="small text-body-secondary mb-0">Crea un chat en <b>IA → Chats</b> y aquí lo pones en el sitio con un clic.</p>')}`}
+          : '<p class="small text-body-secondary mb-0">Crea un chat en <b>IA → Chats</b> y aquí lo pones en el sitio con un clic.</p>')}
         ${tarjeta('Aviso de cookies', 'bi-cookie', `${sw('k_activo', 'Mostrar (recomendado)', k.activo !== false)}${campo('Texto', `<textarea class="form-control" name="k_texto" rows="2" maxlength="400" placeholder="Usamos solo lo necesario para que el sitio funcione y para contar visitas sin datos personales. Al seguir navegando lo aceptas.">${esc(k.texto || '')}</textarea>`, 'col-12', s.config.politica_url ? 'Lleva el enlace a tu política de datos.' : 'Pon el enlace a tu política de datos en «Datos» para que salga aquí.')}`)}
         ${tarjeta('Formulario de contacto', 'bi-envelope-paper', `${sw('f_activo', 'Formulario en la sección «Contacto»', f.activo !== false)}<p class="small text-body-secondary">Lo que escriban llega abajo y a <b>Marketing</b> como lead (si el negocio usa Marketing), con la etiqueta que pongas.</p>
           <div class="row g-2">${campo('Mensaje de gracias', `<input class="form-control" name="f_gracias" maxlength="300" value="${esc(f.gracias || '')}" placeholder="¡Gracias! Recibimos tu mensaje y te responderemos pronto.">`, 'col-md-8')}${campo('Etiqueta en Marketing', `<input class="form-control" name="f_etiqueta" maxlength="40" value="${esc(f.etiqueta || '')}" placeholder="sitio-web">`, 'col-md-4')}</div>`)}
@@ -340,8 +266,8 @@ DW.ready.then((me) => {
       await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: {
         avisos: { barra: { activo: v.b_activo, texto: v.b_texto, enlace: v.b_enlace, enlace_texto: v.b_enlace_texto },
           emergente: { activo: v.e_activo, titulo: v.e_titulo, texto: v.e_texto, imagen: v.e_imagen, boton_texto: v.e_boton_texto, boton_href: v.e_boton_href, retraso: +v.e_retraso || 0, frecuencia: v.e_frecuencia, paginas: v.e_paginas },
-          ...(marco ? {} : { whatsapp: { activo: v.w_activo, numero: v.w_numero, mensaje: v.w_mensaje } }), cookies: { activo: v.k_activo, texto: v.k_texto },
-          ...(v.c_slug ? { chat: { activo: v.c_activo, slug: v.c_slug, src: `${location.origin}/chat/${v.c_slug}/widget.js` } } : {}) },
+          whatsapp: { activo: v.w_activo, numero: v.w_numero, mensaje: v.w_mensaje }, cookies: { activo: v.k_activo, texto: v.k_texto },
+          ...(marco ? { chat: { activo: v.c_propio, propio: true } } : v.c_slug ? { chat: { activo: v.c_activo, slug: v.c_slug, src: `${location.origin}/chat/${v.c_slug}/widget.js` } } : {}) },
         formulario: { activo: v.f_activo, gracias: v.f_gracias, etiqueta: v.f_etiqueta } } });
       listo();
     });
@@ -397,109 +323,143 @@ DW.ready.then((me) => {
       ${m ? irMarca('Cambiar en Marca') : ''}</div></div>`;
   }
 
-  // Tarjetas de presentación (antes en Marca): el mismo editor, que vive en marca.js
+  // Tarjetas de presentación (antes en Marca): el mismo editor, que vive en tarjetas.js (código propio)
   async function panelTarjetas(el) {
     el.innerHTML = '<p class="text-body-secondary">Cargando…</p>';
-    if (!window.DwTarjetas) await new Promise((ok) => { const j = document.createElement('script'); j.src = `${EN_ADMIN ? '/admin/m/' : '/m/'}marca.js`; j.onload = j.onerror = () => ok(); document.head.appendChild(j); });
-    for (let i = 0; i < 20 && !window.DwTarjetas; i++) await new Promise((r) => setTimeout(r, 50));   // marca.js lo registra al quedar listo
+    if (!window.DwTarjetas) await new Promise((ok) => { const j = document.createElement('script'); j.src = `${EN_ADMIN ? '/admin/m/' : '/m/'}tarjetas.js`; j.onload = j.onerror = () => ok(); document.head.appendChild(j); });
+    for (let i = 0; i < 20 && !window.DwTarjetas; i++) await new Promise((r) => setTimeout(r, 50));   // tarjetas.js lo registra al quedar listo
     if (!window.DwTarjetas) { el.innerHTML = '<p class="text-danger">No se pudieron cargar las tarjetas.</p>'; return; }
     await window.DwTarjetas.montar(el);
   }
 
-  // 4. Estilo, portada, animaciones y ajustes
-  function panelEstilo(el, s, C, listo) {
-    const d = s.diseno || {}, aj = d.ajustes || {}, an = new Set(d.animaciones || []);
-    const desc = (lista, id) => esc(lista.find((x) => x.id === id)?.descripcion || '');
-    const grupos = {}; for (const a of C.animaciones) (grupos[a.categoria] ||= []).push(a);
-    const sel = (n, lista, v) => `<select class="form-select" name="${n}">${lista.map(([id, t]) => opt(id, t, v)).join('')}</select>`;
-    el.innerHTML = `<h3 class="h6"><i class="bi bi-grid-1x2"></i> Estilo</h3>${ia('El estilo define la forma: bordes, espacios, tarjetas y la portada (cómo van la foto y el texto). Los colores y las letras salen de <b>Marca</b>.')}
-      <div class="row g-3">
-        ${campo('Estilo', `<select class="form-select" name="estilo">${C.estilos.map((e) => opt(e.id, `${e.nombre}${e.referencia ? ` · ${e.referencia}` : ''}`, d.estilo)).join('')}</select>`, 'col-md-6', `<span data-d-estilo>${desc(C.estilos, d.estilo)}</span>`)}
-        ${campo('Portada (foto + texto)', `<select class="form-select" name="portada">${C.portadas.map((p) => opt(p.id, p.nombre, d.portada)).join('')}</select>`, 'col-md-6', `<span data-d-portada>${desc(C.portadas, d.portada)}</span>`)}
-        <details class="col-12"><summary class="small fw-semibold">Más ajustes: espacio, botones, menú y animaciones</summary><div class="row g-3 mt-1">
-        ${campo('Espacio', sel('dens', C.ajustes.densidad, aj.dens), 'col-md-4')}
-        ${campo('Botones', sel('bot', C.ajustes.botones, aj.bot), 'col-md-4')}
-        ${campo('Menú', sel('menu', C.ajustes.menu, aj.menu), 'col-md-4')}
-        <div class="col-12"><label class="form-label small fw-semibold mb-1">Animaciones</label>
-          <div class="accordion" id="swAnim">${Object.entries(grupos).map(([g, l], i) => `<div class="accordion-item"><h3 class="accordion-header"><button class="accordion-button collapsed py-2 small" type="button" data-bs-toggle="collapse" data-bs-target="#swA${i}">${esc(g)} <span class="badge text-bg-light ms-2" data-n="${i}">${l.filter((a) => an.has(a.id)).length || ''}</span></button></h3>
-            <div id="swA${i}" class="accordion-collapse collapse" data-bs-parent="#swAnim"><div class="accordion-body row g-1 small">${l.map((a) => `<div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" data-anim="${esc(a.id)}"${an.has(a.id) ? ' checked' : ''}> ${esc(a.nombre)} <span class="text-body-secondary">— ${esc(a.descripcion)}</span></label></div>`).join('')}</div></div></div>`).join('')}</div>
-        </div>
-        </div></details>
-      </div>${guardarBtn()}`;
-    el.onchange = (e) => {
-      if (e.target.name === 'estilo') $('[data-d-estilo]', el).textContent = C.estilos.find((x) => x.id === e.target.value)?.descripcion || '';
-      if (e.target.name === 'portada') $('[data-d-portada]', el).textContent = C.portadas.find((x) => x.id === e.target.value)?.descripcion || '';
-    };
-    alGuardar(el, async () => {
-      const v = leer(el), animaciones = $$('[data-anim]', el).filter((i) => i.checked).map((i) => i.dataset.anim);
-      await api(`${B}/sitios/${s.id}/diseno`, { method: 'PUT', body: { ...(v.estilo !== d.estilo ? { estilo: v.estilo } : {}), portada: v.portada, animaciones, ajustes: { dens: v.dens, bot: v.bot, menu: v.menu } } });
-      listo();
-    });
-  }
-
-  // 5. Páginas del sitio (el plan del menú) + tono y secciones. La IA crea las que falten con su nombre y lo que debe llevar cada una.
+  // Páginas del sitio (el plan del menú): nombre y qué lleva cada una (es su descripción en Google)
   const COMUNES = ['Inicio', 'Nosotros', 'Servicios', 'Productos', 'Equipo', 'Precios', 'Preguntas frecuentes', 'Galería', 'Contacto'];
   const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
   const planDe = (txt) => String(txt || '').split(String(txt || '').includes('\n') ? '\n' : ',').map((x) => x.trim()).filter(Boolean)
     .map((x) => { const i = x.indexOf(':'); return i > 0 ? { n: x.slice(0, i).trim(), nota: x.slice(i + 1).trim() } : { n: x, nota: '' }; });
-  function panelPaginas(el, s, C, listo) { partes(el, (b) => panelPlan(b, s, listo), (b) => panelVoz(b, s, C, listo)); }
-  function panelPlan(el, s, listo) {
-    let plan = planDe(s.config?.brief?.paginas);
-    if (!plan.length) plan = (s.paginas.length ? s.paginas.map((p) => p.title || p.slug) : ['Inicio', 'Nosotros', 'Servicios', 'Contacto']).map((n) => ({ n, nota: '' }));
-    const existe = (n) => s.paginas.some((p) => norm(p.title) === norm(n) || norm(p.slug) === norm(n));
-    const leerPlan = () => { $$('[data-pn]', el).forEach((i) => { plan[+i.dataset.pn].n = i.value.trim(); }); $$('[data-pnota]', el).forEach((i) => { plan[+i.dataset.pnota].nota = i.value.trim(); }); };
-    const texto = () => plan.filter((x) => x.n).map((x) => (x.nota ? `${x.n}: ${x.nota}` : x.n)).join('\n');
-    const pinta = () => {
-      el.innerHTML = `<h3 class="h6"><i class="bi bi-layout-text-window"></i> Páginas del sitio</h3>${ia('Arma aquí el menú del sitio: qué páginas tendrá, en qué orden y qué debe ir en cada una. La IA crea las que falten con eso; las que ya existen se cambian en «Ver y editar».')}
-        <div class="d-grid gap-2 mb-2">${plan.map((x, i) => `<div class="d-flex flex-wrap gap-2 align-items-center"><span class="badge rounded-pill text-bg-light border">${i + 1}</span>
-          <input class="form-control form-control-sm" style="max-width:190px" data-pn="${i}" value="${esc(x.n)}" maxlength="60" placeholder="Nombre"${RO ? ' disabled' : ''}>
-          <input class="form-control form-control-sm" style="flex:1 1 220px;width:auto" data-pnota="${i}" value="${esc(x.nota)}" maxlength="300" placeholder="Qué debe llevar (opcional)"${RO ? ' disabled' : ''}>
-          ${existe(x.n) ? '<span class="badge text-bg-success">Creada</span>' : '<span class="badge text-bg-warning">Por crear</span>'}
-          ${RO ? '' : `<button class="btn btn-sm btn-link p-0" data-sube="${i}"${i ? '' : ' disabled'} aria-label="Subir"><i class="bi bi-arrow-up"></i></button><button class="btn btn-sm btn-link text-danger p-0" data-quita="${i}" aria-label="Quitar"><i class="bi bi-x-lg"></i></button>`}</div>`).join('')}</div>
-        ${RO ? '' : `<div class="d-flex flex-wrap gap-1">${COMUNES.filter((n) => !plan.some((x) => norm(x.n) === norm(n))).map((n) => `<button class="btn btn-sm btn-outline-secondary rounded-pill" data-mas="${esc(n)}"><i class="bi bi-plus"></i> ${esc(n)}</button>`).join('')}<button class="btn btn-sm btn-outline-primary rounded-pill" data-mas=""><i class="bi bi-plus"></i> Otra</button></div>
-        <div class="d-flex flex-wrap gap-2 mt-3"><button class="btn btn-primary" data-guardar-plan><i class="bi bi-check2"></i> Guardar páginas</button>${plan.some((x) => x.n && !existe(x.n)) ? '<button class="btn btn-outline-primary" data-ia-plan><i class="bi bi-stars"></i> Que la IA cree las que faltan</button>' : ''}</div>`}`;
-    };
-    const guardar = async () => { if (!texto()) throw new Error('Deja al menos una página'); await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: { brief: { paginas: texto() } } }); s.config.brief = { ...(s.config.brief || {}), paginas: texto() }; };
-    el.onclick = async (e) => {
-      const b = e.target.closest('button'); if (!b || RO) return;
-      leerPlan();
-      if (b.dataset.mas !== undefined) { plan.push({ n: b.dataset.mas, nota: '' }); pinta(); if (!b.dataset.mas) $(`[data-pn="${plan.length - 1}"]`, el)?.focus(); return; }
-      if (b.dataset.quita !== undefined) { plan.splice(+b.dataset.quita, 1); return pinta(); }
-      if (b.dataset.sube !== undefined) { const i = +b.dataset.sube; [plan[i - 1], plan[i]] = [plan[i], plan[i - 1]]; return pinta(); }
-      try {
-        if (b.hasAttribute('data-guardar-plan')) { await guardar(); toast('Páginas guardadas'); return pinta(); }
-        if (b.hasAttribute('data-ia-plan')) {
-          await guardar(); pinta();
-          const faltan = plan.filter((x) => x.n && !existe(x.n)).map((x) => `${x.n}${x.nota ? ` (${x.nota})` : ''}`).join(', ');
-          const q = `En el sitio web «${s.name}» (id ${s.id}) crea las páginas que faltan: ${faltan}. Lee primero sitios.ver_sitio (brief, tono y diseño) y sitios.listar_imagenes; guarda cada una con sitios.guardar_pagina usando solo el contenido real y en el orden del menú. No cambies las páginas que ya existen.`;
-          if (window.DwIA?.ask) return window.DwIA.ask(q);
-          await navigator.clipboard.writeText(q); toast('Pedido copiado: pégalo en Claude');
-        }
-      } catch (x) { toast(x.message, false); }
-    };
-    pinta();
-  }
-
-  // Tono (cómo le habla a la persona) y secciones
-  function panelVoz(el, s, C, listo) {
-    const b = s.config?.brief || {}, sec = new Set(s.diseno?.secciones || []);
-    el.innerHTML = `<h3 class="h6"><i class="bi bi-chat-quote"></i> Tono y secciones de la portada</h3>${ia('El tono es cómo le habla el sitio a quien lo visita. La IA escribe todos los textos con ese tono y arma la portada con las secciones que marques, en ese orden.')}
+  // ───────── Contenido, estilo y SEO: TODO lo que la IA usa para armar el sitio, junto y con un solo «Guardar» ─────────
+  // Datos → textos de las páginas y lo que Google muestra del negocio · Páginas → menú y descripción de cada una en Google ·
+  // Portada y tono → cómo habla y qué secciones lleva · Estilo → la forma · Google y redes → imagen al compartir, ícono, verificación y redirecciones.
+  async function panelContenido(el, s, C, listo) {
+    const b = s.config.brief || {}, k = s.config.contacto || {}, d = s.diseno || {}, aj = d.ajustes || {}, an = new Set(d.animaciones || []), sec = new Set(d.secciones || []);
+    const seo = s.config.seo || {}, red = s.config.redirecciones || [], m = s.marca;
+    const [rev, imgs] = await Promise.all([api(`${B}/sitios/${s.id}/seo`).catch(() => null), imagenesOpc(s)]);
+    const plan = planDe(b.paginas), notaDe = (n) => plan.find((x) => norm(x.n) === norm(n))?.nota || '';
+    // Las páginas que ya existen (con su descripción en Google) y las que faltan por crear (del plan)
+    let filas = [...s.paginas.map((p) => ({ slug: p.slug, n: p.title || p.slug, nota: p.seo_desc || notaDe(p.title) })),
+      ...plan.filter((x) => !s.paginas.some((p) => norm(p.title) === norm(x.n) || norm(p.slug) === norm(x.n))).map((x) => ({ slug: null, n: x.n, nota: x.nota }))];
+    if (!filas.length) filas = ['Inicio', 'Nosotros', 'Servicios', 'Contacto'].map((n) => ({ slug: null, n, nota: '' }));
+    const desc = (lista, id) => esc(lista.find((x) => x.id === id)?.descripcion || '');
+    const grupos = {}; for (const a of C.animaciones) (grupos[a.categoria] ||= []).push(a);
+    const sel = (n, lista, v) => `<select class="form-select" name="${n}">${lista.map(([id, x]) => opt(id, x, v)).join('')}</select>`;
+    const color = (n) => (n >= 80 ? 'success' : n >= 50 ? 'warning' : 'danger');
+    const parte = (n, ico, titulo, nota) => `<div class="d-flex align-items-baseline gap-2 mt-4 mb-2 pt-3 border-top"><span class="badge rounded-pill text-bg-primary">${n}</span><h3 class="h6 mb-0"><i class="bi ${ico}"></i> ${titulo}</h3></div>${nota ? `<p class="small text-body-secondary mb-2">${nota}</p>` : ''}`;
+    const google = '<span class="badge text-bg-light border ms-1"><i class="bi bi-google"></i> va a Google</span>';
+    el.innerHTML = `<div data-marca></div>
+      <div data-form-cont>
+      ${parte(1, 'bi-card-text', 'Datos', `Con esto la IA escribe los textos. El nombre y el resumen del negocio${m?.descripcion ? ' (de Marca)' : ''} son también lo que Google muestra del sitio.`)}
       <div class="row g-3">
-        ${s.diseno?.usa_marca ? `<div class="col-md-8"><label class="form-label small fw-semibold mb-1">Tono y trato</label><div class="d-flex flex-wrap align-items-center gap-2"><span>${esc((C.tonos.find(([v]) => v === b.tono) || [, b.tono])[1] || '')} · ${b.trato === 'usted' ? 'de usted' : 'de tú'}</span>${irMarca('Cambiar en Marca')}</div><div class="form-text">Salen del tono de voz de Marca, el mismo de los mensajes y la IA.</div></div>`
-          : `${campo('Tono', `<select class="form-select" name="tono"><option value="">— Elegir —</option>${C.tonos.map(([v, t]) => opt(v, t, b.tono)).join('')}</select>`, 'col-md-4')}
-        ${campo('Trato', `<select class="form-select" name="trato"><option value="">— Elegir —</option>${C.tratos.map(([v, t]) => opt(v, t, b.trato)).join('')}</select>`, 'col-md-4')}`}
-        ${campo('Notas para la IA', `<input class="form-control" name="notas" maxlength="4000" value="${esc(b.notas || '')}" placeholder="Ej.: nada de tecnicismos, frases cortas">`, 'col-md-4')}
-        <div class="col-12"><label class="form-label small fw-semibold mb-1">Secciones de la portada</label><div class="row g-1 small">
-          ${C.secciones.map((x) => `<div class="col-md-4 col-xl-3"><label class="form-check"><input class="form-check-input" type="checkbox" data-sec="${esc(x.id)}"${sec.has(x.id) ? ' checked' : ''}> ${esc(x.nombre)}</label></div>`).join('')}
-        </div></div>
-      </div>${guardarBtn()}`;
-    alGuardar(el, async () => {
-      const v = leer(el), secciones = $$('[data-sec]', el).filter((i) => i.checked).map((i) => i.dataset.sec);
-      if (!secciones.length) throw new Error('Marca al menos una sección');
-      await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: { brief: { ...(v.tono && !s.diseno?.usa_marca ? { tono: v.tono } : {}), ...(v.trato && !s.diseno?.usa_marca ? { trato: v.trato } : {}), notas: v.notas } } });
-      await api(`${B}/sitios/${s.id}/diseno`, { method: 'PUT', body: { secciones } });
-      listo();
-    });
+        ${campo(`Nombre del sitio * ${google}`, `<input class="form-control" name="name" maxlength="120" value="${esc(s.name || '')}" required>`)}
+        ${campo('Dirección', `<div class="input-group"><span class="input-group-text">/s/</span><input class="form-control" name="slug" maxlength="40" value="${esc(s.slug || '')}"></div>`)}
+        ${m?.descripcion ? `<div class="col-12 small"><span class="fw-semibold">Qué hace el negocio</span> <span class="text-body-secondary">(de Marca)</span> ${google}<div class="text-body-secondary">${esc(m.descripcion)}</div></div>` : ''}
+        ${campo('Contenido real', `<textarea class="form-control" name="contenido" rows="4" maxlength="4000" placeholder="Servicios, historia, cifras, equipo, horarios, precios…">${esc(b.contenido || '')}</textarea>`, 'col-12')}
+        ${campo('Referencias o notas para la IA', `<input class="form-control" name="referencias" maxlength="4000" value="${esc(b.referencias || '')}" placeholder="Sitios que le gustan, qué evitar">`, 'col-md-6')}
+        ${m?.contacto ? `<div class="col-md-6 small"><span class="fw-semibold">Contacto</span> <span class="text-body-secondary">(de tu tarjeta de presentación)</span><div>${[k.telefono, k.whatsapp && `WhatsApp ${k.whatsapp}`, k.correo].filter(Boolean).map(esc).join(' · ') || '—'}</div></div>`
+          : `${campo('Correo', `<input class="form-control" name="correo" type="email" value="${esc(k.correo || '')}">`, 'col-md-2')}${campo('Teléfono', `<input class="form-control" name="telefono" value="${esc(k.telefono || '')}">`, 'col-md-2')}${campo('WhatsApp', `<input class="form-control" name="whatsapp" value="${esc(k.whatsapp || '')}">`, 'col-md-2')}`}
+        ${campo('Dirección física', `<input class="form-control" name="direccion" value="${esc(k.direccion || '')}">`, 'col-md-6')}
+      </div>
+      ${parte(2, 'bi-layout-text-window', 'Páginas', `El menú del sitio y qué lleva cada página. Esa descripción es la que sale en Google ${google} (ideal 70 a 160 letras); la IA crea las que falten.`)}
+      <div class="d-grid gap-2" data-filas></div>
+      ${RO ? '' : '<div class="d-flex flex-wrap gap-1 mt-2" data-comunes></div>'}
+      ${parte(3, 'bi-chat-quote', 'Portada y tono', 'Cómo le habla el sitio a quien lo visita y qué secciones lleva la portada, en ese orden.')}
+      <div class="row g-3">
+        <div class="col-md-6 small"><span class="fw-semibold">Tono</span> <span class="text-body-secondary">(de Marca)</span><div>${esc((C.tonos.find(([v]) => v === b.tono) || [, b.tono])[1] || '')} · ${b.trato === 'usted' ? 'de usted' : 'de tú'}</div></div>
+        ${campo('Notas para la IA', `<input class="form-control" name="notas" maxlength="4000" value="${esc(b.notas || '')}" placeholder="Ej.: nada de tecnicismos, frases cortas">`)}
+        <div class="col-12"><div class="row g-1 small">${C.secciones.map((x) => `<div class="col-6 col-md-4 col-xl-3"><label class="form-check"><input class="form-check-input" type="checkbox" data-sec="${esc(x.id)}"${sec.has(x.id) ? ' checked' : ''}> ${esc(x.nombre)}</label></div>`).join('')}</div></div>
+      </div>
+      ${parte(4, 'bi-grid-1x2', 'Estilo', 'La forma: bordes, espacios, tarjetas y cómo van la foto y el texto en la portada. Los colores y las letras salen de Marca.')}
+      <div class="row g-3">
+        ${campo('Estilo', `<select class="form-select" name="estilo">${C.estilos.map((e) => opt(e.id, `${e.nombre}${e.referencia ? ` · ${e.referencia}` : ''}`, d.estilo)).join('')}</select>`, 'col-md-6', `<span data-d-estilo>${desc(C.estilos, d.estilo)}</span>`)}
+        ${campo('Portada (foto + texto)', `<select class="form-select" name="portada">${C.portadas.map((p) => opt(p.id, p.nombre, d.portada)).join('')}</select>`, 'col-md-6', `<span data-d-portada>${desc(C.portadas, d.portada)}</span>`)}
+        <details class="col-12"><summary class="small fw-semibold">Más ajustes: espacio, botones, menú y animaciones</summary><div class="row g-3 mt-1">
+          ${campo('Espacio', sel('dens', C.ajustes.densidad, aj.dens), 'col-md-4')}${campo('Botones', sel('bot', C.ajustes.botones, aj.bot), 'col-md-4')}${campo('Menú', sel('menu', C.ajustes.menu, aj.menu), 'col-md-4')}
+          <div class="col-12"><div class="row g-1 small">${Object.entries(grupos).map(([g, l]) => `<div class="col-12 fw-semibold mt-2">${esc(g)}</div>${l.map((a) => `<div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" data-anim="${esc(a.id)}"${an.has(a.id) ? ' checked' : ''}> ${esc(a.nombre)} <span class="text-body-secondary">— ${esc(a.descripcion)}</span></label></div>`).join('')}`).join('')}</div></div>
+        </div></details>
+      </div>
+      ${parte(5, 'bi-google', 'Google y redes', `Cómo se ve el sitio en Google y al compartirlo por WhatsApp o redes.${rev ? ` Revisión: <span class="badge text-bg-${color(rev.puntaje)}">${rev.puntaje}/100</span>` : ''}`)}
+      ${rev?.problemas?.length ? `<details class="mb-2"><summary class="small">${rev.problemas.length} ${rev.problemas.length === 1 ? 'cosa por mejorar' : 'cosas por mejorar'}</summary><ul class="list-unstyled small mt-2 mb-0" style="max-height:220px;overflow:auto">${rev.problemas.slice(0, 40).map((x) => `<li class="mb-1"><i class="bi ${x.nivel === 'error' ? 'bi-x-circle text-danger' : 'bi-exclamation-circle text-warning'}"></i> <b>${esc(x.donde)}:</b> ${esc(x.texto)}</li>`).join('')}</ul></details>` : ''}
+      <div class="row g-2">
+        <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="sIdx" name="indexar"${seo.indexar !== false ? ' checked' : ''}><label class="form-check-label" for="sIdx">Que Google y los buscadores lo muestren</label></div></div>
+        ${campo('Imagen al compartir', `<select class="form-select" name="imagen">${opcImg(imgs, seo.imagen || '')}</select>`, 'col-md-3', 'Ideal 1200×630; si no, la portada o el logo.')}
+        ${campo('Ícono de la pestaña', `<select class="form-select" name="favicon">${opcImg(imgs, seo.favicon || '')}</select>`, 'col-md-3', 'Si no hay, el logo de Marca.')}
+        ${campo('Tipo de organización', `<select class="form-select" name="tipo">${TIPOS_ORG.map(([v, x]) => opt(v, x, seo.tipo || 'Organization')).join('')}</select>`, 'col-md-3')}
+        ${campo('Verificación de Google', `<input class="form-control" name="google" value="${esc(seo.google || '')}" placeholder="código de Search Console">`, 'col-md-3')}
+        <details class="col-12 mt-2"${red.length ? ' open' : ''}><summary class="small fw-semibold">Redirecciones 301 (${red.length})</summary>
+          <p class="small text-body-secondary my-2">Si cambias la dirección de una página o vienes de otro sitio, quien entre por la vieja llega a la nueva y Google no pierde la posición. <code>/viejo/*</code> lleva una carpeta entera.</p>
+          <div data-red>${red.map(filaRed).join('')}</div>${RO ? '' : '<button type="button" class="btn btn-sm btn-outline-secondary" data-mas-red><i class="bi bi-plus"></i> Agregar</button>'}</details>
+      </div>
+      </div>
+      ${RO ? '' : `<div class="position-sticky bottom-0 bg-body border-top mt-4 py-3 d-flex flex-wrap gap-2 align-items-center" style="z-index:5">
+        <button class="btn btn-primary" data-guardar-todo><i class="bi bi-check2"></i> Guardar</button>
+        <button class="btn btn-outline-primary" data-ia-todo><i class="bi bi-stars"></i> Que la IA arme el sitio con esto</button>
+        <span class="small text-body-secondary ms-auto">Todo esto lo lee la IA para escribir las páginas; lo marcado con <i class="bi bi-google"></i> es lo que ve Google.</span></div>`}`;
+    panelMarcaUsada($('[data-marca]', el), s, listo);
+    const leerFilas = () => { $$('[data-fn]', el).forEach((i) => { filas[+i.dataset.fn].n = i.value.trim(); }); $$('[data-fd]', el).forEach((i) => { filas[+i.dataset.fd].nota = i.value.trim(); }); };
+    const pintaFilas = () => {
+      $('[data-filas]', el).innerHTML = filas.map((x, i) => `<div class="d-flex flex-wrap gap-2 align-items-start"><span class="badge rounded-pill text-bg-light border mt-2">${i + 1}</span>
+        <input class="form-control form-control-sm" style="max-width:180px" data-fn="${i}" value="${esc(x.n)}" maxlength="60" placeholder="Nombre"${RO ? ' disabled' : ''}>
+        <div style="flex:1 1 260px"><textarea class="form-control form-control-sm" rows="1" data-fd="${i}" maxlength="200" placeholder="Qué lleva (es su descripción en Google)"${RO ? ' disabled' : ''}>${esc(x.nota)}</textarea><div class="form-text" data-fl="${i}">${x.nota.length} letras</div></div>
+        ${x.slug ? '<span class="badge text-bg-success mt-2">Creada</span>' : '<span class="badge text-bg-warning mt-2">Por crear</span>'}
+        ${RO || x.slug ? '' : `<button type="button" class="btn btn-sm btn-link text-danger p-0 mt-1" data-quita="${i}" aria-label="Quitar"><i class="bi bi-x-lg"></i></button>`}</div>`).join('');
+      const cm = $('[data-comunes]', el);
+      if (cm) cm.innerHTML = `${COMUNES.filter((n) => !filas.some((x) => norm(x.n) === norm(n))).map((n) => `<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-mas="${esc(n)}"><i class="bi bi-plus"></i> ${esc(n)}</button>`).join('')}<button type="button" class="btn btn-sm btn-outline-primary rounded-pill" data-mas=""><i class="bi bi-plus"></i> Otra página</button>`;
+    };
+    pintaFilas();
+    el.oninput = (e) => { const f = e.target.dataset.fd; if (f != null) $(`[data-fl="${f}"]`, el).textContent = `${e.target.value.length} letras`; };
+    el.onchange = (e) => {
+      if (e.target.name === 'estilo') $('[data-d-estilo]', el).textContent = C.estilos.find((x) => x.id === e.target.value)?.descripcion || '';
+      if (e.target.name === 'portada') $('[data-d-portada]', el).textContent = C.portadas.find((x) => x.id === e.target.value)?.descripcion || '';
+    };
+    const guardar = async () => {
+      leerFilas();
+      const v = leer($('[data-form-cont]', el)), lista = filas.filter((x) => x.n);
+      if (!v.name) throw new Error('Falta el nombre del sitio');
+      const secciones = $$('[data-sec]', el).filter((i) => i.checked).map((i) => i.dataset.sec);
+      if (!secciones.length) throw new Error('Marca al menos una sección de la portada');
+      if (!lista.length) throw new Error('Deja al menos una página');
+      if (v.name !== s.name || (v.slug && v.slug !== s.slug)) await api(`${B}/sitios/${s.id}`, { method: 'PATCH', body: { name: v.name, ...(v.slug && v.slug !== s.slug ? { slug: v.slug } : {}) } });
+      const redirecciones = $$('[data-fila]', el).map((f) => ({ de: $('[data-de]', f).value.trim(), a: $('[data-a]', f).value.trim(), tipo: +$('[data-tipo]', f).value })).filter((x) => x.de || x.a);
+      await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: {
+        brief: { contenido: v.contenido, referencias: v.referencias, notas: v.notas, paginas: lista.map((x) => (x.nota ? `${x.n}: ${x.nota}` : x.n)).join('\n') },
+        contacto: m?.contacto ? { direccion: v.direccion } : { correo: v.correo, telefono: v.telefono, whatsapp: v.whatsapp, direccion: v.direccion },
+        seo: { indexar: v.indexar, imagen: v.imagen, favicon: v.favicon, tipo: v.tipo, google: v.google }, redirecciones } });
+      await api(`${B}/sitios/${s.id}/diseno`, { method: 'PUT', body: { ...(v.estilo !== d.estilo ? { estilo: v.estilo } : {}), portada: v.portada, secciones,
+        animaciones: $$('[data-anim]', el).filter((i) => i.checked).map((i) => i.dataset.anim), ajustes: { dens: v.dens, bot: v.bot, menu: v.menu } } });
+      // Las páginas que ya existen: su nombre y su descripción en Google
+      for (const x of lista.filter((f) => f.slug)) {
+        const pg = s.paginas.find((p) => p.slug === x.slug);
+        if (pg && (x.n !== pg.title || x.nota !== (pg.seo_desc || ''))) await api(`${B}/sitios/${s.id}/paginas/${encodeURIComponent(pg.slug)}`, { method: 'PUT', body: { titulo: x.n, secciones: pg.secciones, seo_title: pg.seo_title || undefined, seo_desc: x.nota, orden: pg.orden } });
+      }
+    };
+    el.onclick = async (e) => {
+      const btn = e.target.closest('button'); if (!btn || RO) return;
+      if (btn.dataset.mas !== undefined) { leerFilas(); filas.push({ slug: null, n: btn.dataset.mas, nota: '' }); pintaFilas(); if (!btn.dataset.mas) $(`[data-fn="${filas.length - 1}"]`, el)?.focus(); return; }
+      if (btn.dataset.quita !== undefined) { leerFilas(); filas.splice(+btn.dataset.quita, 1); return pintaFilas(); }
+      if (btn.hasAttribute('data-mas-red')) return $('[data-red]', el).insertAdjacentHTML('beforeend', filaRed());
+      if (btn.closest('[data-quitar-red]')) return btn.closest('[data-fila]').remove();
+      if (btn.hasAttribute('data-guardar-todo') || btn.hasAttribute('data-ia-todo')) {
+        btn.disabled = true;
+        try {
+          await guardar(); toast('Guardado');
+          if (btn.hasAttribute('data-ia-todo')) {
+            const faltan = filas.filter((x) => x.n && !x.slug).map((x) => x.n);
+            const q = `Arma el sitio web «${s.name}» (id ${s.id}) con lo que dejé en Sitio web. Lee sitios.ver_sitio (brief, páginas con su descripción, tono, secciones, estilo, SEO y avisos) y sitios.listar_imagenes. ${faltan.length ? `Crea las páginas que faltan (${faltan.join(', ')}) y ` : ''}ajusta los textos de las páginas a ese contenido real con sitios.guardar_pagina: usa la descripción de cada página como su seo_desc y no inventes datos. Si falta algo, pregúntame en un solo mensaje.`;
+            if (window.DwIA?.ask) window.DwIA.ask(q); else { await navigator.clipboard.writeText(q); toast('Pedido copiado: pégalo en Claude'); }
+          }
+          listo();
+        } catch (x) { toast(x.message, false); btn.disabled = false; }
+      }
+    };
   }
 
   // 6. Ver y editar con un clic · mapa de calor
@@ -610,12 +570,22 @@ DW.ready.then((me) => {
     const pintar = async () => {
       const box = $('[data-lista-e]', el), qs = new URLSearchParams({ estado: $('[data-fest]', el).value, q: $('[data-fq]', el).value.trim() });
       let rows; try { rows = (await api(`${B}/sitios/${s.id}/entradas?${qs}`)).rows; } catch (x) { box.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
-      box.innerHTML = rows.length ? `<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th></th><th>Título</th><th>Estado</th><th>Categoría</th><th>Fecha</th><th class="text-end">Lecturas</th><th class="text-end"><i class="bi bi-heart" title="Me gusta"></i></th></tr></thead><tbody>
-        ${rows.map((p) => `<tr role="button" data-e="${p.id}"><td style="width:64px">${p.cover_url ? `<img src="${esc(p.cover_url)}" alt="" class="rounded" style="width:56px;height:36px;object-fit:cover">` : '<i class="bi bi-journal-text text-body-secondary fs-4"></i>'}</td>
-          <td class="fw-semibold">${esc(p.title)}${p.featured ? ' <i class="bi bi-star-fill text-warning small"></i>' : ''}</td><td>${chip(...(EST[p.estado] || ['free', p.estado]))}</td><td class="small">${esc(p.category || '')}</td><td class="small">${fecha(p.published_at || p.updated_at)}</td><td class="text-end">${p.views}</td><td class="text-end">${p.likes || 0}</td></tr>`).join('')}</tbody></table></div>`
+      box.innerHTML = rows.length ? `<div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead><tr><th></th><th>Título</th><th>Publicada</th><th>Categoría</th><th class="text-end">Lecturas</th><th class="text-end"><i class="bi bi-heart" title="Me gusta"></i></th></tr></thead><tbody>
+        ${rows.map((p) => `<tr role="button" data-e="${p.id}" title="Abrir"><td style="width:64px">${p.cover_url ? `<img src="${esc(p.cover_url)}" alt="" class="rounded" style="width:56px;height:36px;object-fit:cover">` : '<i class="bi bi-journal-text text-body-secondary fs-4"></i>'}</td>
+          <td class="fw-semibold">${esc(p.title)}${p.featured ? ' <i class="bi bi-star-fill text-warning small"></i>' : ''}</td>
+          <td><div class="form-check form-switch mb-0 d-flex align-items-center gap-2" data-no-abrir><input class="form-check-input" type="checkbox" role="switch" data-pub="${p.id}" aria-label="Publicada"${p.estado !== 'borrador' ? ' checked' : ''}${RO ? ' disabled' : ''}>${p.estado === 'programada' ? chip(...EST.programada) : ''}</div></td>
+          <td class="small">${esc(p.category || '—')}<div class="text-body-secondary">${fecha(p.published_at || p.updated_at)}</div></td><td class="text-end">${p.views}</td><td class="text-end">${p.likes || 0}</td></tr>`).join('')}</tbody></table></div>`
         : `<div class="text-center text-body-secondary py-4"><i class="bi bi-journal-text fs-2"></i><p class="mb-0">${b.activo ? 'Aún no hay entradas.' : 'Activa el blog y escribe la primera entrada (o pídesela a la IA).'}</p></div>`;
     };
-    el.onclick = (e) => { if (e.target.closest('[data-nueva-e]')) return editorEntrada(el, s, null, () => panelBlog(el, s, listo)); const r = e.target.closest('[data-e]'); if (r) editorEntrada(el, s, +r.dataset.e, () => panelBlog(el, s, listo)); };
+    el.onclick = (e) => { if (e.target.closest('[data-no-abrir]')) return; if (e.target.closest('[data-nueva-e]')) return editorEntrada(s, null, pintar); const r = e.target.closest('[data-e]'); if (r) editorEntrada(s, +r.dataset.e, pintar); };
+    // Publicar o quitar de línea desde la misma tabla (lo demás de la entrada no cambia)
+    $('[data-lista-e]', el).addEventListener('change', async (e) => {
+      const sw = e.target.closest('[data-pub]'); if (!sw) return;
+      sw.disabled = true;
+      try { const r = await api(`${B}/sitios/${s.id}/entradas`, { method: 'POST', body: { id: +sw.dataset.pub, status: sw.checked ? 'publicada' : 'borrador' } }); toast(r.estado === 'publicada' ? 'Publicada' : r.estado === 'programada' ? 'Programada' : 'Quedó en borrador'); }
+      catch (x) { toast(x.message, false); sw.checked = !sw.checked; }
+      sw.disabled = false; pintar();
+    });
     $('[data-fest]', el).onchange = pintar; let tq; $('[data-fq]', el).oninput = () => { clearTimeout(tq); tq = setTimeout(pintar, 300); };
     pintar();
   }
@@ -632,64 +602,94 @@ DW.ready.then((me) => {
     return cv.toDataURL('image/webp', 0.85);
   }
 
-  async function editorEntrada(el, s, eid, volver) {
+  // Entrada del blog en un modal: escribir a la izquierda y verla en vivo a la derecha (lo escrito sin guardar), publicar o no con un interruptor.
+  async function editorEntrada(s, eid, alCerrar) {
+    const mo = document.createElement('div'); mo.className = 'modal fade'; mo.tabIndex = -1;
+    mo.innerHTML = '<div class="modal-dialog modal-fullscreen"><div class="modal-content"><div class="modal-body"><p class="text-body-secondary">Cargando…</p></div></div></div>';
+    document.body.appendChild(mo);
+    const M = new bootstrap.Modal(mo); let cambio = false;
+    mo.addEventListener('hidden.bs.modal', () => { mo.remove(); if (cambio) alCerrar(); });
+    M.show();
+    const el = $('.modal-content', mo);
+    await pintarEntrada(el, s, eid, () => { cambio = true; }, () => M.hide());
+  }
+  async function pintarEntrada(el, s, eid, marcar, cerrar) {
     let p = { title: '', slug: '', excerpt: '', content: '', category: '', tags: '', author: '', status: 'borrador', featured: 0, published_at: null, seo_title: '', seo_desc: '' }, cover;
-    if (eid) try { p = await api(`${B}/sitios/${s.id}/entradas/${eid}`); } catch (x) { toast(x.message, false); return; }
+    if (eid) try { p = await api(`${B}/sitios/${s.id}/entradas/${eid}`); } catch (x) { toast(x.message, false); return cerrar(); }
     const local = (ms) => (ms ? new Date(ms - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
-    el.innerHTML = `<div class="d-flex flex-wrap gap-2 align-items-center mb-3"><button class="btn btn-sm btn-outline-secondary" data-volver-e><i class="bi bi-arrow-left"></i> Entradas</button>
-        <h3 class="h6 mb-0 me-auto">${eid ? 'Editar entrada' : 'Nueva entrada'}</h3>
-        ${eid ? '<button class="btn btn-sm btn-outline-primary" data-vista-e><i class="bi bi-eye"></i> Vista previa</button>' : ''}
-        ${RO ? '' : '<button class="btn btn-sm btn-outline-primary" data-ia-e><i class="bi bi-stars"></i> Pedir a la IA</button>'}</div>
-      <div class="row g-3">
-        <div class="col-lg-8"><div class="row g-2">
+    el.innerHTML = `<div class="modal-header gap-2 flex-wrap py-2">
+        <h2 class="modal-title h6 me-auto text-truncate" style="max-width:40vw">${eid ? esc(p.title) : 'Nueva entrada'}</h2>
+        <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" role="switch" id="ePub" data-pub-e${p.status === 'publicada' ? ' checked' : ''}${RO ? ' disabled' : ''}><label class="form-check-label small fw-semibold" for="ePub">Publicada</label></div>
+        ${RO ? '' : '<button class="btn btn-sm btn-outline-primary" data-ia-e><i class="bi bi-stars"></i> Pedir a la IA</button><button class="btn btn-sm btn-primary" data-guardar-e><i class="bi bi-check2"></i> Guardar</button>'}
+        ${eid && ADMIN ? '<button class="btn btn-sm btn-outline-danger" data-borrar-e title="Borrar"><i class="bi bi-trash"></i></button>' : ''}
+        <button type="button" class="btn-close ms-1" data-cerrar-e aria-label="Cerrar"></button></div>
+      <div class="modal-body p-0"><div class="row g-0 h-100">
+        <div class="col-lg-5 border-end p-3 overflow-auto" style="max-height:calc(100vh - 62px)" data-form-e><div class="row g-2">
           ${campo('Título', `<input class="form-control form-control-lg" name="title" value="${esc(p.title)}" required>`, 'col-12')}
           ${campo('Resumen', `<textarea class="form-control" name="excerpt" rows="2">${esc(p.excerpt || '')}</textarea>`, 'col-12', 'Sale en las tarjetas y en Google.')}
-          <div class="col-12"><div class="d-flex align-items-center gap-2 mb-1"><label class="form-label small fw-semibold mb-0 me-auto">Contenido (Markdown: ## títulos, **negrita**, listas, [enlace](url), tablas)</label>
+          <div class="col-12"><div class="d-flex align-items-center gap-2 mb-1"><label class="form-label small fw-semibold mb-0 me-auto">Contenido (## títulos, **negrita**, listas, [enlace](url))</label>
             ${RO ? '' : '<label class="btn btn-sm btn-outline-secondary mb-0"><i class="bi bi-image"></i> Insertar foto<input type="file" accept="image/*" hidden data-foto-e></label>'}</div>
-            <textarea class="form-control font-monospace" name="content" rows="22">${esc(p.content || '')}</textarea></div>
-        </div></div>
-        <div class="col-lg-4"><div class="row g-2">
-          ${campo('Estado', `<select class="form-select" name="status">${opt('borrador', 'Borrador', p.status)}${opt('publicada', 'Publicada', p.status)}</select>`, 'col-6')}
-          ${campo('Fecha de publicación', `<input class="form-control" type="datetime-local" name="published_at" value="${local(p.published_at)}">`, 'col-6', 'Futura = programada')}
-          <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="featured" id="eFeat"${p.featured ? ' checked' : ''}><label class="form-check-label" for="eFeat">Destacada (va primero en el blog)</label></div></div>
+            <textarea class="form-control font-monospace" name="content" rows="16">${esc(p.content || '')}</textarea></div>
           ${campo('Categoría', `<input class="form-control" name="category" value="${esc(p.category || '')}">`, 'col-6')}
+          ${campo('Fecha de publicación', `<input class="form-control" type="datetime-local" name="published_at" value="${local(p.published_at)}">`, 'col-6', 'Futura = programada')}
           ${campo('Etiquetas', `<input class="form-control" name="tags" value="${esc(p.tags || '')}" placeholder="a, b, c">`, 'col-6')}
           ${campo('Autor', `<input class="form-control" name="author" value="${esc(p.author || '')}" placeholder="${esc(s.config.blog?.autor?.nombre || '')}">`, 'col-6')}
-          ${campo('Dirección', `<input class="form-control" name="slug" value="${esc(p.slug || '')}" placeholder="sale del título">`, 'col-6')}
-          <div class="col-12"><label class="form-label small fw-semibold mb-1">Portada</label><div class="border rounded p-2 text-center" data-cov>${p.cover_url ? `<img src="${esc(p.cover_url)}" class="img-fluid rounded" alt="">` : '<span class="small text-body-secondary">Sin portada</span>'}</div>
+          <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="featured" id="eFeat"${p.featured ? ' checked' : ''}><label class="form-check-label" for="eFeat">Destacada (va primero en el blog)</label></div></div>
+          <div class="col-12"><label class="form-label small fw-semibold mb-1">Portada</label><div class="border rounded p-2 text-center" data-cov>${p.cover_url ? `<img src="${esc(p.cover_url)}" class="img-fluid rounded" alt="" style="max-height:160px">` : '<span class="small text-body-secondary">Sin portada</span>'}</div>
             ${RO ? '' : `<div class="d-flex flex-wrap gap-1 mt-1"><label class="btn btn-sm btn-outline-secondary mb-0">Subir<input type="file" accept="image/*" hidden data-cov-f></label><button class="btn btn-sm btn-outline-secondary" data-cov-m>Portada de marca</button><button class="btn btn-sm btn-link text-danger" data-cov-x>Quitar</button></div>`}</div>
-          ${campo('Título SEO', `<input class="form-control" name="seo_title" value="${esc(p.seo_title || '')}">`, 'col-12')}
-          ${campo('Descripción SEO', `<textarea class="form-control" name="seo_desc" rows="2">${esc(p.seo_desc || '')}</textarea>`, 'col-12')}
+          <details class="col-12"><summary class="small fw-semibold">Google: dirección, título y descripción</summary><div class="row g-2 mt-1">
+            ${campo('Dirección', `<input class="form-control" name="slug" value="${esc(p.slug || '')}" placeholder="sale del título">`, 'col-12')}
+            ${campo('Título SEO', `<input class="form-control" name="seo_title" value="${esc(p.seo_title || '')}">`, 'col-12')}
+            ${campo('Descripción SEO', `<textarea class="form-control" name="seo_desc" rows="2">${esc(p.seo_desc || '')}</textarea>`, 'col-12')}</div></details>
         </div></div>
-      </div>
-      ${RO ? '' : `<div class="d-flex gap-2 mt-3"><button class="btn btn-primary" data-guardar-e><i class="bi bi-check2"></i> Guardar</button>${eid && ADMIN ? '<button class="btn btn-outline-danger ms-auto" data-borrar-e><i class="bi bi-trash"></i> Borrar</button>' : ''}</div>`}`;
-    const verCov = (u) => { $('[data-cov]', el).innerHTML = u ? `<img src="${esc(u)}" class="img-fluid rounded" alt="">` : '<span class="small text-body-secondary">Sin portada</span>'; };
-    const ta = $('[name=content]', el);
+        <div class="col-lg-7 bg-body-tertiary d-flex flex-column" style="min-height:60vh">
+          <div class="small text-body-secondary px-3 py-1 d-flex align-items-center gap-2"><i class="bi bi-eye"></i><span class="me-auto">Así se ve (se actualiza mientras escribes, sin guardar)</span><span data-estado-v></span></div>
+          ${eid ? '<iframe class="flex-grow-1 w-100 border-0 bg-white" title="Vista de la entrada" data-vista-e style="min-height:60vh"></iframe>' : '<div class="flex-grow-1 d-grid text-center text-body-secondary p-4" style="place-items:center"><div><i class="bi bi-journal-text fs-1"></i><p class="mb-0">Guarda el borrador y aquí la ves tal como queda en el blog.</p></div></div>'}
+        </div></div></div>`;
+    const form = $('[data-form-e]', el), ta = $('[name=content]', el), fr = $('[data-vista-e]', el);
+    const verCov = (u) => { $('[data-cov]', el).innerHTML = u ? `<img src="${esc(u)}" class="img-fluid rounded" alt="" style="max-height:160px">` : '<span class="small text-body-secondary">Sin portada</span>'; };
+    // Vista en vivo: manda lo escrito y pinta la entrada con el diseño del blog (no guarda nada)
+    let tv, nv = 0;
+    const vista = async () => {
+      if (!fr) return; const n = ++nv, v = leer(form), est = $('[data-estado-v]', el);
+      est.textContent = 'actualizando…';
+      try {
+        const r = await fetch(`${B}/sitios/${s.id}/entradas/${eid}/vista`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-app': '1' }, body: JSON.stringify({ title: v.title, excerpt: v.excerpt, content: ta.value, category: v.category, tags: v.tags, author: v.author }) });
+        const html = await r.text(); if (n !== nv) return;
+        const y = fr.contentWindow?.scrollY || 0;
+        fr.srcdoc = html; fr.onload = () => { try { fr.contentWindow.scrollTo(0, y); } catch (_) { /* sin acceso */ } };
+        est.textContent = '';
+      } catch (_) { est.textContent = 'sin vista'; }
+    };
+    form.oninput = () => { clearTimeout(tv); tv = setTimeout(vista, 700); };
+    vista();
+    const guardar = async (extra = {}) => {
+      const v = leer(form); if (!v.title) throw new Error('Falta el título');
+      const r = await api(`${B}/sitios/${s.id}/entradas`, { method: 'POST', body: { ...v, id: eid || undefined, content: ta.value, featured: v.featured, status: $('[data-pub-e]', el).checked ? 'publicada' : 'borrador', published_at: v.published_at ? Date.parse(v.published_at) : null, ...(cover !== undefined ? { cover } : {}), ...extra } });
+      marcar(); cover = undefined;
+      toast(r.estado === 'publicada' ? 'Publicada' : r.estado === 'programada' ? 'Programada' : 'Borrador guardado');
+      if (r.aviso_suscriptores?.creada) toast(`Quedó lista en Marketing → Difusión el aviso a ${r.aviso_suscriptores.total} ${r.aviso_suscriptores.total === 1 ? 'suscriptor' : 'suscriptores'}`);
+      return r;
+    };
     el.onclick = async (e) => {
       try {
-        if (e.target.closest('[data-volver-e]')) return volver();
-        if (e.target.closest('[data-vista-e]')) return window.open(`${B}/sitios/${s.id}/entradas/${eid}/vista`, '_blank', 'noopener');
-        if (e.target.closest('[data-ia-e]')) { const v = leer(el); const q = `En el blog del sitio «${s.name}» (id ${s.id}) ${eid ? `mejora la entrada id ${eid} «${v.title}»` : `escribe un borrador${v.title ? ` titulado «${v.title}»` : ''}`} con sitios.blog_guardar_entrada. Usa solo datos reales; déjala en borrador.`; if (window.DwIA?.ask) return window.DwIA.ask(q); await navigator.clipboard.writeText(q); return toast('Pedido copiado: pégalo en Claude'); }
-        if (e.target.closest('[data-cov-m]')) { cover = await portadaMarca(s, leer(el)); verCov(cover); return toast('Portada lista: guarda para conservarla'); }
+        if (e.target.closest('[data-cerrar-e]')) return cerrar();
+        if (e.target.closest('[data-ia-e]')) { const v = leer(form); const q = `En el blog del sitio «${s.name}» (id ${s.id}) ${eid ? `mejora la entrada id ${eid} «${v.title}»` : `escribe un borrador${v.title ? ` titulado «${v.title}»` : ''}`} con sitios.blog_guardar_entrada. Usa solo datos reales; déjala en borrador.`; if (window.DwIA?.ask) return window.DwIA.ask(q); await navigator.clipboard.writeText(q); return toast('Pedido copiado: pégalo en Claude'); }
+        if (e.target.closest('[data-cov-m]')) { cover = await portadaMarca(s, leer(form)); verCov(cover); return toast('Portada lista: guarda para conservarla'); }
         if (e.target.closest('[data-cov-x]')) { cover = ''; verCov(''); return; }
-        if (e.target.closest('[data-borrar-e]')) { if (!await confirm(`¿Borrar «${p.title}»? No se puede deshacer.`)) return; await api(`${B}/sitios/${s.id}/entradas/${eid}`, { method: 'DELETE' }); toast('Borrada'); return volver(); }
+        if (e.target.closest('[data-borrar-e]')) { if (!await confirm(`¿Borrar «${p.title}»? No se puede deshacer.`)) return; await api(`${B}/sitios/${s.id}/entradas/${eid}`, { method: 'DELETE' }); toast('Borrada'); marcar(); return cerrar(); }
         const g = e.target.closest('[data-guardar-e]');
-        if (g) {
-          const v = leer(el); if (!v.title) return toast('Falta el título', false);
-          g.disabled = true;
-          const r = await api(`${B}/sitios/${s.id}/entradas`, { method: 'POST', body: { ...v, id: eid || undefined, content: ta.value, featured: v.featured, published_at: v.published_at ? Date.parse(v.published_at) : null, ...(cover !== undefined ? { cover } : {}) } });
-          toast(r.estado === 'publicada' ? 'Publicada' : r.estado === 'programada' ? 'Programada' : 'Borrador guardado');
-          if (r.aviso_suscriptores?.creada) toast(`Quedó lista en Marketing → Difusión el aviso a ${r.aviso_suscriptores.total} ${r.aviso_suscriptores.total === 1 ? 'suscriptor' : 'suscriptores'}`);
-          return editorEntrada(el, s, r.id, volver);
-        }
+        if (g) { g.disabled = true; const r = await guardar(); if (!eid) return pintarEntrada(el, s, r.id, marcar, cerrar); g.disabled = false; $('.modal-title', el).textContent = leer(form).title; vista(); }
       } catch (x) { toast(x.message, false); $$('[data-guardar-e]', el).forEach((b) => { b.disabled = false; }); }
     };
     el.onchange = async (e) => {
+      // Publicar o no: el interruptor guarda de una vez (si la entrada ya existe)
+      if (e.target.matches('[data-pub-e]')) { if (!eid) return; try { await guardar(); } catch (x) { toast(x.message, false); e.target.checked = !e.target.checked; } return; }
       const f = e.target.files?.[0]; if (!f) return;
       try {
         const { url } = await reducir(f);
         if (e.target.matches('[data-cov-f]')) { cover = url; verCov(url); }
-        if (e.target.matches('[data-foto-e]')) { const r = await api(`${B}/sitios/${s.id}/blog/imagenes`, { method: 'POST', body: { data: url, entrada_id: eid || undefined } }); const pos = ta.selectionStart || ta.value.length; ta.setRangeText(`\n![${f.name.replace(/\.[a-z]+$/i, '')}](${r.url})\n`, pos, pos, 'end'); toast('Foto insertada'); }
+        if (e.target.matches('[data-foto-e]')) { const r = await api(`${B}/sitios/${s.id}/blog/imagenes`, { method: 'POST', body: { data: url, entrada_id: eid || undefined } }); const pos = ta.selectionStart || ta.value.length; ta.setRangeText(`\n![${f.name.replace(/\.[a-z]+$/i, '')}](${r.url})\n`, pos, pos, 'end'); toast('Foto insertada'); vista(); }
       } catch (x) { toast(x.message, false); }
       e.target.value = '';
     };
@@ -955,7 +955,7 @@ DW.ready.then((me) => {
       }
       toast(errores.length ? `Restaurado con ${errores.length} aviso(s)` : destino ? 'Copia restaurada: revisa y vuelve a publicar' : 'Sitio creado desde la copia');
       if (errores.length) console.warn('Restaurar copia:', errores);
-      editor(id, 'datos');
+      editor(id, 'contenido');
     } catch (x2) { toast(x2.message, false); lista(); }
   }
 

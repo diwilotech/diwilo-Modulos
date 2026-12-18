@@ -266,9 +266,10 @@ async function indice(X, q0, comoMd) {
     headExtra: `<link rel="alternate" type="application/rss+xml" title="${esc(nombreBlog(X))}" href="${X.url('/rss.xml')}">${q || pg > 1 ? '\n<meta name="robots" content="noindex, follow">' : ''}` }));
 }
 
-async function articulo(X, slug, { comoMd, preview = false, ua = '', ctx } = {}) {
+async function articulo(X, slug, { comoMd, preview = false, ua = '', ctx, borrador = null } = {}) {
   const p = await X.env.DB.prepare(`SELECT ${LIST}, content, seo_title, seo_desc FROM sw_entradas WHERE site_id = ? AND slug = ?${preview ? '' : ` AND ${PUB}`}`).bind(...(preview ? [X.s.id, slug] : [X.s.id, slug, now()])).first();
   if (!p) return null;
+  if (preview && borrador) Object.assign(p, borrador);   // vista en vivo del editor: lo escrito sin guardar
   const m = md(X, p.content), autor = p.author || X.b.autor?.nombre || X.s.name, a = X.b.autor && X.b.autor.nombre === autor ? X.b.autor : null;
   const desc = p.seo_desc || p.excerpt || plainText(p.content).slice(0, 155), pub = p.published_at || p.updated_at;
   if (comoMd) return MDH(`---\ntitle: ${p.title}\ndescription: ${desc}\nauthor: ${autor}\ndate: ${iso(pub).slice(0, 10)}\nurl: ${X.dom}${X.url(`/${p.slug}`)}\n---\n\n# ${p.title}\n\n${p.content}\n`);
@@ -455,7 +456,7 @@ export async function blogPublico(env, s, ruta, { base = '/', host = '', query =
 }
 
 // Vista previa de una entrada desde el panel (incluye borradores; imágenes por la API para que se vean en cualquier app)
-async function vistaEntrada(c, id, eid) {
+async function vistaEntrada(c, id, eid, b = null) {
   const s = await conMarca(c.env, await one(c.env, 'SELECT * FROM sw_sitios WHERE id = ? AND business_id = ?', idOf(id), c.businessId));
   if (!s) throw new HttpError(404, 'Ese sitio no existe');
   const p = await one(c.env, 'SELECT slug FROM sw_entradas WHERE id = ? AND site_id = ? AND business_id = ?', idOf(eid), s.id, c.businessId);
@@ -466,7 +467,9 @@ async function vistaEntrada(c, id, eid) {
     X.css = `<style>${d.colores ? siteCss(d) : ''}\n${BLOG_CSS}</style>`;
     await marcoCatalogo(X);
   }
-  const r = await articulo(X, p.slug, { preview: true });
+  // Lo que llega del editor (sin guardar) reemplaza lo guardado solo en esta vista
+  const borrador = b ? Object.fromEntries(Object.entries({ title: T(b.title, 200), excerpt: T(b.excerpt, 400), content: b.content == null ? undefined : String(b.content).slice(0, 200000), category: T(b.category, 60), tags: T(b.tags, 300), author: T(b.author, 80) }).filter(([k, v]) => v !== undefined && (k === 'content' || v))) : null;
+  const r = await articulo(X, p.slug, { preview: true, borrador });
   let html = r.body.replace(/(src|href)="\/blog\/img\//g, `$1="${B}/sitios/${s.id}/blog/img/`);
   if (X.css) html = html.replace('<link rel="stylesheet" href="css/sitio.css"><link rel="stylesheet" href="blog/blog.css">', X.css).replace(/<base href="[^"]*">/, '');
   return html;
@@ -478,6 +481,7 @@ export function rutasBlog(r) {
   r.post(`${B}/sitios/:id/entradas`, `tenant:${MOD}`, async (c) => json(await guardarEntrada(c, c.params.id, await readJson(c.req))));
   r.delete(`${B}/sitios/:id/entradas/:eid`, `manager:${MOD}`, async (c) => json(await borrarEntrada(c, c.params.id, c.params.eid)));
   r.get(`${B}/sitios/:id/entradas/:eid/vista`, `tenant:${MOD}`, async (c) => new Response(await vistaEntrada(c, c.params.id, c.params.eid), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } }));
+  r.post(`${B}/sitios/:id/entradas/:eid/vista`, `tenant:${MOD}`, async (c) => new Response(await vistaEntrada(c, c.params.id, c.params.eid, await readJson(c.req)), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } }));
   r.post(`${B}/sitios/:id/blog/imagenes`, `tenant:${MOD}`, async (c) => json(await subirImagenBlog(c, c.params.id, await readJson(c.req))));
   r.delete(`${B}/sitios/:id/blog/imagenes/:img`, `manager:${MOD}`, async (c) => {
     const s = await sitioDe(c, c.params.id), x = await c.env.DB.prepare('DELETE FROM sw_blog_imagenes WHERE id = ? AND site_id = ? AND business_id = ?').bind(idOf(c.params.img), s.id, c.businessId).run();

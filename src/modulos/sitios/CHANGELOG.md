@@ -1,5 +1,12 @@
 # Sitios web — cambios
 
+## 1.7.0 — 2026-12-18
+- Una sola pestaña «Contenido, estilo y SEO» con UN botón Guardar: 1. Datos, 2. Páginas (nombre + qué lleva = su descripción en Google, creadas y por crear), 3. Portada y tono, 4. Estilo, 5. Google y redes (revisión, imagen al compartir, ícono, verificación, redirecciones). Cada parte dice qué va a Google. Se quitaron las pestañas Datos y estilo, Páginas tono y secciones, y SEO (los enlaces viejos llevan aquí).
+- Se quitó «Sitios de los negocios»: por ahora un solo sitio (Diwilo abre diwilo.com).
+- Avisos de diwilo.com (marco propio): botón de WhatsApp (número y mensaje) y asistente de IA se encienden y configuran desde aquí (`avisos.chat.propio`); el sitio los lee de `window.DW_SITIO` (`marcoAvisos`). Hay que volver a publicar.
+- Tarjetas: arriba, en pequeño, las vistas de cada tarjeta. El código de las tarjetas vive en `/m/tarjetas.js` (ya no dentro de marca.js).
+- Blog: publicar o no con un interruptor en la misma tabla; la fecha va debajo de la categoría; cada entrada se abre en un modal grande con la vista en vivo a la derecha (`POST /sitios/:id/entradas/:eid/vista`, no guarda).
+
 ## 1.6.0 — 2026-12-18
 - Sitio web como integración, sin repetir: el contacto (teléfono, WhatsApp, correo) sale de la tarjeta de presentación del negocio (Marketing) y en Datos solo queda la dirección física; los mensajes del formulario, con Marketing activo, se ven allí como leads (aquí solo cuántos y el enlace).
 - Asistente de IA en «Avisos y formulario»: la burbuja de un chat del módulo IA (`config.avisos.chat` = { activo, slug, src }; solo `…/chat/<slug>/widget.js`); la CSP del sitio publicado permite ese origen y el botón de WhatsApp sube para no taparla.

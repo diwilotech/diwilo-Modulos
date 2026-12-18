@@ -144,6 +144,12 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   const ve = await A.app(`${S}/${id}/entradas/${e1.data.id}/vista`);
   const vh = ve.data?.text || '';
   check('Sitios: la vista previa del artículo usa el diseño del sitio, escapa el HTML y trae el índice', ve.status === 200 && vh.includes('Jornada de salud 2026') && vh.includes('--p:') && !vh.includes('<script>alert') && vh.includes('Qué hicimos') && vh.includes('class="toc') && vh.includes('Ana'), vh.slice(0, 200));
+  const vv = await A.app(`${S}/${id}/entradas/${e1.data.id}/vista`, { method: 'POST', body: { title: 'Título sin guardar', content: '## Parte nueva\n\nTexto en vivo <script>alert(1)</script>' } });
+  const vvh = vv.data?.text || '';
+  check('Sitios: la vista en vivo muestra lo escrito sin guardarlo', vv.status === 200 && vvh.includes('Título sin guardar') && vvh.includes('Parte nueva') && !vvh.includes('<script>alert') && (await A.app(`${S}/${id}/entradas/${e1.data.id}`)).data.title === 'Jornada de salud 2026', vvh.slice(0, 200));
+  const pq = await A.app(`${S}/${id}/entradas`, { method: 'POST', body: { id: e1.data.id, status: 'borrador' } });
+  check('Sitios: publicar o no desde la tabla conserva la entrada', pq.data.estado === 'borrador' && (await A.app(`${S}/${id}/entradas/${e1.data.id}`)).data.content.includes('Qué hicimos'));
+  await A.app(`${S}/${id}/entradas`, { method: 'POST', body: { id: e1.data.id, status: 'publicada' } });
   check('Sitios: subir una imagen al blog da su ruta', /^\/blog\/img\/\d+$/.test((await A.app(`${S}/${id}/blog/imagenes`, { method: 'POST', body: { data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', entrada_id: e1.data.id } })).data.url || ''));
   check('Sitios: otro negocio no ve ni toca el blog', (await B.app(`${S}/${id}/entradas`)).status === 404 && (await B.app(`${S}/${id}/entradas`, { method: 'POST', body: { title: 'x' } })).status === 404);
   check('Sitios: el personal no borra entradas (403)', (await staff.app(`${S}/${id}/entradas/${e2.data.id}`, { method: 'DELETE' })).status === 403);

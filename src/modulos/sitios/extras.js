@@ -108,12 +108,21 @@ export function avisosOk(x) {
   if (x.cookies) o.cookies = { activo: x.cookies.activo !== false, texto: T(x.cookies.texto, 400) };
   // Asistente de IA: la burbuja de un chat del módulo IA (<origen de la app>/chat/<slug>/widget.js)
   if (x.chat) { const sl = /^[a-z0-9-]{1,60}$/.test(x.chat.slug || '') ? x.chat.slug : '', src = String(x.chat.src || '');
-    o.chat = { activo: !!x.chat.activo && !!sl, slug: sl, src: sl && new RegExp(`^https?://[a-z0-9.-]+(:\\d+)?/chat/${sl}/widget\\.js$`, 'i').test(src) ? src : '' }; }
+    // propio = el asistente que ya tiene un sitio con marco (diwilo.com), que se prende o apaga desde aquí
+    o.chat = { activo: !!x.chat.activo && (!!sl || !!x.chat.propio), propio: !!x.chat.propio, slug: sl, src: sl && new RegExp(`^https?://[a-z0-9.-]+(:\\d+)?/chat/${sl}/widget\\.js$`, 'i').test(src) ? src : '' }; }
   return o;
+}
+// Sitios con marco (diwilo.com): WhatsApp y asistente los dibuja su propio script; aquí se le dice cómo (window.DW_SITIO).
+// Sin configurar, no se dice nada y el sitio sigue como siempre (los dos activos).
+export function marcoAvisos(config = {}) {
+  const a = config.avisos || {};
+  if (!a.whatsapp && !a.chat) return '';
+  const o = { wa: { activo: a.whatsapp ? !!a.whatsapp.activo : true, numero: String(a.whatsapp?.numero || config.contacto?.whatsapp || '').replace(/\D/g, '').slice(0, 15), mensaje: T(a.whatsapp?.mensaje, 300) }, chat: { activo: a.chat ? !!a.chat.activo : true } };
+  return `<script>window.DW_SITIO=${JSON.stringify(o).replace(/</g, '\\u003c')};</script>`;
 }
 // Origen del chat de IA (para la CSP del sitio publicado) o null
 export const chatOrigen = (config = {}) => { const c = config.avisos?.chat; if (!c?.activo || !c.src) return null; try { return new URL(c.src).origin; } catch { return null; } };
-export function avisosHtml(config, { t = TX.es, pagina = 'inicio' } = {}) {
+export function avisosHtml(config, { t = TX.es, pagina = 'inicio', marco = false } = {}) {
   const a = config.avisos || {}, out = [];
   const b = a.barra;
   if (b?.activo && b.texto) out.push(`<div class="dwa-barra" data-dwa="b${hash(b.texto + b.enlace)}" data-dwa-frec="sesion" hidden><span>${esc(T(b.texto, 200))}</span>${b.enlace ? ` <a href="${href(b.enlace)}">${esc(T(b.enlace_texto, 40) || t.mas)}</a>` : ''}<button type="button" class="dwa-x" data-dwa-cerrar aria-label="${esc(t.cerrar)}">×</button></div>`);
@@ -123,9 +132,9 @@ export function avisosHtml(config, { t = TX.es, pagina = 'inicio' } = {}) {
 <button type="button" class="dwa-x" data-dwa-cerrar aria-label="${esc(t.cerrar)}">×</button>${img(e.imagen) ? `<img src="${img(e.imagen)}" alt="">` : ''}${e.titulo ? `<h2>${esc(T(e.titulo, 100))}</h2>` : ''}${e.texto ? `<p>${esc(T(e.texto, 400))}</p>` : ''}${e.boton_texto && e.boton_href ? `<a class="btn" href="${href(e.boton_href)}" data-dwa-cerrar>${esc(T(e.boton_texto, 40))}</a>` : ''}</div></div>`);
   }
   const w = a.whatsapp, num = String(w?.numero || config.contacto?.whatsapp || '').replace(/\D/g, '').slice(0, 15);
-  const ch = a.chat;
+  const ch = marco ? null : a.chat;   // con marco, WhatsApp y asistente los dibuja el sitio con lo que diga marcoAvisos()
   if (ch?.activo && ch.src) out.push(`<script src="${esc(ch.src)}" defer></script>`);
-  if (w?.activo && num.length >= 8) out.push(`<a class="dwa-wa${ch?.activo && ch.src ? ' dwa-alto' : ''}" href="https://wa.me/${num}${w.mensaje ? `?text=${encodeURIComponent(T(w.mensaje, 300))}` : ''}" target="_blank" rel="noopener" aria-label="${esc(t.wa)}" title="${esc(t.wa)}">${WA_SVG}</a>`);
+  if (!marco && w?.activo && num.length >= 8) out.push(`<a class="dwa-wa${ch?.activo && ch.src ? ' dwa-alto' : ''}" href="https://wa.me/${num}${w.mensaje ? `?text=${encodeURIComponent(T(w.mensaje, 300))}` : ''}" target="_blank" rel="noopener" aria-label="${esc(t.wa)}" title="${esc(t.wa)}">${WA_SVG}</a>`);
   const k = a.cookies || {};
   if (k.activo !== false) out.push(`<div class="dwa-ck" data-dwa="c${hash(k.texto || '')}" data-dwa-frec="una" role="region" aria-label="Cookies" hidden><p>${esc(T(k.texto, 400) || t.cookies)}${config.politica_url ? ` <a href="${href(config.politica_url)}">${esc(t.politica)}</a>` : ''}</p><button type="button" class="btn" data-dwa-cerrar>${esc(t.aceptar)}</button></div>`);
   return out.join('\n');

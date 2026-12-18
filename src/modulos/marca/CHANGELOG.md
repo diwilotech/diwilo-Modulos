@@ -1,5 +1,9 @@
 # Marca e IA — cambios
 
+## 2.10.0 — 2026-12-18
+- Resumen: «Qué le falta a tu marca» en dos usos (Para tu sitio web · Para publicidad, redes y mensajes), cada punto con su botón «Organizar», avance «Marca completada» y una lectura en palabras de para qué ya cumple. Sin «Tarjetas más vistas» (sus vistas están en Sitio web → Tarjetas).
+- Las tarjetas de presentación tienen su propio archivo `/m/tarjetas.js`; Marca y Sitio web lo cargan.
+
 ## 2.9.1 — 2026-12-18
 - Color y letra sin la vista «Tu tarjeta de negocio · en vivo» (las tarjetas se editan en Sitio web → Tarjetas).
 

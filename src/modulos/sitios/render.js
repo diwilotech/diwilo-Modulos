@@ -3,7 +3,7 @@
 import { CATALOGO as C } from './catalogo.js';
 import { tokensCss, fontsUrl, estiloDe } from './diseno.js';
 import { ANIMACIONES_CSS, ANIMACIONES_JS, TRATAMIENTOS_CSS } from './recursos.js';
-import { textos, idiomasDe, avisosHtml, AVISOS_CSS, AVISOS_JS, hayAvisos, seoHead, enlaceIdioma, configEn, paginaEn, ajustarRutas, IDIOMAS } from './extras.js';
+import { textos, idiomasDe, avisosHtml, marcoAvisos, AVISOS_CSS, AVISOS_JS, hayAvisos, seoHead, enlaceIdioma, configEn, paginaEn, ajustarRutas, IDIOMAS } from './extras.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Enlaces: https, http, relativos, #ancla, mailto: y tel:. Imágenes: https o relativas.
@@ -188,12 +188,12 @@ export function renderPagina(sitio, pagina, paginas, { inline = true, modo = '',
   ALTS = sitio.alts || {};
   const secciones = lista(pagina.secciones, 30);
   // Avisos (barra, ventana, WhatsApp, cookies): no en el modo editar/calor de la pantalla, para no tapar lo que se edita
-  const avisos = !modo && hayAvisos(config) ? avisosHtml(config, { t, pagina: pagina.slug }) : '';
+  const avisos = !modo && hayAvisos(config) ? avisosHtml(config, { t, pagina: pagina.slug, marco: !!config.marco?.head }) : '';
   if (config.marco?.head) {
     const cuerpo = secciones.map((s, i) => { const h = SECCIONES[s.tipo] && !GLOBALES.includes(s.tipo) ? SECCIONES[s.tipo](s.datos || {}, o) : ''; return modo ? `<div data-sec="${i}">${h}</div>` : h; }).join('\n');
     const cls = config.marco.clases?.[pagina.slug];
     return renderMarco(sitio, { titulo: pagina.seo_title || pagina.title, desc: pagina.seo_desc || sitio.frase || '', ruta: rutaLimpia(pagina.slug), headExtra: avisos ? `<style>${AVISOS_CSS}</style>` : '',
-      cuerpo: `<main id="main"${cls ? ` class="${esc(cls)}"` : ''}>\n${cuerpo}\n</main>`, extra: (analitica ? '<script src="/js/analitica.js" defer></script>' : '') + (modo ? `<script>${EDITOR_JS(modo)}</script>` : '') + (avisos ? `${avisos}\n<script>${AVISOS_JS}</script>` : '') });
+      cuerpo: `<main id="main"${cls ? ` class="${esc(cls)}"` : ''}>\n${cuerpo}\n</main>`, extra: (analitica ? '<script src="/js/analitica.js" defer></script>' : '') + (modo ? `<script>${EDITOR_JS(modo)}</script>` : '') + marcoAvisos(config) + (avisos ? `${avisos}\n<script>${AVISOS_JS}</script>` : '') });
   }
   const usaIconos = /bi-[a-z]/.test(JSON.stringify(secciones));
   // Con modo (editar/calor) cada sección lleva su número para que la pantalla sepa cuál se tocó; el índice es el de la lista guardada
