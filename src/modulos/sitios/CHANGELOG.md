@@ -1,5 +1,12 @@
 # Sitios web — cambios
 
+## 1.9.0 — 2026-12-18
+- **Sitio por partes** (`partes.js`): `config.partes` = encabezado, pie, estilo (css), JS del sitio y head, más `envoltura` y `clases` por página; cada página es una lista de **contenedores** (`tipo: 'contenedor'`, franjas de HTML con las clases del sitio). Encabezado, pie y contenedores se guardan SIN código (se quitan `<script>`, `on…=`, `javascript:` e iframes que no sean mapas o videos); el JS va una sola vez y corre al cargar la página. Al guardar las partes se arma el marco solo (publicación, blog y aislamiento siguen igual).
+- **Ver y editar con clic** en contenedores, encabezado y pie: texto, foto (de Medios o enlace, con su texto alternativo) y enlace de la pieza tocada; subir, bajar, duplicar y quitar contenedores; «HTML» para el bloque completo. En la vista para editar no corre el JS del sitio.
+- **Traer HTML** (Ver y editar): parte un .html en encabezado, pie, estilo y contenedores, y lo guarda en una página (nueva o existente).
+- **Botones flotantes** en Avisos (`avisos.flotantes`: WhatsApp, Maps, Waze, Instagram, Facebook, TikTok, llamar, correo; lado) y **botón de idiomas** (`avisos.idiomas_boton`, traductor de Google). Estilo base con `:where()` para que el CSS del sitio lo cambie.
+- IA: `sitios.contenedor` (agregar, reemplazar o quitar un contenedor) y `sitios.partes` (encabezado, pie, css, js, head).
+
 ## 1.8.0 — 2026-12-18
 - HTML propio para cualquier negocio (antes solo Diwilo): `config.marco` (head hasta 120 KB, cabecera y pie hasta 60 KB, `clases` por página) y secciones `html`; el blog con marco acepta `lateral_html` y `cierre_html`. Páginas hasta ~250 KB.
 - Aislado (`aislado.js`): en `/s/<sitio>/` (misma dirección que la app) y en la vista previa del panel, el HTML propio de un negocio va con CSP `sandbox` (origen opaco: su JS no toca la sesión ni las APIs del panel). En dominio propio y en diwilo.com no hace falta. En la vista aislada las fotos van dentro (data URL); el editor de la vista y la vista en vivo del blog funcionan aislados.

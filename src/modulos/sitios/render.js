@@ -1,6 +1,7 @@
 // Convierte un sitio (diseño + configuración + páginas con secciones) en HTML estático.
 // Todo texto se escapa; las direcciones se limpian (nada de javascript: ni data:). Misma salida para la vista previa, la exportación y la publicación.
 import { CATALOGO as C } from './catalogo.js';
+import { marcoDePartes } from './partes.js';
 import { tokensCss, fontsUrl, estiloDe } from './diseno.js';
 import { ANIMACIONES_CSS, ANIMACIONES_JS, TRATAMIENTOS_CSS } from './recursos.js';
 import { textos, idiomasDe, avisosHtml, marcoAvisos, AVISOS_CSS, AVISOS_JS, hayAvisos, seoHead, enlaceIdioma, configEn, paginaEn, ajustarRutas, IDIOMAS } from './extras.js';
@@ -123,6 +124,7 @@ export const SECCIONES = {
 };
 // HTML propio: solo lo puede guardar la organización de Diwilo (api.js → seccionesOk); para sitios hechos a mano como diwilo.com
 SECCIONES.html = (dt) => String(dt.html ?? '').slice(0, 60000);
+SECCIONES.contenedor = (dt) => String(dt.html ?? '');   // sitio por partes (partes.js): HTML ya limpio al guardar
 const GLOBALES = ['footer'];
 
 // ───────── Estructura común ─────────
@@ -192,6 +194,7 @@ export function renderPagina(sitio, pagina, paginas, { inline = true, modo = '',
   if (config.marco?.head) {
     const cuerpo = secciones.map((s, i) => { const h = SECCIONES[s.tipo] && !GLOBALES.includes(s.tipo) ? SECCIONES[s.tipo](s.datos || {}, o) : ''; return modo ? `<div data-sec="${i}">${h}</div>` : h; }).join('\n');
     const cls = config.marco.clases?.[pagina.slug];
+    if (config.partes && modo) sitio = { ...sitio, config: { ...config, marco: marcoDePartes(config.partes, { modo, lang }) } };
     return renderMarco(sitio, { titulo: pagina.seo_title || pagina.title, desc: pagina.seo_desc || sitio.frase || '', ruta: rutaLimpia(pagina.slug), headExtra: avisos ? `<style>${AVISOS_CSS}</style>` : '',
       cuerpo: `<main id="main"${cls ? ` class="${esc(cls)}"` : ''}>\n${cuerpo}\n</main>`, extra: (analitica ? '<script src="/js/analitica.js" defer></script>' : '') + (modo ? `<script>${EDITOR_JS(modo)}</script>` : '') + marcoAvisos(config) + (avisos ? `${avisos}\n<script>${AVISOS_JS}</script>` : '') });
   }
@@ -264,7 +267,7 @@ setTimeout(env,1500)})();`;
 
 // Script del modo editar/calor (solo en la vista previa dentro de la pantalla del módulo): etiqueta los textos, avisa qué se tocó y aplica colores y fuentes al instante.
 const EDITOR_JS = (modo) => `(function(){var MODO=${JSON.stringify(modo)},O=location.origin,K='sw_scroll_'+location.search;
-var st=document.createElement('style');st.textContent='[data-sec]{transition:outline-color .15s}'+(MODO==='editar'?'[data-sec]:hover{outline:2px solid rgba(108,92,231,.45);outline-offset:-2px;cursor:pointer}[data-sec].ed-sel{outline:3px solid #6c5ce7!important;outline-offset:-3px}[data-ed]:hover{outline:2px dashed #6c5ce7;outline-offset:3px;background:rgba(108,92,231,.1);cursor:text}[data-ed].ed-sel{outline:2px solid #6c5ce7;outline-offset:3px}a{pointer-events:auto}':'');document.head.appendChild(st);
+var st=document.createElement('style');st.textContent='[data-sec]{transition:outline-color .15s}'+(MODO==='editar'?'[data-sec]:hover,[data-parte]:hover{outline:2px solid rgba(108,92,231,.45);outline-offset:-2px;cursor:pointer}[data-sec].ed-sel{outline:3px solid #6c5ce7!important;outline-offset:-3px}.ed-pz{outline:2px solid #6c5ce7!important;outline-offset:2px;background:rgba(108,92,231,.08)}[data-ed]:hover{outline:2px dashed #6c5ce7;outline-offset:3px;background:rgba(108,92,231,.1);cursor:text}[data-ed].ed-sel{outline:2px solid #6c5ce7;outline-offset:3px}a{pointer-events:auto}':'');document.head.appendChild(st);
 function norm(t){return String(t||'').replace(/\\s+/g,' ').trim()}
 function tag(items){var main=document.querySelector('main');if(!main)return;var by={};items.forEach(function(i){var k=i.s+'|'+norm(i.t);(by[k]=by[k]||[]).push(i.p)});
 document.querySelectorAll('[data-ed]').forEach(function(e){e.removeAttribute('data-ed')});
@@ -275,7 +278,12 @@ if(d.t==='mapa')tag(d.items||[]);
 else if(d.t==='sel'){document.querySelectorAll('.ed-sel').forEach(function(x){x.classList.remove('ed-sel')});var s=document.querySelector('[data-sec="'+d.sec+'"]');if(s){s.classList.add('ed-sel');if(d.ir)s.scrollIntoView({behavior:'smooth',block:'center'})}if(d.ed){var x=document.querySelector('[data-ed="'+d.ed+'"]');if(x)x.classList.add('ed-sel')}}
 else if(d.t==='vars'){var r=document.documentElement.style;Object.keys(d.vars||{}).forEach(function(k){r.setProperty(k,d.vars[k])});if(d.vars&&d.vars['--p'])r.setProperty('--on-p',hv(d.vars['--p']));if(d.vars&&d.vars['--s'])r.setProperty('--on-s',hv(d.vars['--s']));
 (d.fuentes||[]).forEach(function(f){if(!document.querySelector('link[data-f="'+f+'"]')){var l=document.createElement('link');l.rel='stylesheet';l.dataset.f=f;l.href='https://fonts.googleapis.com/css2?family='+f.replace(/ /g,'+')+':wght@400;600;700;800&display=swap';document.head.appendChild(l)}})}});
-if(MODO==='editar')document.addEventListener('click',function(e){var a=e.target.closest('a,button,label');if(a||true){e.preventDefault();e.stopPropagation()}var ed=e.target.closest('[data-ed]'),sec=e.target.closest('[data-sec]');if(sec)parent.postMessage({t:'click',sec:+sec.dataset.sec,ed:ed?ed.dataset.ed:null},O)},true);
+if(MODO==='editar')document.addEventListener('click',function(e){var a=e.target.closest('a,button,label');if(a||true){e.preventDefault();e.stopPropagation()}var ed=e.target.closest('[data-ed]'),sec=e.target.closest('[data-sec]'),pt=sec?null:e.target.closest('[data-parte]'),rt=sec||pt;if(rt)parent.postMessage({t:'click',sec:sec?+sec.dataset.sec:null,parte:pt?pt.dataset.parte:null,ed:ed?ed.dataset.ed:null,p:pieza(rt,e.target)},O)},true);
+function ruta(r,el){var o=[];while(el&&el!==r){var p=el.parentElement;if(!p)return null;o.unshift([].indexOf.call(p.children,el));el=p}return el===r?o:null}
+function txt(el){return [].filter.call(el.childNodes,function(n){return n.nodeType===3}).map(function(n){return n.nodeValue}).join('').replace(/\\s+/g,' ').trim()}
+function pieza(r,t){var o={},x=t;document.querySelectorAll('.ed-pz').forEach(function(z){z.classList.remove('ed-pz')});if(t.tagName==='IMG')o.img={r:ruta(r,t),src:t.getAttribute('src')||'',alt:t.getAttribute('alt')||''};
+while(x&&x!==r&&!txt(x))x=x.parentElement;if(x&&x!==r)o.tx={r:ruta(r,x),v:txt(x)};var a=t.closest('a');if(a&&r.contains(a)&&a!==r)o.a={r:ruta(r,a),href:a.getAttribute('href')||''};(x&&x!==r?x:t).classList.add('ed-pz');return o}
+
 function alto(){parent.postMessage({t:'alto',h:Math.max(document.documentElement.scrollHeight,document.body.scrollHeight)},O)}
 try{new ResizeObserver(alto).observe(document.documentElement)}catch(x){}addEventListener('load',function(){alto();parent.postMessage({t:'listo'},O);var y=null;try{y=sessionStorage.getItem(K)}catch(x){}if(y&&MODO==='editar')scrollTo(0,+y)});
 if(MODO==='editar')addEventListener('scroll',function(){try{sessionStorage.setItem(K,scrollY)}catch(x){}},{passive:true})})();`;

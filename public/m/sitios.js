@@ -235,7 +235,9 @@ DW.ready.then((me) => {
   // Avisos (barra, ventana emergente, WhatsApp, cookies) y formulario de contacto con sus mensajes
   async function panelAvisos(el, s, listo) {
     const a = s.config.avisos || {}, b = a.barra || {}, e = a.emergente || {}, w = a.whatsapp || {}, k = a.cookies || {}, ch = a.chat || {}, f = s.config.formulario || {}, imgs = await imagenesOpc(s);
-    const marco = !!s.config.marco?.head;
+    const marco = !!s.config.marco?.head, fl = a.flotantes || {}, ib = a.idiomas_boton || {}, flv = (t) => (fl.items || []).find((i) => i.tipo === t) || {};
+    const FLOT = [['whatsapp', 'WhatsApp', '573001234567'], ['maps', 'Google Maps', 'https://maps.app.goo.gl/…'], ['waze', 'Waze', 'https://waze.com/ul/…'], ['instagram', 'Instagram', 'https://instagram.com/…'],
+      ['facebook', 'Facebook', 'https://facebook.com/…'], ['tiktok', 'TikTok', 'https://tiktok.com/@…'], ['telefono', 'Llamar', '+57 300 123 4567'], ['correo', 'Correo', 'hola@negocio.com']];
     // Chats del módulo IA (el asistente que va en el sitio); solo desde la app del negocio, que conoce su dirección pública
     const chats = marco || EN_ADMIN ? [] : await api('/api/ai/chats?limit=50').then((r) => r.rows || []).catch(() => []);
     const sw = (n, t, on) => `<div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="av_${n}" name="${n}"${on ? ' checked' : ''}${RO ? ' disabled' : ''}><label class="form-check-label fw-semibold" for="av_${n}">${t}</label></div>`;
@@ -256,6 +258,11 @@ DW.ready.then((me) => {
         : tarjeta('Asistente de IA', 'bi-robot', EN_ADMIN ? '<p class="small text-body-secondary mb-0">Se elige desde la app del negocio (Sitio web → Avisos y formulario).</p>'
           : chats.length ? `${sw('c_activo', 'Mostrar la burbuja del chat', ch.activo)}${campo('Chat', `<select class="form-select" name="c_slug">${chats.map((x) => opt(x.slug, x.nombre || x.slug, ch.slug || chats[0].slug)).join('')}</select>`, 'col-12', 'Responde con el tono de tu marca; las conversaciones quedan en IA y en Mensajes.')}`
           : '<p class="small text-body-secondary mb-0">Crea un chat en <b>IA → Chats</b> y aquí lo pones en el sitio con un clic.</p>')}
+        ${tarjeta('Botones flotantes', 'bi-three-dots-vertical', `${sw('fl_activo', 'Mostrar los botones flotantes', fl.activo)}<p class="small text-body-secondary">Los que dejes vacíos no salen. Se ven en todas las páginas, encima del sitio.</p><div class="row g-2">
+          ${FLOT.map(([t, n, ph]) => campo(n, `<input class="form-control form-control-sm" name="fl_${t}" value="${esc(flv(t).valor || '')}" placeholder="${ph}">`, 'col-md-6')).join('')}
+          ${campo('Mensaje de WhatsApp', `<input class="form-control form-control-sm" name="fl_wa_msg" maxlength="300" value="${esc(flv('whatsapp').mensaje || '')}" placeholder="Hola, quiero información">`, 'col-md-6')}
+          ${campo('Lado', `<select class="form-select form-select-sm" name="fl_lado">${opt('derecha', 'Derecha', fl.lado || 'derecha')}${opt('izquierda', 'Izquierda', fl.lado || 'derecha')}</select>`, 'col-md-6')}</div>`)}
+        ${tarjeta('Botón de idiomas', 'bi-translate', `${sw('ib_activo', 'Botón flotante para traducir el sitio (Google)', ib.activo)}<div class="row g-2">${campo('Idiomas', `<input class="form-control form-control-sm" name="ib_idiomas" value="${esc((ib.idiomas || ['en', 'fr', 'de', 'it', 'pt']).join(', '))}">`, 'col-12', 'Códigos separados por coma: en, fr, de, it, pt, ru, ar, zh-CN…')}</div><p class="small text-body-secondary mb-0">Traduce del todo cuando el sitio está en su dominio propio.</p>`)}
         ${tarjeta('Aviso de cookies', 'bi-cookie', `${sw('k_activo', 'Mostrar (recomendado)', k.activo !== false)}${campo('Texto', `<textarea class="form-control" name="k_texto" rows="2" maxlength="400" placeholder="Usamos solo lo necesario para que el sitio funcione y para contar visitas sin datos personales. Al seguir navegando lo aceptas.">${esc(k.texto || '')}</textarea>`, 'col-12', s.config.politica_url ? 'Lleva el enlace a tu política de datos.' : 'Pon el enlace a tu política de datos en «Datos» para que salga aquí.')}`)}
         ${tarjeta('Formulario de contacto', 'bi-envelope-paper', `${sw('f_activo', 'Formulario en la sección «Contacto»', f.activo !== false)}<p class="small text-body-secondary">Lo que escriban llega abajo y a <b>Marketing</b> como lead (si el negocio usa Marketing), con la etiqueta que pongas.</p>
           <div class="row g-2">${campo('Mensaje de gracias', `<input class="form-control" name="f_gracias" maxlength="300" value="${esc(f.gracias || '')}" placeholder="¡Gracias! Recibimos tu mensaje y te responderemos pronto.">`, 'col-md-8')}${campo('Etiqueta en Marketing', `<input class="form-control" name="f_etiqueta" maxlength="40" value="${esc(f.etiqueta || '')}" placeholder="sitio-web">`, 'col-md-4')}</div>`)}
@@ -267,6 +274,8 @@ DW.ready.then((me) => {
         avisos: { barra: { activo: v.b_activo, texto: v.b_texto, enlace: v.b_enlace, enlace_texto: v.b_enlace_texto },
           emergente: { activo: v.e_activo, titulo: v.e_titulo, texto: v.e_texto, imagen: v.e_imagen, boton_texto: v.e_boton_texto, boton_href: v.e_boton_href, retraso: +v.e_retraso || 0, frecuencia: v.e_frecuencia, paginas: v.e_paginas },
           whatsapp: { activo: v.w_activo, numero: v.w_numero, mensaje: v.w_mensaje }, cookies: { activo: v.k_activo, texto: v.k_texto },
+          flotantes: { activo: v.fl_activo, lado: v.fl_lado, items: FLOT.map(([t]) => ({ tipo: t, valor: v[`fl_${t}`], ...(t === 'whatsapp' ? { mensaje: v.fl_wa_msg } : {}) })).filter((i) => String(i.valor || '').trim()) },
+          idiomas_boton: { activo: v.ib_activo, idiomas: String(v.ib_idiomas || '').split(',').map((x) => x.trim()).filter(Boolean) },
           ...(marco ? { chat: { activo: v.c_propio, propio: true } } : v.c_slug ? { chat: { activo: v.c_activo, slug: v.c_slug, src: `${location.origin}/chat/${v.c_slug}/widget.js` } } : {}) },
         formulario: { activo: v.f_activo, gracias: v.f_gracias, etiqueta: v.f_etiqueta } } });
       listo();
@@ -492,10 +501,13 @@ DW.ready.then((me) => {
         ${otros.length ? `<select class="form-select form-select-sm w-auto" data-idi aria-label="Idioma">${[principal, ...otros].map((l) => opt(l, NOMBRES_IDIOMA[l] || l, principal)).join('')}</select>` : ''}
         <div class="btn-group btn-group-sm">${[['', 'Ver'], ...(RO ? [] : [['editar', 'Editar']]), ['calor', 'Mapa de calor']].map(([m, t]) => `<button class="btn btn-outline-primary${m === modo ? ' active' : ''}" data-modo="${m}">${t}</button>`).join('')}</div>
         <select class="form-select form-select-sm w-auto" data-equipo hidden><option value="d">Computador</option><option value="m">Celular</option></select>
-        <button class="btn btn-sm btn-link ms-auto" data-nueva><i class="bi bi-box-arrow-up-right"></i> Abrir aparte</button>
+        ${RO ? '' : '<label class="btn btn-sm btn-outline-secondary ms-auto mb-0" title="Partir un HTML en encabezado, pie y contenedores"><i class="bi bi-filetype-html"></i> Traer HTML<input type="file" accept=".html,.htm,text/html" hidden data-imp-arch></label>'}
+        <button class="btn btn-sm btn-link${RO ? ' ms-auto' : ''}" data-nueva><i class="bi bi-box-arrow-up-right"></i> Abrir aparte</button>
       </div>
       <div class="card mb-2" data-edicion hidden><div class="card-body p-2 d-flex gap-2 align-items-start"><textarea class="form-control form-control-sm" rows="2" data-texto></textarea>
         <button class="btn btn-sm btn-primary" data-ok>Guardar</button><button class="btn btn-sm btn-outline-secondary" data-cancelar>Cancelar</button></div></div>
+      <div class="card mb-2 border-primary" data-pz hidden></div>
+      <div class="card mb-2" data-imp hidden></div>
       <div class="position-relative border rounded overflow-hidden"><iframe title="Vista previa" class="w-100 d-block" style="height:70vh;border:0" data-frame></iframe><div class="position-absolute top-0 start-0 w-100" style="pointer-events:none" data-calor></div></div>
       <details class="card mt-4"><summary class="card-header small fw-semibold"><i class="bi bi-translate"></i> Idiomas del sitio${otros.length ? ` · ${[principal, ...otros].map((l) => NOMBRES_IDIOMA[l] || l).join(', ')}` : ' · solo uno'}</summary><div class="card-body" data-idiomas></div></details>`;
     const fr = $('[data-frame]', el), cap = $('[data-calor]', el), ed = $('[data-edicion]', el), ta = $('[data-texto]', el), eq = $('[data-equipo]', el);
@@ -516,6 +528,7 @@ DW.ready.then((me) => {
       if (d.t === 'alto' && modo) fr.style.height = `${Math.max(400, d.h)}px`;
       if (d.t === 'listo') { if (modo === 'editar') fr.contentWindow.postMessage({ t: 'mapa', items: textos(pag.secciones) }, dest); if (modo === 'calor') calor(); }
       if (d.t === 'click' && modo === 'editar') {
+        if (!RO && d.p && (d.parte || pag.secciones[d.sec]?.tipo === 'contenedor')) { abrirPieza(d); return; }
         if (!d.ed && pag.secciones[d.sec]?.tipo === 'html' && !RO) { sel = `${d.sec}|html`; ta.value = pag.secciones[d.sec].datos.html || ''; ta.rows = 14; ta.classList.add('font-monospace'); ed.hidden = false; ta.focus(); fr.contentWindow.postMessage({ t: 'sel', sec: d.sec }, dest); return; }
         ta.rows = 2; ta.classList.remove('font-monospace');
         if (!d.ed) { toast('Para cambiar esa parte (fotos, enlaces, orden) pídeselo a la IA'); return; }
@@ -523,12 +536,102 @@ DW.ready.then((me) => {
         ta.value = v ?? ''; ed.hidden = false; ta.focus(); fr.contentWindow.postMessage({ t: 'sel', sec: +i, ed: sel }, dest);
       }
     };
+    // ── Sitio por partes: pieza tocada (texto, foto, enlace) dentro de un contenedor, el encabezado o el pie ──
+    const pz = $('[data-pz]', el), imp = $('[data-imp]', el);
+    const htmlDe = (k) => (k.parte ? s.config.partes?.[k.parte] || '' : pag.secciones[k.sec]?.datos?.html || '');
+    const nodo = (raiz, r) => { let n = raiz; for (const i of r || []) n = n?.children?.[i]; return n || null; };
+    const tpl = (h) => { const t = document.createElement('template'); t.innerHTML = h; return t; };
+    const guardarSecciones = async (secciones) => { await api(`${B}/sitios/${s.id}/paginas/${encodeURIComponent(pag.slug)}`, { method: 'PUT', body: { titulo: pag.title, secciones, seo_title: pag.seo_title || undefined, seo_desc: pag.seo_desc || undefined, orden: pag.orden } }); pag.secciones = secciones; };
+    async function guardarHtml(k, html, msg) {
+      if (k.parte) { const partes = { ...s.config.partes, [k.parte]: html }; await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: { partes } }); s.config.partes = partes; }
+      else { const sc = structuredClone(pag.secciones); sc[k.sec].datos.html = html; await guardarSecciones(sc); }
+      pz.hidden = true; ed.hidden = true; toast(msg || 'Guardado'); carga();
+    }
+    async function abrirPieza(d) {
+      const k = { sec: d.parte ? null : d.sec, parte: d.parte || null }, t = tpl(htmlDe(k)), p = d.p;
+      // lo guardado manda (la vista cambia las rutas de fotos y enlaces)
+      const nTx = p.tx && nodo(t.content, p.tx.r), nImg = p.img && nodo(t.content, p.img.r), nA = p.a && nodo(t.content, p.a.r);
+      const tx = nTx ? [...nTx.childNodes].filter((x) => x.nodeType === 3).map((x) => x.nodeValue).join('').replace(/\s+/g, ' ').trim() : null;
+      const fotos = nImg ? await imagenesOpc(s) : [];
+      const nom = k.parte ? (k.parte === 'encabezado' ? 'Encabezado (todas las páginas)' : 'Pie (todas las páginas)') : `Contenedor ${k.sec + 1}${pag.secciones[k.sec].datos.nombre ? ` · ${pag.secciones[k.sec].datos.nombre}` : ''}`;
+      ed.hidden = true;
+      pz.innerHTML = `<div class="card-body p-2"><div class="d-flex align-items-center gap-2 mb-2"><b class="small">${esc(nom)}</b>
+        ${k.parte ? '' : '<div class="btn-group btn-group-sm ms-auto"><button class="btn btn-outline-secondary" data-mv="-1" title="Subir">↑</button><button class="btn btn-outline-secondary" data-mv="1" title="Bajar">↓</button><button class="btn btn-outline-secondary" data-dup title="Duplicar"><i class="bi bi-copy"></i></button><button class="btn btn-outline-danger" data-del title="Quitar"><i class="bi bi-trash"></i></button></div>'}
+        <button class="btn btn-sm btn-outline-secondary${k.parte ? ' ms-auto' : ''}" data-ver-html title="Ver y cambiar el HTML de este bloque">HTML</button></div>
+        ${tx != null ? `<label class="form-label small mb-1">Texto</label><textarea class="form-control form-control-sm mb-2" rows="${tx.length > 90 ? 3 : 1}" data-pz-tx>${esc(tx)}</textarea>` : ''}
+        ${nImg ? `<label class="form-label small mb-1">Foto</label><div class="d-flex gap-2 mb-1">${fotos.length ? `<select class="form-select form-select-sm w-auto" data-pz-foto><option value="">De Medios…</option>${fotos.map((f) => `<option value="__BASE__img/${esc(f.nombre)}">${esc(f.nombre)}</option>`).join('')}</select>` : ''}<input class="form-control form-control-sm" data-pz-src value="${esc(nImg.getAttribute('src') || '')}"></div>
+          <input class="form-control form-control-sm mb-2" data-pz-alt placeholder="Qué se ve en la foto (para Google y lectores)" value="${esc(nImg.getAttribute('alt') || '')}">` : ''}
+        ${nA ? `<label class="form-label small mb-1">Enlace</label><input class="form-control form-control-sm mb-2" data-pz-href value="${esc(nA.getAttribute('href') || '')}">` : ''}
+        ${tx == null && !nImg && !nA ? '<div class="small text-body-secondary mb-2">Aquí no hay texto, foto ni enlace. Usa «HTML» o pídele el cambio a la IA.</div>' : ''}
+        <div class="d-flex gap-2"><button class="btn btn-sm btn-primary" data-pz-ok>Guardar</button><button class="btn btn-sm btn-outline-secondary" data-pz-x>Cancelar</button></div></div>`;
+      pz.hidden = false;
+      const sf = $('[data-pz-foto]', pz); if (sf) sf.onchange = () => { if (sf.value) $('[data-pz-src]', pz).value = sf.value; };
+      pz.onclick = async (e) => {
+        try {
+          if (e.target.closest('[data-pz-x]')) { pz.hidden = true; return; }
+          if (e.target.closest('[data-ver-html]')) { sel = k.parte ? `parte:${k.parte}` : `${k.sec}|html`; ta.value = htmlDe(k); ta.rows = 14; ta.classList.add('font-monospace'); pz.hidden = true; ed.hidden = false; ta.focus(); return; }
+          const mv = e.target.closest('[data-mv]'), sc = structuredClone(pag.secciones);
+          if (mv) { const j = k.sec + Number(mv.dataset.mv); if (j < 0 || j >= sc.length) return; [sc[k.sec], sc[j]] = [sc[j], sc[k.sec]]; await guardarSecciones(sc); pz.hidden = true; toast('Movido'); return carga(); }
+          if (e.target.closest('[data-dup]')) { sc.splice(k.sec + 1, 0, structuredClone(sc[k.sec])); await guardarSecciones(sc); pz.hidden = true; toast('Duplicado'); return carga(); }
+          if (e.target.closest('[data-del]')) { if (sc.length < 2) return toast('La página necesita al menos un contenedor', false); if (!confirm('¿Quitar este contenedor de la página?')) return; sc.splice(k.sec, 1); await guardarSecciones(sc); pz.hidden = true; toast('Quitado'); return carga(); }
+          if (!e.target.closest('[data-pz-ok]')) return;
+          const t2 = tpl(htmlDe(k)), a = p.tx && nodo(t2.content, p.tx.r), b = p.img && nodo(t2.content, p.img.r), c = p.a && nodo(t2.content, p.a.r);
+          const vt = $('[data-pz-tx]', pz);
+          if (a && vt) { const tn = [...a.childNodes].filter((x) => x.nodeType === 3 && x.nodeValue.trim()); if (tn.length) { const v = tn[0].nodeValue; tn[0].nodeValue = v.match(/^\s*/)[0] + vt.value.trim() + v.match(/\s*$/)[0]; tn.slice(1).forEach((x) => { x.nodeValue = ' '; }); } }
+          if (b) { b.setAttribute('src', $('[data-pz-src]', pz).value.trim()); b.setAttribute('alt', $('[data-pz-alt]', pz).value.trim()); b.removeAttribute('srcset'); }
+          if (c) c.setAttribute('href', $('[data-pz-href]', pz).value.trim());
+          await guardarHtml(k, t2.innerHTML, 'Cambiado');
+        } catch (x) { toast(x.message, false); }
+      };
+    }
+    // Traer un HTML: <header>/lo de antes de <main> = encabezado, lo de después = pie, cada hijo de <main> (o cada franja) = un contenedor
+    function partirHtml(texto) {
+      const doc = new DOMParser().parseFromString(texto, 'text/html');
+      const css = [...doc.querySelectorAll('style')].map((x) => x.textContent).join('\n'); doc.querySelectorAll('style').forEach((x) => x.remove());
+      const head = [...doc.head.querySelectorAll('link[rel="stylesheet"],link[rel="preconnect"],link[rel="icon"],script')].map((x) => x.outerHTML);
+      const js = [...doc.body.querySelectorAll('script:not([src])')].filter((x) => !/json/.test(x.type)).map((x) => x.textContent).join('\n;\n');
+      head.push(...[...doc.body.querySelectorAll('script[src]')].map((x) => x.outerHTML)); doc.body.querySelectorAll('script').forEach((x) => x.remove());
+      let raiz = doc.body, envoltura = '', clasePag = '';
+      const uno = [...raiz.children]; if (uno.length === 1 && uno[0].tagName === 'DIV' && uno[0].querySelector('header,main,section')) { raiz = uno[0]; const cl = [...raiz.classList]; envoltura = cl.filter((c) => !/^pg-/.test(c)).join(' '); clasePag = cl.filter((c) => /^pg-/.test(c)).join(' '); }
+      const hs = [...raiz.children], main = hs.find((x) => x.tagName === 'MAIN');
+      let antes, cont, despues;
+      if (main) { const i = hs.indexOf(main); antes = hs.slice(0, i); despues = hs.slice(i + 1); cont = [...main.children]; }
+      else { const ih = hs.findIndex((x) => x.tagName === 'HEADER'), ifo = hs.findIndex((x) => x.tagName === 'FOOTER'); antes = hs.slice(0, ih + 1); despues = ifo >= 0 ? hs.slice(ifo) : []; cont = hs.slice(ih + 1, ifo >= 0 ? ifo : hs.length); }
+      const nombre = (x) => String(x.id || x.querySelector('h1,h2,h3')?.textContent || x.className || x.tagName).replace(/\s+/g, ' ').trim().slice(0, 60);
+      return { partes: { head: head.join('\n'), css, js, encabezado: antes.map((x) => x.outerHTML).join('\n'), pie: despues.map((x) => x.outerHTML).join('\n'), envoltura }, clasePag, titulo: doc.title,
+        contenedores: cont.map((x) => ({ tipo: 'contenedor', datos: { nombre: nombre(x), html: x.outerHTML } })) };
+    }
+    const fa = $('[data-imp-arch]', el);
+    if (fa) fa.onchange = async () => {
+      const f = fa.files[0]; fa.value = ''; if (!f) return;
+      const r = partirHtml(await f.text()), sinPartes = !s.config.partes;
+      if (!r.contenedores.length) return toast('No encontré franjas en ese HTML (busco <main> o <section> entre <header> y <footer>)', false);
+      imp.innerHTML = `<div class="card-body p-2"><div class="small mb-2"><b>${esc(f.name)}</b>: encabezado ${r.partes.encabezado ? '✓' : '—'}, pie ${r.partes.pie ? '✓' : '—'}, estilo ${Math.round(r.partes.css.length / 1024)} KB, <b>${r.contenedores.length} contenedores</b>.</div>
+        <div class="d-flex flex-wrap gap-2 align-items-center"><select class="form-select form-select-sm w-auto" data-imp-pag>${s.paginas.map((p) => opt(p.slug, `Reemplazar «${p.title}»`, pag.slug)).join('')}<option value="">Página nueva…</option></select>
+        <input class="form-control form-control-sm w-auto" data-imp-slug placeholder="direccion-de-la-pagina" hidden>
+        <div class="form-check"><input class="form-check-input" type="checkbox" id="impP" data-imp-partes${sinPartes ? ' checked' : ''}><label class="form-check-label small" for="impP">Usar su encabezado, pie y estilo para todo el sitio</label></div>
+        <button class="btn btn-sm btn-primary" data-imp-ok>Traer</button><button class="btn btn-sm btn-outline-secondary" data-imp-x>Cancelar</button></div></div>`;
+      imp.hidden = false;
+      const sp = $('[data-imp-pag]', imp), ss = $('[data-imp-slug]', imp); sp.onchange = () => { ss.hidden = !!sp.value; };
+      imp.onclick = async (e) => {
+        if (e.target.closest('[data-imp-x]')) { imp.hidden = true; return; }
+        if (!e.target.closest('[data-imp-ok]')) return;
+        const slug = sp.value || ss.value.trim().toLowerCase(), previa = s.paginas.find((p) => p.slug === slug);
+        if (!/^[a-z0-9][a-z0-9-]{0,38}$/.test(slug)) return toast('Escribe la dirección de la página (minúsculas y guiones)', false);
+        try {
+          if ($('[data-imp-partes]', imp).checked) await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: { partes: { ...r.partes, clases: { ...(s.config.partes?.clases || {}), ...(r.clasePag ? { [slug]: r.clasePag } : {}) } } } });
+          await api(`${B}/sitios/${s.id}/paginas/${slug}`, { method: 'PUT', body: { titulo: previa?.title || r.titulo.split(/[|–-]/)[0].trim() || slug, secciones: r.contenedores, seo_title: previa?.seo_title || r.titulo || undefined, seo_desc: previa?.seo_desc || undefined } });
+          toast('HTML traído: ya puedes editarlo con clic'); imp.hidden = true; if (listo) listo(); else carga();
+        } catch (x) { toast(x.message, false); }
+      };
+    };
     window.addEventListener('message', onMsg);
     el.onclick = async (e) => {
       const m = e.target.closest('[data-modo]');
       if (m) { if (m.dataset.modo === 'editar' && idioma !== principal) return soloVer(); modo = m.dataset.modo; $$('[data-modo]', el).forEach((b) => b.classList.toggle('active', b === m)); return carga(); }
       if (e.target.closest('[data-nueva]')) return window.open(`${B}/sitios/${s.id}/vista?pagina=${encodeURIComponent(pag.slug)}`, '_blank', 'noopener');
       if (e.target.closest('[data-cancelar]')) { ed.hidden = true; return; }
+      if (e.target.closest('[data-ok]') && sel?.startsWith('parte:')) { try { await guardarHtml({ parte: sel.slice(6) }, ta.value, 'Guardado'); } catch (x) { toast(x.message, false); } return; }
       if (e.target.closest('[data-ok]') && sel) {
         const [i, ruta] = sel.split('|'), secciones = structuredClone(pag.secciones), ks = ruta.split('.');
         let o = secciones[+i].datos; for (const k of ks.slice(0, -1)) o = o[k]; o[ks.at(-1)] = ruta === 'html' ? ta.value : ta.value.trim();

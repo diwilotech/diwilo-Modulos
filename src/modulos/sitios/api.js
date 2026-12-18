@@ -35,6 +35,7 @@ import { rutasDominios, quitarDominio } from './dominios.js';
 import { conMarca, logoMarca, LOGO_MARCA } from './marca.js';
 
 import { publica, vistaPanel, DIWILO } from './aislado.js';
+import { partesOk, marcoDePartes, limpiarHtml } from './partes.js';
 const MOD = 'sitios', B = '/api/sitios';   // la organización de Diwilo puede usar HTML propio (marco y secciones html)
 const SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/, RESERVADOS = ['admin', 'api', 'm', 'c', 'l', 'chat', 'v1', 'wa', 'validar', 'staff', 'login', 's'];
 const T = (v, n = 200) => (v == null ? '' : String(v).trim().slice(0, n));
@@ -76,6 +77,8 @@ export function configOk(x = {}, { confianza = false } = {}) {
     o.marco = x.marco && typeof x.marco === 'object' && x.marco.head ? { head: String(x.marco.head).slice(0, 120000), cabecera: String(x.marco.cabecera || '').slice(0, 60000), pie: String(x.marco.pie || '').slice(0, 60000),
       clases: Object.fromEntries(Object.entries(x.marco.clases || {}).filter(([k, v]) => /^[a-z0-9-]{1,40}$/.test(k) && /^[a-z0-9 _-]{1,60}$/i.test(v))) } : null;
   }
+  // Sitio por partes (partes.js): encabezado, pie y estilo; el marco se arma solo con ellas
+  if (x.partes !== undefined) { o.partes = partesOk(x.partes); o.marco = o.partes ? marcoDePartes(o.partes, { lang: x.idiomas?.principal || 'es' }) : null; }
   return o;
 }
 
@@ -149,6 +152,7 @@ export function seccionesOk(v, { confianza = false } = {}) {
   const out = v.map((s, i) => {
     if (!s || typeof s !== 'object' || !SECCION_TIPOS.includes(s.tipo)) throw new HttpError(400, `Sección ${i + 1}: tipo no válido «${s?.tipo}». Opciones: ${SECCION_TIPOS.join(', ')}`);
     const datos = s.datos && typeof s.datos === 'object' && !Array.isArray(s.datos) ? s.datos : {};
+    if (s.tipo === 'contenedor') return { tipo: 'contenedor', datos: { html: limpiarHtml(datos.html), ...(datos.nombre ? { nombre: T(datos.nombre, 60) } : {}) } };
     if (s.tipo === 'html') return { tipo: 'html', datos: { html: String(datos.html ?? '').slice(0, 60000), ...(datos.nombre ? { nombre: T(datos.nombre, 60) } : {}) } };
     return { tipo: s.tipo, datos };
   });

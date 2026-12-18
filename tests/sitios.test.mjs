@@ -141,6 +141,15 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
     check('Sitios: cualquier negocio usa marco y secciones html', mc.status === 200 && hp.status === 200, JSON.stringify([mc.data, hp.data]).slice(0, 200));
     const hv = await C.app(`${S}/${hid}/vista`);
     check('Sitios: la vista del HTML propio va aislada y con la foto dentro', /sandbox/.test(hv.headers.get('content-security-policy') || '') && hv.data.text?.includes('src="data:image/png;base64,') && hv.data.text.includes('class="pg-home"') && !hv.data.text.includes('__BASE__'), (hv.headers.get('content-security-policy') || '') + String(hv.data.text).slice(0, 200));
+    // Sitio por partes (1.9): encabezado, pie y estilo + contenedores sin código; botones flotantes desde Avisos
+    const pp = await C.app(`${S}/${hid}/config`, { method: 'PUT', body: { partes: { css: '.alm{color:#123}', js: 'window.y=1', envoltura: 'alm', encabezado: '<header class="hd"><a href="__BASE__">Inicio</a><script>robo()</script></header>', pie: '<footer onclick="x()"><p>Pie del sitio</p></footer>' },
+      avisos: { flotantes: { activo: true, items: [{ tipo: 'whatsapp', valor: '573001234567', mensaje: 'Hola' }, { tipo: 'instagram', valor: 'https://instagram.com/x' }] }, cookies: { activo: false } } } });
+    const pc = await C.app(`${S}/${hid}/paginas/inicio`, { method: 'PUT', body: { titulo: 'Inicio', secciones: [{ tipo: 'contenedor', datos: { nombre: 'Portada', html: '<section class="hero"><h1>Hola</h1><img src="__BASE__img/foto.png" onerror="x()"><script>mal()</script></section>' } }] } });
+    const det2 = (await C.app(`${S}/${hid}`)).data;
+    check('Sitios: las partes y los contenedores se guardan sin código', pp.status === 200 && pc.status === 200 && !/<script|onclick|onerror/.test(JSON.stringify(det2.config.partes.encabezado + det2.config.partes.pie + det2.paginas[0].secciones[0].datos.html)) && det2.config.partes.js === 'window.y=1', JSON.stringify([pp.data, pc.data]).slice(0, 200));
+    const vv = (await C.app(`${S}/${hid}/vista`)).data.text || '', ve = (await C.app(`${S}/${hid}/vista?modo=editar`)).data.text || '';
+    check('Sitios: la vista por partes trae encabezado, contenedor, pie, JS del sitio y botones flotantes', vv.includes('class="hd"') && vv.includes('<h1>Hola</h1>') && vv.includes('Pie del sitio') && vv.includes('window.y=1') && vv.includes('dw-flot') && vv.includes('https://wa.me/573001234567?text=Hola'), vv.slice(-600));
+    check('Sitios: al editar, encabezado y pie se marcan y el JS del sitio no corre', ve.includes('data-parte="encabezado"') && ve.includes('data-parte="pie"') && ve.includes('data-sec="0"') && !ve.includes('window.y=1'));
     check('Sitios: el sitio del catálogo no va aislado', !(await A.app(`${S}/${id}/vista`)).headers.get('content-security-policy'));
   }
   const bc = await A.app(`${S}/${id}/config`, { method: 'PUT', body: { blog: { activo: true, titulo: 'Noticias del club', autor: { nombre: 'Ana', bio: 'Socia' } }, cta: { texto: 'Únete', href: 'contacto.html' } } });

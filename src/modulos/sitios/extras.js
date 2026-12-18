@@ -4,6 +4,7 @@
 //   seo          { indexar, imagen, favicon, google, tipo }: etiquetas para buscadores y redes, datos estructurados, robots.txt y sitemap.xml
 //   redirecciones [{ de: '/viejo', a: '/nuevo' | 'https://…', tipo: 301 | 302 }]
 //   formulario   { activo, gracias, etiqueta }: el formulario de contacto envía a «_f» → lead en Marketing (formulario.js)
+import { flotantesOk, idiomasBotonOk, flotantesHtml, FLOT_CSS } from './partes.js';
 import { esc, href, img } from './render.js';
 import { HttpError } from '../../lib/http.js';
 
@@ -110,6 +111,8 @@ export function avisosOk(x) {
   if (x.chat) { const sl = /^[a-z0-9-]{1,60}$/.test(x.chat.slug || '') ? x.chat.slug : '', src = String(x.chat.src || '');
     // propio = el asistente que ya tiene un sitio con marco (diwilo.com), que se prende o apaga desde aquí
     o.chat = { activo: !!x.chat.activo && (!!sl || !!x.chat.propio), propio: !!x.chat.propio, slug: sl, src: sl && new RegExp(`^https?://[a-z0-9.-]+(:\\d+)?/chat/${sl}/widget\\.js$`, 'i').test(src) ? src : '' }; }
+  const fl = flotantesOk(x.flotantes); if (fl) o.flotantes = fl;
+  const ib = idiomasBotonOk(x.idiomas_boton); if (ib) o.idiomas_boton = ib;
   return o;
 }
 // Sitios con marco (diwilo.com): WhatsApp y asistente los dibuja su propio script; aquí se le dice cómo (window.DW_SITIO).
@@ -135,11 +138,13 @@ export function avisosHtml(config, { t = TX.es, pagina = 'inicio', marco = false
   const ch = marco ? null : a.chat;   // con marco, WhatsApp y asistente los dibuja el sitio con lo que diga marcoAvisos()
   if (ch?.activo && ch.src) out.push(`<script src="${esc(ch.src)}" defer></script>`);
   if (!marco && w?.activo && num.length >= 8) out.push(`<a class="dwa-wa${ch?.activo && ch.src ? ' dwa-alto' : ''}" href="https://wa.me/${num}${w.mensaje ? `?text=${encodeURIComponent(T(w.mensaje, 300))}` : ''}" target="_blank" rel="noopener" aria-label="${esc(t.wa)}" title="${esc(t.wa)}">${WA_SVG}</a>`);
+  const fh = flotantesHtml(config); if (fh) out.push(fh);
   const k = a.cookies || {};
   if (k.activo !== false) out.push(`<div class="dwa-ck" data-dwa="c${hash(k.texto || '')}" data-dwa-frec="una" role="region" aria-label="Cookies" hidden><p>${esc(T(k.texto, 400) || t.cookies)}${config.politica_url ? ` <a href="${href(config.politica_url)}">${esc(t.politica)}</a>` : ''}</p><button type="button" class="btn" data-dwa-cerrar>${esc(t.aceptar)}</button></div>`);
   return out.join('\n');
 }
-export const AVISOS_CSS = `.dwa-barra,.dwa-pop,.dwa-ck,.dwa-wa{--dwa-p:var(--p,var(--primary,#2563eb));--dwa-on:var(--on-p,#fff);--dwa-bg:var(--bg,var(--panel,#fff));--dwa-ink:var(--ink,#111);--dwa-r:var(--r,14px);font-family:inherit}
+export const AVISOS_CSS = FLOT_CSS + `
+.dwa-barra,.dwa-pop,.dwa-ck,.dwa-wa{--dwa-p:var(--p,var(--primary,#2563eb));--dwa-on:var(--on-p,#fff);--dwa-bg:var(--bg,var(--panel,#fff));--dwa-ink:var(--ink,#111);--dwa-r:var(--r,14px);font-family:inherit}
 .dwa-barra[hidden],.dwa-pop[hidden],.dwa-ck[hidden]{display:none!important}
 .dwa-barra{position:relative;z-index:120;background:var(--dwa-p);color:var(--dwa-on);text-align:center;padding:9px 48px;font-size:.95rem;line-height:1.4}.dwa-barra a{color:inherit;font-weight:700}
 .dwa-x{position:absolute;top:4px;right:10px;background:none;border:0;color:inherit;font-size:1.6rem;line-height:1;cursor:pointer;opacity:.8;padding:4px 8px}
@@ -155,7 +160,7 @@ if(f!=='siempre'&&v&&(!D[f]||Date.now()-(+v)<D[f]))return;
 setTimeout(function(){el.hidden=false},(+(el.getAttribute('data-dwa-ret')||0))*1000);
 el.addEventListener('click',function(e){if(e.target.closest('[data-dwa-cerrar]')||e.target===el){el.hidden=true;p(ses?sessionStorage:localStorage,k,ses?'1':String(Date.now()))}})});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')document.querySelectorAll('.dwa-pop:not([hidden]) [data-dwa-cerrar]').forEach(function(b){b.click()})})})();`;
-export const hayAvisos = (config = {}) => { const a = config.avisos || {}; return !!(a.barra?.activo || a.emergente?.activo || a.whatsapp?.activo || a.chat?.activo || a.cookies?.activo !== false); };
+export const hayAvisos = (config = {}) => { const a = config.avisos || {}; return !!(a.barra?.activo || a.emergente?.activo || a.whatsapp?.activo || a.chat?.activo || a.flotantes?.activo || a.idiomas_boton?.activo || a.cookies?.activo !== false); };
 
 // ───────── SEO ─────────
 const TIPOS_SCHEMA = ['Organization', 'LocalBusiness', 'NGO', 'EducationalOrganization', 'ProfessionalService', 'Restaurant', 'Store', 'MedicalBusiness', 'SportsClub', 'LodgingBusiness'];

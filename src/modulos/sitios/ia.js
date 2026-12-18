@@ -63,6 +63,18 @@ export default [
     description: 'Crea o REEMPLAZA una página («inicio» = portada) con sus secciones { tipo, datos } (formato en formato_secciones). Solo contenido real del cliente.',
     inputSchema: S({ id: num(), slug: str('minúsculas y guiones; «inicio» es la principal'), titulo: str('Título de la página (sale en el menú)'), secciones: arr('Secciones en orden', { type: 'object', properties: { tipo: { type: 'string', enum: SECCION_TIPOS }, datos: { type: 'object' } }, required: ['tipo'] }), seo_title: str(), seo_desc: str('Descripción para buscadores, ≤160 caracteres'), orden: num('Posición en el menú'), idioma: str('Solo para guardar la TRADUCCIÓN (en, pt, fr…) de una página que ya existe; mismas secciones traducidas') }, ['id', 'slug', 'secciones']),
     run: async (c, a) => ({ ...(await guardarPagina(c, Number(a.id), a.slug, { titulo: a.titulo, secciones: a.secciones, seo_title: a.seo_title, seo_desc: a.seo_desc, orden: Number.isInteger(a.orden) ? a.orden : undefined, idioma: a.idioma || undefined })), vista_previa: `${pagUrl(c, Number(a.id), a.slug)}${a.idioma ? `&idioma=${a.idioma}` : ''}` }) },
+  { name: 'sitios.contenedor', modulo: 'sitios', rol: 'staff', tipo: 'escritura',
+    description: 'Sitio por partes: agrega, reemplaza o quita UN contenedor (franja HTML sin scripts, con las clases del CSS del sitio) en una página.',
+    inputSchema: S({ id: num(), pagina: str('slug'), accion: { type: 'string', enum: ['agregar', 'reemplazar', 'quitar'] }, posicion: num('0 = primero; sin ella, al final'), html: str(), nombre: str() }, ['id', 'pagina', 'accion']),
+    run: async (c, a) => {
+      const s = await sitioCompleto(c, Number(a.id)), p = s.paginas.find((x) => x.slug === a.pagina), sc = [...(p?.secciones || [])];
+      const i = Number.isInteger(a.posicion) ? Math.max(0, Math.min(a.posicion, sc.length)) : sc.length, nuevo = { tipo: 'contenedor', datos: { html: a.html || '', nombre: a.nombre || '' } };
+      if (a.accion === 'agregar') sc.splice(i, 0, nuevo); else if (!sc[i]) throw new HttpError(400, 'No hay contenedor en esa posición'); else if (a.accion === 'quitar') sc.splice(i, 1); else sc[i] = nuevo;
+      return { ...(await guardarPagina(c, Number(a.id), a.pagina, { titulo: p?.title || a.pagina, secciones: sc, seo_title: p?.seo_title, seo_desc: p?.seo_desc })), contenedores: sc.length };
+    } },
+  { name: 'sitios.partes', modulo: 'sitios', rol: 'admin', tipo: 'escritura', description: 'Sitio por partes: cambia encabezado, pie, css, js o head (lo que no llega se conserva).',
+    inputSchema: S({ id: num(), encabezado: str(), pie: str(), css: str(), js: str(), head: str() }, ['id']),
+    run: async (c, a) => { const s = await sitioCompleto(c, Number(a.id)), { id, ...cambios } = a; await cambiarConfig(c, Number(id), { partes: { ...(s.config.partes || {}), ...limpiar(cambios) } }); return { id, ok: true }; } },
   { name: 'sitios.borrar_pagina', modulo: 'sitios', rol: 'admin', tipo: 'escritura', description: 'Borra una página del sitio (no se puede deshacer, pero lo ya publicado no cambia hasta volver a publicar). Pide confirmación a la persona antes.',
     inputSchema: S({ id: num(), slug: str() }, ['id', 'slug']), run: async (c, a) => borrarPagina(c, Number(a.id), a.slug) },
   { name: 'sitios.vista_previa', modulo: 'sitios', rol: 'staff', tipo: 'lectura', description: 'Enlace para ver una página del borrador en el navegador (con sesión) y, si pides `incluir_html`, su HTML completo para revisarlo.',
