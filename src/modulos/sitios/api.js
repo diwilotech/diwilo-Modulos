@@ -138,7 +138,7 @@ export async function cambiarConfig(c, id, cambios, { nombre, frase } = {}) {
   const cfg = { ...previa, ...nueva, ...junta('brief'), ...junta('blog'), ...junta('seo'), ...junta('avisos'), ...junta('formulario'),
     ...(nueva.traducciones ? { traducciones: { ...(previa.traducciones || {}), ...Object.fromEntries(Object.entries(nueva.traducciones).map(([l, v]) => [l, { ...(previa.traducciones?.[l] || {}), ...v }])) } } : {}) };
   if (cfg.marco === null) delete cfg.marco;
-  if (JSON.stringify(cfg).length > 120000) throw new HttpError(400, 'La configuración es demasiado grande');
+  if (JSON.stringify(cfg).length > 400000) throw new HttpError(400, 'La configuración es demasiado grande');   // con partes guarda también el marco derivado
   const nm = nombre ? T(nombre, 120) : s.name, fr = frase !== undefined ? T(frase, 200) || null : s.frase;
   await c.env.DB.prepare('UPDATE sw_sitios SET config = ?, name = ?, frase = ?, updated_at = ? WHERE id = ? AND business_id = ?').bind(JSON.stringify(cfg), nm, fr, now(), id, c.businessId).run();
   await audit(c, `Cambió la configuración del sitio «${nm}»`, { modulo: MOD });
