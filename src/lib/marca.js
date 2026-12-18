@@ -69,7 +69,7 @@ export const FONDOS = { oscuro: 'Negro', claro: 'Blanco', app: 'Igual que mi app
 
 // La marca efectiva de un negocio (org = «<app>:<id>»). Sin registro propio: color de la app, Inter y tono cercano.
 export async function brandOf(env, org) {
-  const row = await one(env, 'SELECT color, tipografia, tono, tono_notas, fondo, descripcion, lema, logo IS NOT NULL AS tiene_logo FROM mc_marca WHERE business_id = ?', org);
+  const row = await one(env, 'SELECT color, tipografia, tono, tono_notas, fondo, descripcion, lema, web, logo IS NOT NULL AS tiene_logo FROM mc_marca WHERE business_id = ?', org);
   const o = await one(env, 'SELECT tema, modo FROM orgs WHERE id = ?', org);
   const tema_app = TEMAS[o?.tema] ? o.tema : 'violeta';
   const color = COLORES.includes(row?.color) ? row.color : 'app';
@@ -80,6 +80,7 @@ export async function brandOf(env, org) {
     tipografia: FUENTES[row?.tipografia] ? row.tipografia : 'inter',
     tono: TONOS[row?.tono] ? row.tono : 'cercano', tono_notas: row?.tono_notas || '', tiene_logo: !!row?.tiene_logo,
     descripcion: row?.descripcion || '', lema: row?.lema || '',
+    web: (() => { try { const w = JSON.parse(row?.web || 'null'); return w && typeof w === 'object' ? w : null; } catch { return null; } })(),   // paleta y letras del sitio (null = del color de la app)
   };
 }
 

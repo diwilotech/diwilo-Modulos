@@ -1,4 +1,4 @@
-// Marca (pantalla del menú): Identidad (nombre, descripción, lema y todos los logos), color de la app, modo, fondo, tipografía, tono, tarjetas de presentación
+// Marca (pantalla del menú): Identidad (nombre, descripción, lema y todos los logos), color de la app, modo, paleta y letras del sitio web, fondo, tipografía, tono, tarjetas de presentación
 // (con sus links de rastreo) y el kit de marca para webs, apps y agentes. La app puede sumar pestañas propias con
 // window.DwMarcaTabs.push({ id, label, icon, mount(host, { me, can }) }) antes de cargar este archivo.
 // Ver: todo el equipo; cambiar: propietario y administrador. El color y el modo los guarda la app (/api/settings/apariencia);
@@ -67,11 +67,16 @@ DW.ready.then((me) => {
     const O = D.opciones, m = D.marca;
     const base = { tema: me.settings.tema, modo: me.settings.modo };
     // tema y modo los guarda la app; fondo, tipografía y tono, el módulo
-    const st = { ...base, fondo: m.fondo, tipografia: m.tipografia, tono: m.tono, tono_notas: m.tono_notas || '' };
+    const st = { ...base, fondo: m.fondo, tipografia: m.tipografia, tono: m.tono, tono_notas: m.tono_notas || '', web: m.web ? { ...m.web } : null };
     const temaX = () => O.temas.find((t) => t.id === st.tema) || O.temas[0];
+    // Paleta y letras del sitio web (Marca = fuente única): sin elegir (null) siguen al color de la app y a la tipografía
+    const W = O.web || { paletas: [], pares: [], fuentes: [] };
+    const webDe = () => { const t = temaX(), f = O.fuentes.find((x) => x.id === st.tipografia); return { p: t.color, s: t.card, bg: t.paleta.fondo, ink: t.paleta.texto, h: f?.nombre || 'Inter', b: f?.nombre || 'Inter' }; };
+    const webEf = () => ({ ...webDe(), ...(st.web || {}) });
+    const gf = (f) => { if (f && !document.querySelector(`link[data-gf="${CSS.escape(f)}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.gf = f; l.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(f).replace(/%20/g, '+')}:wght@400;700&display=swap`; document.head.appendChild(l); } };
     const modoEf = () => (st.modo === 'dark' ? 'oscuro' : 'claro');
     const fondoEf = () => (st.fondo === 'app' ? modoEf() : st.fondo);
-    const dirty = () => ['tema', 'modo'].some((k) => st[k] !== base[k]) || ['fondo', 'tipografia', 'tono'].some((k) => st[k] !== m[k]) || st.tono_notas !== (m.tono_notas || '');
+    const dirty = () => ['tema', 'modo'].some((k) => st[k] !== base[k]) || ['fondo', 'tipografia', 'tono'].some((k) => st[k] !== m[k]) || st.tono_notas !== (m.tono_notas || '') || JSON.stringify(st.web) !== JSON.stringify(m.web || null);
     const logoSrc = me.settings.logo || D.logoApp || null;
 
     el.innerHTML = `<div class="row g-3"><div class="col-lg-7 d-grid gap-3 align-content-start">
@@ -80,8 +85,20 @@ DW.ready.then((me) => {
           <h3 class="h6 mt-4 mb-2">Modo</h3>
           <div class="btn-group" role="group" data-modos><button type="button" class="btn btn-outline-primary" data-modo="light" ${CAN ? '' : 'disabled'}><i class="bi bi-sun me-1"></i>Claro</button><button type="button" class="btn btn-outline-primary" data-modo="dark" ${CAN ? '' : 'disabled'}><i class="bi bi-moon me-1"></i>Oscuro</button></div>
           <div class="mt-4"><div class="small fw-semibold mb-1">Paleta de tu marca</div><div class="small text-body-secondary mb-2">Varias tonalidades y un fondo, calculadas de tu color: la app solo guarda el principal.</div><div data-paleta></div></div></div>
-        <div class="dw-card"><h2 class="h6 mb-1">Fondo</h2><p class="small text-body-secondary mb-3">El fondo de tus tarjetas, tu web o tu app: negro, blanco o el mismo modo (claro u oscuro) que tiene tu app.</p><div class="row g-2" data-fondos></div></div>
-        <div class="dw-card"><h2 class="h6 mb-1">Tipografía</h2><p class="small text-body-secondary mb-3">La letra de tus tarjetas y de lo que ven tus clientes.</p><div class="row g-2" data-fuentes></div></div>
+        <div class="dw-card" data-web><h2 class="h6 mb-1">Paleta y letras</h2><p class="small text-body-secondary mb-3">Los colores y las letras de tu <b>sitio web</b> y tu blog. Se eligen solo aquí: el sitio los toma solo. Sin elegir, salen del color de tu app.</p>
+          <div class="row g-2 align-items-end">
+            <div class="col-sm-8"><label class="form-label small fw-semibold mb-1" for="mcPal">Partir de una paleta</label><select class="form-select form-select-sm" id="mcPal" data-w-paleta ${CAN ? '' : 'disabled'}><option value="">— Elegir —</option>${W.paletas.map((p) => `<option value="${esc(p.id)}">${esc(p.nombre)}${p.ref ? ` · ${esc(p.ref)}` : ''}</option>`).join('')}</select></div>
+            <div class="col-sm-4"><button type="button" class="btn btn-sm btn-light w-100" data-w-app ${CAN ? '' : 'disabled'}><i class="bi bi-arrow-counterclockwise me-1"></i>Del color de mi app</button></div>
+            ${[['p', 'Principal'], ['s', 'Acento'], ['bg', 'Fondo'], ['ink', 'Texto']].map(([k, n]) => `<div class="col-3"><label class="form-label small fw-semibold mb-1">${n}</label><input type="color" class="form-control form-control-color w-100" data-w="${k}" ${CAN ? '' : 'disabled'}></div>`).join('')}
+            <div class="col-12 mt-3"><label class="form-label small fw-semibold mb-1" for="mcPar">Par de letras</label><select class="form-select form-select-sm" id="mcPar" data-w-par ${CAN ? '' : 'disabled'}><option value="">— Elegir —</option>${W.pares.map((p) => `<option value="${esc(p.id)}">${esc(p.nombre)}${p.ambiente ? ` — ${esc(p.ambiente)}` : ''}</option>`).join('')}</select></div>
+            <div class="col-6"><label class="form-label small fw-semibold mb-1">Letra de títulos</label><input class="form-control form-control-sm" data-w="h" list="mcFuentesW" ${CAN ? '' : 'disabled'}></div>
+            <div class="col-6"><label class="form-label small fw-semibold mb-1">Letra de textos</label><input class="form-control form-control-sm" data-w="b" list="mcFuentesW" ${CAN ? '' : 'disabled'}></div>
+            <datalist id="mcFuentesW">${W.fuentes.map((f) => `<option value="${esc(f)}">`).join('')}</datalist>
+          </div>
+          <div class="rounded-3 p-3 mt-3 border" data-w-muestra><div class="small text-uppercase fw-semibold mb-1" data-w-m="k">Tu sitio web</div><div class="fs-4 lh-sm mb-1" data-w-m="h">${esc(D.negocio.nombre || me.business.name || 'Tu negocio')}</div><p class="small mb-2" data-w-m="b">${esc(m.lema || 'Así se ve el texto de tu sitio web.')}</p><span class="btn btn-sm" data-w-m="btn">Botón principal</span></div>
+          <div class="small text-body-secondary mt-2" data-w-estado></div></div>
+        <div class="dw-card"><h2 class="h6 mb-1">Fondo de tus tarjetas</h2><p class="small text-body-secondary mb-3">El fondo de tus tarjetas de presentación y del kit: negro, blanco o el mismo modo (claro u oscuro) que tiene tu app.</p><div class="row g-2" data-fondos></div></div>
+        <div class="dw-card"><h2 class="h6 mb-1">Letra de tus tarjetas y del chat</h2><p class="small text-body-secondary mb-3">La letra de tus tarjetas de presentación, el chat y el kit.</p><div class="row g-2" data-fuentes></div></div>
         <div class="dw-card"><h2 class="h6 mb-1">Tono de conversación</h2><p class="small text-body-secondary mb-3">Cómo habla tu negocio. Lo usan el chat y los asistentes de IA al escribirle a tus clientes.</p>
           <div class="d-grid gap-2" data-tonos></div>
           <label class="form-label small mt-3 mb-1" for="mcNotas">Indicaciones propias <span class="text-body-secondary">(opcional)</span></label>
@@ -118,10 +135,30 @@ DW.ready.then((me) => {
         <div class="mt-3 p-3 rounded-3" style="background:${claro ? P[50] : 'rgba(var(--bs-body-color-rgb),.06)'};color:${claro ? P.texto : 'var(--bs-body-color)'};font-family:${f.familia}"><div class="small mb-1" style="color:${claro ? P[700] : P[300]}"><i class="bi bi-chat-dots me-1"></i>Así responde tu chat · ${esc(tono.nombre)}</div><div>${esc(tono.ejemplo)}</div></div>
         ${real ? '<button type="button" class="btn btn-outline-primary btn-sm mt-3 w-100" data-edit-card><i class="bi bi-pencil me-1"></i>Editar los datos de la tarjeta</button>' : ''}`;
       $('[data-edit-card]', el)?.addEventListener('click', () => irAEditar(real.id));
+      pintarWeb();
       const b = $('[data-save]', el); if (b) b.disabled = !dirty();
       if (CAN) window.DW?.applyTheme?.({ tema: st.tema, modo: st.modo }); // el menú y los botones cambian en vivo
     };
+    function pintarWeb() {
+      const w = webEf(), box = $('[data-web]', el); gf(w.h); gf(w.b);
+      $$('[data-w]', box).forEach((i) => { if (i !== document.activeElement) i.value = w[i.dataset.w] || ''; });
+      $('[data-w-paleta]', box).value = st.web?.paleta || ''; $('[data-w-par]', box).value = st.web?.par || '';
+      const mu = $('[data-w-muestra]', box); mu.style.background = w.bg; mu.style.color = w.ink;
+      $('[data-w-m="k"]', box).style.color = w.s;
+      $('[data-w-m="h"]', box).style.cssText = `font-family:'${w.h}';font-weight:700`;
+      $('[data-w-m="b"]', box).style.fontFamily = `'${w.b}'`;
+      $('[data-w-m="btn"]', box).style.cssText = `background:${w.p};color:#fff;font-family:'${w.b}'`;
+      $('[data-w-estado]', box).textContent = st.web ? 'Paleta y letras propias de la marca.' : 'Hoy sigue al color de tu app y a la letra de tus tarjetas.';
+    }
     pintar();
+    const webBox = $('[data-web]', el);
+    webBox.addEventListener('input', (e) => { const k = e.target.dataset.w; if (k && CAN) { st.web = { ...webEf(), [k]: e.target.value.trim() }; pintar(); } });
+    webBox.addEventListener('change', (e) => {
+      if (!CAN) return;
+      if (e.target.matches('[data-w-paleta]')) { const p = W.paletas.find((x) => x.id === e.target.value); if (p) { st.web = { ...webEf(), paleta: p.id, p: p.p, s: p.s, bg: p.bg, ink: p.ink, sf: p.sf, mu: p.mu }; pintar(); } }
+      if (e.target.matches('[data-w-par]')) { const p = W.pares.find((x) => x.id === e.target.value); if (p) { st.web = { ...webEf(), par: p.id, h: p.h, b: p.b }; pintar(); } }
+    });
+    $('[data-w-app]', el).onclick = () => { st.web = null; pintar(); };
     $('[data-temas]', el).addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b && CAN) { st.tema = b.dataset.c; pintar(); } });
     $('[data-modos]', el).addEventListener('click', (e) => { const b = e.target.closest('[data-modo]'); if (b && CAN) { st.modo = b.dataset.modo; pintar(); } });
     $('[data-fondos]', el).addEventListener('click', (e) => { const b = e.target.closest('[data-fo]'); if (b) { st.fondo = b.dataset.fo; pintar(); } });
@@ -129,12 +166,12 @@ DW.ready.then((me) => {
     $('[data-tonos]', el).addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) { st.tono = b.dataset.t; pintar(); } });
     $('#mcNotas', el).addEventListener('input', (e) => { st.tono_notas = e.target.value; pintar(); });
     if (!CAN) return;
-    $('[data-reset]', el).onclick = () => { Object.assign(st, base, { fondo: m.fondo, tipografia: m.tipografia, tono: m.tono, tono_notas: m.tono_notas || '' }); $('#mcNotas', el).value = st.tono_notas; pintar(); };
+    $('[data-reset]', el).onclick = () => { Object.assign(st, base, { fondo: m.fondo, tipografia: m.tipografia, tono: m.tono, tono_notas: m.tono_notas || '', web: m.web ? { ...m.web } : null }); $('#mcNotas', el).value = st.tono_notas; pintar(); };
     $('[data-save]', el).onclick = async (e) => {
       const b = e.currentTarget; b.disabled = true; $('[data-err]', el).textContent = '';
       try {
         if (st.tema !== base.tema || st.modo !== base.modo) me.settings = { ...me.settings, ...(await api('/api/settings/apariencia', { method: 'PUT', body: { tema: st.tema, modo: st.modo } })) };
-        await api(B, { method: 'PUT', body: { color: 'app', fondo: st.fondo, tipografia: st.tipografia, tono: st.tono, tono_notas: st.tono_notas } });
+        await api(B, { method: 'PUT', body: { color: 'app', fondo: st.fondo, tipografia: st.tipografia, tono: st.tono, tono_notas: st.tono_notas, ...(JSON.stringify(st.web) !== JSON.stringify(m.web || null) ? { web: st.web } : {}) } });
         toast('Guardado para todo el equipo'); await load();
       } catch (x) { $('[data-err]', el).textContent = x.message; b.disabled = false; }
     };

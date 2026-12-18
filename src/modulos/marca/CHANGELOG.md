@@ -1,5 +1,9 @@
 # Marca e IA — cambios
 
+## 2.9.0 — 2026-12-18
+- «Paleta y letras» en Color y letra: principal, acento, fondo y texto (o partir de una de las paletas del catálogo de sitios), par de letras y letra de títulos y de textos (Google Fonts), con muestra en vivo. Se guarda en `mc_marca.web` (migración 0057) por `PUT /api/marca { web }` (`web: null` = volver al color de la app). El sitio web los toma solo.
+- «Fondo» y «Tipografía» quedan como «Fondo de tus tarjetas» y «Letra de tus tarjetas y del chat».
+
 ## 2.8.0 · 2026-12-18 — Las tarjetas pasan a Sitio web
 - Si el negocio tiene Sitio web, la pestaña «Tarjetas» sale de Marca y vive en Sitio web (el mismo editor: `window.DwTarjetas.montar`). Sin Sitio web sigue aquí.
 - Marca es la fuente única del sitio: su color, letra, logo y tono se usan en el sitio web del negocio.

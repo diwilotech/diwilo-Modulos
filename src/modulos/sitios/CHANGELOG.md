@@ -1,5 +1,9 @@
 # Sitios web — cambios
 
+## 1.4.0 — 2026-12-18
+- Pestañas reorganizadas: En vivo (estado, dirección y visitas), Ver y editar (con los idiomas adentro: selector de idioma en la vista y la configuración en «Idiomas del sitio»), Tarjetas, SEO, Avisos y formulario, Datos y estilo (en una sola pestaña), Páginas, tono y secciones (plan del menú: qué páginas tendrá, en qué orden y qué lleva cada una, con «Creada / Por crear» y «Que la IA cree las que faltan») y Publicar y dominio (juntas). Los enlaces viejos (#look, #voz, #idiomas, #visitas, #dominio) llevan a su pestaña nueva.
+- Colores y letras salen de la pestaña: se eligen en Marca → Color y letra → «Paleta y letras». El sitio toma de Marca principal, acento, fondo, texto, superficie, texto tenue y las letras de títulos y textos (`marcaParaSitio` / `conMarca`).
+
 ## 1.3.0 — Un sitio por negocio, Marca como fuente única, Blog y Medios en el menú
 - **Un sitio por negocio** (crear otro responde 409). La pantalla abre directo el sitio del negocio; si no tiene, invita a crearlo. Los negocios que ya tenían varios los siguen viendo en lista.
 - **Diwilo ve todos los sitios**: `GET /api/sitios/todos` (solo `diwilo:diwilo`) con negocio, estado y contenido; «Abrir» entra al sitio en la organización del negocio (`/admin/m/sitios?org=…`).

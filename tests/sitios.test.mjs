@@ -33,6 +33,15 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   await A.app('/api/marca/logo', { method: 'PUT', body: { dataUrl: PNGm } });
   const dm3 = (await A.app(`${S}/${id}`)).data, lgm = await A.app(`${S}/${id}/img/_marca.png`);
   check('Sitios: el logo del sitio es el de Marca', dm3.config.logo === 'img/_marca.png' && dm3.marca.logo === true && lgm.status === 200, JSON.stringify(dm3.config).slice(0, 200));
+  // Marca = fuente única de la paleta y las letras del sitio (Color y letra → Paleta y letras)
+  check('Sitios: Marca rechaza un color mal escrito', (await A.app('/api/marca', { method: 'PUT', body: { web: { p: 'rojo' } } })).status === 400);
+  const mw = await A.app('/api/marca', { method: 'PUT', body: { web: { p: '#123456', s: '#ABCDEF', bg: '#fafafa', ink: '#111111', h: 'Playfair Display', b: 'Lato', paleta: 'rotary' } } });
+  const dmw = (await A.app(`${S}/${id}`)).data, opw = (await A.app('/api/marca')).data;
+  check('Sitios: la paleta y las letras de Marca llegan al sitio', mw.status === 200 && dmw.diseno.colores.p === '#123456' && dmw.diseno.colores.s === '#abcdef' && dmw.diseno.colores.bg === '#fafafa' && dmw.diseno.colores.ink === '#111111' && dmw.diseno.fuentes.h === 'Playfair Display' && dmw.diseno.fuentes.b === 'Lato', JSON.stringify([mw.status, dmw.diseno.colores, dmw.diseno.fuentes]));
+  check('Sitios: Marca ofrece paletas, pares y letras para el sitio', opw.marca.web?.p === '#123456' && opw.opciones.web?.paletas?.length > 10 && opw.opciones.web?.pares?.length > 10 && opw.opciones.web?.fuentes?.includes('Lato'));
+  await A.app('/api/marca', { method: 'PUT', body: { web: null } });
+  const dmw2 = (await A.app(`${S}/${id}`)).data;
+  check('Sitios: «Del color de mi app» vuelve a la paleta calculada', dmw2.diseno.colores.p === '#15803d' && dmw2.diseno.fuentes.h === 'Lora', JSON.stringify(dmw2.diseno.colores));
   const pr0 = await A.app(`${S}/${id}/diseno`, { method: 'PUT', body: { usa_marca: false } });
   const dm4 = (await A.app(`${S}/${id}`)).data;
   check('Sitios: se puede apagar «usar la marca» y vuelve a sus colores propios', pr0.status === 200 && dm4.diseno.usa_marca === false && !dm4.marca && dm4.diseno.fuentes.h !== 'Lora', JSON.stringify(dm4.diseno.fuentes));

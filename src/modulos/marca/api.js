@@ -1,6 +1,6 @@
 // Marca e IA (módulo compartido): la marca del negocio y las plantillas de su IA. Ver: todo el equipo; cambiar: propietario y administrador.
 //   GET   /api/marca                      marca + opciones (temas, tipografías, tonos) + plantillas + plantillas de ejemplo
-//   PUT   /api/marca                      { color, fondo, tipografia, tono, tono_notas, descripcion, lema } (solo lo que llega)
+//   PUT   /api/marca                      { color, fondo, tipografia, tono, tono_notas, descripcion, lema, web } (solo lo que llega; web = paleta y letras del sitio)
 //   CRUD  /api/marca/plantillas           plantillas de la IA: canal 'chat' (asistente de la app) o 'mcp' (asistente externo)
 //   GET   /api/marca/ia/contexto?canal=   el texto que recibe la IA: tono + plantillas activas del canal (chat | mcp | agente)
 //   GET|PUT|DELETE /api/marca/logo        copia del logo del negocio ({ dataUrl }) para el kit (la app guarda el suyo para su menú)
@@ -11,6 +11,7 @@
 import { json, readJson, HttpError } from '../../lib/http.js';
 import { crud, all, one, now } from '../../lib/crud.js';
 import { audit } from '../../lib/audit.js';
+import { CATALOGO } from '../sitios/catalogo.js';
 import { TEMAS, FUENTES, TONOS, LOGOS as TIPOS_LOGO, STARTERS, CANALES, COLORES, FONDOS, brandOf, tonoPrompt, kitOf, paleta } from '../../lib/marca.js';
 
 const MOD = 'marca', B = '/api/marca';
@@ -38,6 +39,31 @@ export const ENTITIES = {
 
 const api = crud({ get() {}, post() {}, patch() {}, delete() {} }, { base: B, modulo: MOD, entities: ENTITIES }); // solo para list() desde las herramientas
 
+// Paleta y letras del sitio web (y de lo que ven los clientes): colores #rrggbb y letras de Google Fonts. null = volver al color de la app.
+const HEX = /^#[0-9a-f]{6}$/i, FUENTE = /^[A-Za-z0-9 ]{2,60}$/;
+function limpiarWeb(w) {
+  if (w === null) return null;
+  if (!w || typeof w !== 'object') throw new HttpError(400, 'web debe ser { p, s, bg, ink, h, b }');
+  const o = {};
+  for (const [k, n] of [['p', 'Principal'], ['s', 'Acento'], ['bg', 'Fondo'], ['ink', 'Texto'], ['sf', 'Superficie'], ['mu', 'Texto tenue']]) {
+    if (w[k] == null || w[k] === '') continue;
+    if (!HEX.test(w[k])) throw new HttpError(400, `${n}: usa un color como #1a2b3c`);
+    o[k] = w[k].toLowerCase();
+  }
+  for (const [k, n] of [['h', 'Letra de títulos'], ['b', 'Letra de textos']]) {
+    if (w[k] == null || w[k] === '') continue;
+    if (!FUENTE.test(String(w[k]).trim())) throw new HttpError(400, `${n}: escribe el nombre de una letra de Google Fonts`);
+    o[k] = String(w[k]).trim();
+  }
+  for (const k of ['paleta', 'par']) if (w[k] && /^[a-z0-9-]{1,40}$/.test(w[k])) o[k] = w[k];
+  return Object.keys(o).length ? o : null;
+}
+const OPC_WEB = {
+  paletas: CATALOGO.paletas.map((p) => ({ id: p.id, nombre: p.n, ref: p.ref || '', p: p.p, s: p.s, bg: p.bg, ink: p.ink, sf: p.sf, mu: p.mu })),
+  pares: CATALOGO.pares.map((p) => ({ id: p.id, nombre: p.n, h: p.h, b: p.b, ambiente: p.m || '' })),
+  fuentes: [...new Set(Object.values(CATALOGO.fuentes).flat())],
+};
+
 export async function saveMarca(c, b) {
   const cur = await brandOf(c.env, c.businessId);
   const next = { color: cur.color, fondo: cur.fondo, tipografia: cur.tipografia, tono: cur.tono, tono_notas: cur.tono_notas, descripcion: cur.descripcion, lema: cur.lema };
@@ -48,11 +74,13 @@ export async function saveMarca(c, b) {
   if (b.tono_notas !== undefined) next.tono_notas = String(b.tono_notas || '').trim().slice(0, 500);
   if (b.descripcion !== undefined) next.descripcion = String(b.descripcion || '').trim().slice(0, 600);
   if (b.lema !== undefined) next.lema = String(b.lema || '').trim().slice(0, 80);
+  const web = b.web === undefined ? undefined : limpiarWeb(b.web);
   const t = now();
   await c.env.DB.prepare(`INSERT INTO mc_marca (business_id, color, fondo, tipografia, tono, tono_notas, descripcion, lema, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(business_id) DO UPDATE SET color = excluded.color, fondo = excluded.fondo, tipografia = excluded.tipografia, tono = excluded.tono, tono_notas = excluded.tono_notas, descripcion = excluded.descripcion, lema = excluded.lema, updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
     .bind(c.businessId, next.color, next.fondo, next.tipografia, next.tono, next.tono_notas || null, next.descripcion || null, next.lema || null, c.session?.email || null, t, t).run();
-  await audit(c, 'Cambió la marca del negocio', { modulo: MOD, detalle: next });
+  if (web !== undefined) await c.env.DB.prepare('UPDATE mc_marca SET web = ? WHERE business_id = ?').bind(web ? JSON.stringify(web) : null, c.businessId).run();
+  await audit(c, 'Cambió la marca del negocio', { modulo: MOD, detalle: { ...next, ...(web !== undefined ? { web } : {}) } });
   return brandOf(c.env, c.businessId);
 }
 
@@ -91,6 +119,7 @@ export function routes(r) {
         fuentes: Object.entries(FUENTES).map(([id, f]) => ({ id, nombre: f.nombre, familia: f.familia, google: f.google })),
         fondos: Object.entries(FONDOS).map(([id, nombre]) => ({ id, nombre })),
         tonos: Object.entries(TONOS).map(([id, t]) => ({ id, nombre: t.nombre, ejemplo: t.ejemplo })),
+        web: OPC_WEB,
       },
       plantillas: await api.list(c, 'plantillas'), starters: STARTERS, limite: MAX_POR_CANAL,
     });

@@ -1,5 +1,5 @@
 // Página del módulo Sitios web (Bootstrap simple). Aquí la persona RECOGE todo lo del sitio: datos y contenido real, logo y fotos,
-// colores y letra, estilo, tono y secciones. La IA (Claude o el asistente de Diwilo, herramientas sitios.*) lee ese brief y escribe las páginas,
+// estilo, páginas, tono y secciones (los colores, las letras, el logo y el tono salen de Marca). La IA (Claude o el asistente de Diwilo, herramientas sitios.*) lee ese brief y escribe las páginas,
 // así no gasta tokens preguntando ni diseñando desde cero. Después aquí se ve, se corrige un texto con un clic, se miden visitas y se publica.
 DW.ready.then((me) => {
   if (!me.pageAllowed) return;
@@ -93,20 +93,24 @@ DW.ready.then((me) => {
   }
 
   // ───────── Editor ─────────
-  const PESTANAS = [['datos', 'bi-card-text', 'Datos'], ['marca', 'bi-images', 'Medios'], ['look', 'bi-palette', 'Colores y letra'], ['estilo', 'bi-grid-1x2', 'Estilo'],
-    ['voz', 'bi-chat-quote', 'Tono y secciones'], ['ver', 'bi-eye', 'Ver y editar'], ['blog', 'bi-journal-text', 'Blog'], ['tarjetas', 'bi-person-vcard', 'Tarjetas'], ['seo', 'bi-search', 'SEO'], ['avisos', 'bi-megaphone', 'Avisos y formulario'],
-    ['idiomas', 'bi-translate', 'Idiomas'], ['visitas', 'bi-graph-up', 'Visitas'], ['dominio', 'bi-globe2', 'Dominio'], ['publicar', 'bi-globe', 'Publicar y copia']];
+  // Primero lo del día a día (en vivo, ver y editar, tarjetas, SEO, avisos); luego lo que se arma una vez (datos y estilo, páginas y tono) y al final publicar.
+  // Los colores y las letras ya no están aquí: salen de Marca → Color y letra. Los idiomas van dentro de «Ver y editar».
+  const PESTANAS = [['vivo', 'bi-broadcast', 'En vivo'], ['ver', 'bi-eye', 'Ver y editar'], ['tarjetas', 'bi-person-vcard', 'Tarjetas'], ['seo', 'bi-search', 'SEO'], ['avisos', 'bi-megaphone', 'Avisos y formulario'],
+    ['datos', 'bi-card-text', 'Datos y estilo'], ['paginas', 'bi-layout-text-window', 'Páginas, tono y secciones'], ['marca', 'bi-images', 'Medios'], ['blog', 'bi-journal-text', 'Blog'], ['publicar', 'bi-globe', 'Publicar y dominio']];
+  // Enlaces viejos (#look, #voz…) llevan a la pestaña donde quedó esa parte
+  const ANTES = { look: 'datos', estilo: 'datos', voz: 'paginas', idiomas: 'ver', visitas: 'vivo', dominio: 'publicar' };
   // Blog y Medios salen de aquí cuando tienen su propia entrada en el menú; Tarjetas, si el negocio usa Marketing
   const pestanas = () => PESTANAS.filter(([k]) => !(k === 'blog' && usa('blog') && !OTRO) && !(k === 'marca' && usa('medios') && !OTRO) && !(k === 'tarjetas' && !usa('marketing')));
-  const pestanaInicial = () => { const h = location.hash.slice(1); return pestanas().some(([k]) => k === h) ? h : 'datos'; };
+  const pestanaInicial = () => { const h = ANTES[location.hash.slice(1)] || location.hash.slice(1); return pestanas().some(([k]) => k === h) ? h : 'vivo'; };
 
   async function editor(id, pestana = 'datos') {
     acciones.innerHTML = '';
     root.innerHTML = '<p class="text-body-secondary">Cargando…</p>';
     let s = null, C;
     try { C = await catalogo(); if (id) s = await api(`${B}/sitios/${id}`); } catch (x) { root.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
-    const nuevo = !s, items = nuevo ? [['datos', 'Datos', 'bi-card-text']] : pestanas().map(([k, i, t]) => [k, t, i]);
-    if (!items.some(([k]) => k === pestana)) pestana = 'datos';
+    const nuevo = !s, items = nuevo ? [['datos', 'Datos y estilo', 'bi-card-text']] : pestanas().map(([k, i, t]) => [k, t, i]);
+    pestana = ANTES[pestana] || pestana;
+    if (!items.some(([k]) => k === pestana)) pestana = nuevo ? 'datos' : 'vivo';
     root.innerHTML = `${avisoOtro()}<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
         ${varios || nuevo ? '<button class="btn btn-sm btn-outline-secondary" data-volver><i class="bi bi-arrow-left"></i> Volver</button>' : ''}
         <h2 class="h5 mb-0 me-auto">${nuevo ? 'Nuevo sitio web' : `${esc(s.name)} ${chip(...(ESTADO[s.status] || ['free', s.status]))}`}</h2>
@@ -123,39 +127,37 @@ DW.ready.then((me) => {
     };
     const recargar = async (k) => { s = await api(`${B}/sitios/${s.id}`); ir(k); };
     const PANELES = {
-      datos: (el) => panelDatos(el, s, C, async (nuevoId) => (nuevo ? editor(nuevoId, usa('medios') && !OTRO ? 'look' : 'marca') : recargar('datos'))),
-      marca: (el) => panelMedios(el, s, () => recargar('marca')),
+      vivo: (el) => panelVivo(el, s),
+      ver: (el) => panelVer(el, s, () => recargar('ver')),
+      tarjetas: (el) => panelTarjetas(el),
       seo: (el) => panelSeo(el, s, () => recargar('seo')),
       avisos: (el) => panelAvisos(el, s, () => recargar('avisos')),
-      idiomas: (el) => panelIdiomas(el, s, () => recargar('idiomas')),
-      look: (el) => panelLook(el, s, C, () => recargar('look')),
-      estilo: (el) => panelEstilo(el, s, C, () => recargar('estilo')),
-      voz: (el) => panelVoz(el, s, C, () => recargar('voz')),
-      ver: (el) => panelVer(el, s),
-      visitas: (el) => panelVisitas(el, s),
+      datos: (el) => (nuevo ? panelDatos(el, s, C, (nuevoId) => editor(nuevoId, 'paginas'))
+        : partes(el, (b) => panelMarcaUsada(b, s, () => recargar('datos')), (b) => panelDatos(b, s, C, () => recargar('datos')), (b) => panelEstilo(b, s, C, () => recargar('datos')))),
+      paginas: (el) => panelPaginas(el, s, C, () => recargar('paginas')),
+      marca: (el) => panelMedios(el, s, () => recargar('marca')),
       blog: (el) => panelBlog(el, s, () => recargar('blog')),
-      tarjetas: (el) => panelTarjetas(el),
-      dominio: (el) => panelDominio(el, s),
-      publicar: (el) => panelPublicar(el, s, () => recargar('publicar')),
+      publicar: (el) => partes(el, (b) => panelPublicar(b, s, () => recargar('publicar')), (b) => panelDominio(b, s)),
     };
     ir(pestana);
   }
 
+  // Una pestaña con varias partes: cada parte en su caja (guarda y escucha clics por su cuenta)
+  const partes = (el, ...fns) => { el.innerHTML = fns.map(() => '<div class="mb-4" data-parte></div>').join(''); $$('[data-parte]', el).forEach((box, i) => fns[i](box)); };
   const leer = (el) => Object.fromEntries($$('[name]', el).map((i) => [i.name, i.type === 'checkbox' ? i.checked : i.value.trim()]));
   const alGuardar = (el, fn) => { const b = $('[data-guardar]', el); if (b) b.onclick = async () => { b.disabled = true; try { await fn(); toast('Guardado'); } catch (x) { toast(x.message, false); } finally { b.disabled = false; } }; };
 
   // 1. Datos y contenido real
   function panelDatos(el, s, C, listo) {
     const b = s?.config?.brief || {}, k = s?.config?.contacto || {};
-    el.innerHTML = `${ia('Con esto la IA escribe los textos de cada página. Pon datos reales (qué hacen, servicios, historia, horarios); lo que falte, la IA te lo pregunta en vez de inventarlo. Nada de esto es el diseño final.')}
+    el.innerHTML = `<h3 class="h6"><i class="bi bi-card-text"></i> Datos</h3>${ia('Con esto la IA escribe los textos de cada página. Pon datos reales (qué hacen, servicios, historia, horarios); lo que falte, la IA te lo pregunta en vez de inventarlo.')}
       <div class="row g-3">
         ${campo('Nombre del sitio *', `<input class="form-control" name="name" maxlength="120" value="${esc(s?.name || '')}" required>`)}
         ${campo('Dirección', `<div class="input-group"><span class="input-group-text">/s/</span><input class="form-control" name="slug" maxlength="40" value="${esc(s?.slug || '')}" placeholder="sale del nombre"></div>`)}
         ${campo('Frase corta (qué hacen)', `<input class="form-control" name="frase" maxlength="200" value="${esc(s?.frase || '')}">`)}
         ${campo('Tipo de sitio', `<select class="form-select" name="tipo"><option value="">— Elegir —</option>${C.tipos.map((t) => opt(t.id, t.nombre, s?.diseno?.tipo)).join('')}</select>`)}
         ${campo('Contenido real', `<textarea class="form-control" name="contenido" rows="6" maxlength="4000" placeholder="Quiénes son, qué ofrecen, cifras, historia, equipo, precios…">${esc(b.contenido || '')}</textarea>`, 'col-12')}
-        ${campo('Páginas que quiere', `<textarea class="form-control" name="paginas" rows="2" maxlength="4000" placeholder="Inicio, Nosotros, Servicios, Contacto">${esc(b.paginas || '')}</textarea>`)}
-        ${campo('Sitios de referencia o notas', `<textarea class="form-control" name="referencias" rows="2" maxlength="4000" placeholder="Enlaces que le gustan, qué evitar">${esc(b.referencias || '')}</textarea>`)}
+        ${campo('Sitios de referencia o notas', `<textarea class="form-control" name="referencias" rows="2" maxlength="4000" placeholder="Enlaces que le gustan, qué evitar">${esc(b.referencias || '')}</textarea>`, 'col-12')}
         ${campo('Correo', `<input class="form-control" name="correo" type="email" value="${esc(k.correo || '')}">`, 'col-md-3')}
         ${campo('Teléfono', `<input class="form-control" name="telefono" value="${esc(k.telefono || '')}">`, 'col-md-3')}
         ${campo('WhatsApp', `<input class="form-control" name="whatsapp" value="${esc(k.whatsapp || '')}" placeholder="57300…">`, 'col-md-3')}
@@ -164,7 +166,7 @@ DW.ready.then((me) => {
     alGuardar(el, async () => {
       const v = leer(el);
       if (!v.name) throw new Error('Falta el nombre del sitio');
-      const config = { brief: { contenido: v.contenido, paginas: v.paginas, referencias: v.referencias }, contacto: { correo: v.correo, telefono: v.telefono, whatsapp: v.whatsapp, direccion: v.direccion } };
+      const config = { brief: { contenido: v.contenido, referencias: v.referencias }, contacto: { correo: v.correo, telefono: v.telefono, whatsapp: v.whatsapp, direccion: v.direccion } };
       if (!s) { const r = await api(`${B}/sitios`, { method: 'POST', body: { name: v.name, slug: v.slug || undefined, frase: v.frase, ...(v.tipo ? { tipo: v.tipo } : {}), config } }); return listo(r.id); }
       await api(`${B}/sitios/${s.id}`, { method: 'PATCH', body: { name: v.name, frase: v.frase, ...(v.slug && v.slug !== s.slug ? { slug: v.slug } : {}) } });
       if (v.tipo && v.tipo !== s.diseno?.tipo) await api(`${B}/sitios/${s.id}/diseno`, { method: 'PUT', body: { tipo: v.tipo } });
@@ -368,68 +370,19 @@ DW.ready.then((me) => {
     };
   }
 
-  // 3. Colores y letra (con muestra en vivo)
-  function panelLook(el, s, C, listo) {
-    if (s.diseno?.usa_marca) return panelLookMarca(el, s, C, listo);
-    const d = s.diseno || {}, c = d.colores || {}, f = d.fuentes || {};
-    const todas = Object.values(C.fuentes || {}).flat();
-    el.innerHTML = `${RO ? '' : `<div class="alert alert-light border d-flex flex-wrap align-items-center gap-2 py-2"><i class="bi bi-palette"></i><span class="me-auto small">Este sitio usa colores y letra propios. Lo recomendado es que salgan de <b>Marca</b> (con el logo y el tono): así se llenan una sola vez.</span><button class="btn btn-sm btn-primary" data-usar-marca>Usar la marca</button></div>`}
-      ${ia('Colores y tipos de letra (de Google Fonts). La IA y el sitio los aplican en todo: títulos, botones, fondos. Puedes partir de una paleta y ajustar cada color.')}
-      <div class="row g-3"><div class="col-lg-7"><div class="row g-3">
-        ${campo('Paleta', `<select class="form-select" name="paleta">${C.paletas.map((p) => opt(p.id, `${p.nombre}${p.referencia ? ` · ${p.referencia}` : ''}`, d.paleta)).join('')}</select>`, 'col-12')}
-        ${[['p', 'Principal'], ['s', 'Acento'], ['bg', 'Fondo'], ['ink', 'Texto']].map(([k, t]) => campo(t, `<input type="color" class="form-control form-control-color w-100" name="c_${k}" value="${esc(c[k] || '#000000')}">`, 'col-3')).join('')}
-        ${campo('Par de fuentes', `<select class="form-select" name="par">${C.pares.map((p) => opt(p.id, `${p.nombre} — ${p.ambiente}`, d.par)).join('')}</select>`, 'col-12')}
-        ${campo('Letra de títulos', `<input class="form-control" name="h" list="swFuentes" value="${esc(f.h || '')}">`)}
-        ${campo('Letra de texto', `<input class="form-control" name="b" list="swFuentes" value="${esc(f.b || '')}">`)}
-        <datalist id="swFuentes">${todas.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
-      </div></div>
-      <div class="col-lg-5"><div class="border rounded-3 p-4 h-100" data-muestra><div class="small text-uppercase fw-semibold mb-2" data-m-k>Muestra</div>
-        <div class="fs-3 lh-sm mb-2" data-m-h>${esc(s.name)}</div><p class="mb-3" data-m-b>${esc(s.frase || 'Así se verá el texto del sitio.')}</p>
-        <span class="btn" data-m-btn>Botón principal</span></div></div></div>${guardarBtn()}`;
-    const pinta = () => {
-      const v = leer(el), m = $('[data-muestra]', el); fuenteLink(v.h); fuenteLink(v.b);
-      m.style.background = v.c_bg; m.style.color = v.c_ink;
-      $('[data-m-h]', el).style.cssText = `font-family:'${v.h}';font-weight:700`; $('[data-m-b]', el).style.fontFamily = `'${v.b}'`;
-      $('[data-m-k]', el).style.color = v.c_s; $('[data-m-btn]', el).style.cssText = `background:${v.c_p};color:#fff;font-family:'${v.b}'`;
-    };
-    el.oninput = (e) => {
-      if (e.target.name === 'paleta') { const p = C.paletas.find((x) => x.id === e.target.value); if (p) { $('[name=c_p]', el).value = p.principal; $('[name=c_s]', el).value = p.acento; $('[name=c_bg]', el).value = p.fondo; } }
-      if (e.target.name === 'par') { const p = C.pares.find((x) => x.id === e.target.value); if (p) { $('[name=h]', el).value = p.titulos; $('[name=b]', el).value = p.texto; } }
-      pinta();
-    };
-    pinta();
+  // Colores, letras, logo y tono: salen de Marca (fuente única) y aquí solo se ven. Un sitio con colores propios puede volver a la marca.
+  function panelMarcaUsada(el, s, listo) {
+    const d = s.diseno || {}, c = d.colores || {}, f = d.fuentes || {}, m = s.marca;
+    fuenteLink(f.h); fuenteLink(f.b);
+    const NOM = { p: 'Principal', s: 'Acento', bg: 'Fondo', ink: 'Texto' };
+    el.innerHTML = `<div class="card"><div class="card-body d-flex flex-wrap gap-3 align-items-center">
+      <div class="d-flex gap-1">${Object.keys(NOM).map((k) => `<span class="d-inline-block rounded-circle border" style="width:30px;height:30px;background:${esc(c[k] || '#ccc')}" title="${NOM[k]}"></span>`).join('')}</div>
+      <div class="me-auto">${d.usa_marca ? `<div class="fw-semibold">Colores, letras, logo y tono: los de la marca del negocio</div>
+        <div class="small text-body-secondary">Títulos en <span style="font-family:'${esc(f.h || '')}'">${esc(f.h || '')}</span> · textos en <span style="font-family:'${esc(f.b || '')}'">${esc(f.b || '')}</span> · ${m?.logo ? 'con su logo' : 'sin logo todavía'} · tono ${esc(m?.tono_marca || '')}</div>
+        <div class="small text-body-secondary">Se cambian en Marca → Color y letra: el blog los toma al instante y las páginas al volver a publicar.</div>`
+        : '<div class="fw-semibold">Este sitio tiene colores y letras propios</div><div class="small text-body-secondary">Lo recomendado es que salgan de Marca, igual que el logo y el tono: así se llenan una sola vez.</div>'}</div>
+      ${d.usa_marca ? irMarca('Cambiar en Marca') : (RO ? '' : '<button class="btn btn-sm btn-primary" data-usar-marca><i class="bi bi-palette"></i> Usar la marca</button>')}</div></div>`;
     const um = $('[data-usar-marca]', el); if (um) um.onclick = async () => { try { await api(`${B}/sitios/${s.id}/diseno`, { method: 'PUT', body: { usa_marca: true } }); toast('El sitio usa la marca'); listo(); } catch (x) { toast(x.message, false); } };
-    alGuardar(el, async () => {
-      const v = leer(el);
-      await api(`${B}/sitios/${s.id}/diseno`, { method: 'PUT', body: { paleta: v.paleta, colores: { p: v.c_p, s: v.c_s, bg: v.c_bg, ink: v.c_ink }, fuentes: { par: v.par, h: v.h, b: v.b } } });
-      listo();
-    });
-  }
-
-  // 3b. El sitio usa la marca (fuente única): color principal, acento, letra, logo y tono vienen de Marca; aquí solo el fondo y el texto del sitio
-  function panelLookMarca(el, s, C, listo) {
-    const d = s.diseno || {}, c = d.colores || {}, m = s.marca || {};
-    fuenteLink(m.fuente);
-    el.innerHTML = `<div class="card mb-3"><div class="card-body d-flex flex-wrap gap-3 align-items-center">
-        <div class="d-flex gap-1">${[c.p, c.s].map((x) => `<span class="d-inline-block rounded-circle border" style="width:34px;height:34px;background:${esc(x || '#ccc')}"></span>`).join('')}</div>
-        <div class="me-auto"><div class="fw-semibold">Este sitio usa la marca del negocio</div>
-          <div class="small text-body-secondary">Color ${esc(m.color_nombre || '')} · letra <span style="font-family:'${esc(m.fuente || '')}'">${esc(m.fuente || '')}</span> · ${m.logo ? 'con su logo' : 'sin logo todavía'} · tono ${esc(m.tono_marca || '')}</div>
-          <div class="small text-body-secondary">Se cambian en Marca y el sitio los toma solo: el blog al instante y las páginas al volver a publicar.</div></div>
-        ${irMarca()}</div></div>
-      ${ia('El fondo y el color del texto sí son del sitio: elige una paleta para ellos.')}
-      <div class="row g-3"><div class="col-lg-7"><div class="row g-3">
-        ${campo('Paleta del fondo', `<select class="form-select" name="paleta">${C.paletas.map((p) => opt(p.id, `${p.nombre}${p.referencia ? ` · ${p.referencia}` : ''}`, d.paleta)).join('')}</select>`, 'col-12')}
-        ${[['bg', 'Fondo'], ['ink', 'Texto']].map(([k, t]) => campo(t, `<input type="color" class="form-control form-control-color w-100" name="c_${k}" value="${esc(c[k] || '#ffffff')}">`, 'col-6')).join('')}
-      </div></div>
-      <div class="col-lg-5"><div class="border rounded-3 p-4 h-100" data-muestra><div class="small text-uppercase fw-semibold mb-2" style="color:${esc(c.s || '')}">Muestra</div>
-        <div class="fs-3 lh-sm mb-2" style="font-family:'${esc(m.fuente || '')}';font-weight:700">${esc(s.name)}</div><p class="mb-3" style="font-family:'${esc(m.fuente || '')}'">${esc(s.frase || 'Así se verá el texto del sitio.')}</p>
-        <span class="btn" style="background:${esc(c.p || '')};color:#fff">Botón principal</span></div></div></div>
-      ${guardarBtn()}${RO ? '' : '<div class="mt-3"><button class="btn btn-sm btn-link px-0" data-propios>Prefiero colores y letra propios para el sitio</button></div>'}`;
-    const pinta = () => { const v = leer(el), mu = $('[data-muestra]', el); mu.style.background = v.c_bg; mu.style.color = v.c_ink; };
-    el.oninput = (e) => { if (e.target.name === 'paleta') { const p = C.paletas.find((x) => x.id === e.target.value); if (p) { $('[name=c_bg]', el).value = p.fondo; $('[name=c_ink]', el).value = p.texto || c.ink || '#111111'; } } pinta(); };
-    pinta();
-    const pr = $('[data-propios]', el); if (pr) pr.onclick = async () => { try { await api(`${B}/sitios/${s.id}/diseno`, { method: 'PUT', body: { usa_marca: false } }); toast('Ahora el sitio tiene colores y letra propios'); listo(); } catch (x) { toast(x.message, false); } };
-    alGuardar(el, async () => { const v = leer(el); await api(`${B}/sitios/${s.id}/diseno`, { method: 'PUT', body: { paleta: v.paleta, colores: { bg: v.c_bg, ink: v.c_ink } } }); listo(); });
   }
 
   // Tarjetas de presentación (antes en Marca): el mismo editor, que vive en marca.js
@@ -447,7 +400,7 @@ DW.ready.then((me) => {
     const desc = (lista, id) => esc(lista.find((x) => x.id === id)?.descripcion || '');
     const grupos = {}; for (const a of C.animaciones) (grupos[a.categoria] ||= []).push(a);
     const sel = (n, lista, v) => `<select class="form-select" name="${n}">${lista.map(([id, t]) => opt(id, t, v)).join('')}</select>`;
-    el.innerHTML = `${ia('El estilo define la forma: bordes, espacios, tarjetas y la portada (cómo van la foto y el texto). Cambiar el estilo trae sus colores y letra; después los ajustas en «Colores y letra».')}
+    el.innerHTML = `<h3 class="h6"><i class="bi bi-grid-1x2"></i> Estilo</h3>${ia('El estilo define la forma: bordes, espacios, tarjetas y la portada (cómo van la foto y el texto). Los colores y las letras salen de <b>Marca</b>.')}
       <div class="row g-3">
         ${campo('Estilo', `<select class="form-select" name="estilo">${C.estilos.map((e) => opt(e.id, `${e.nombre}${e.referencia ? ` · ${e.referencia}` : ''}`, d.estilo)).join('')}</select>`, 'col-md-6', `<span data-d-estilo>${desc(C.estilos, d.estilo)}</span>`)}
         ${campo('Portada (foto + texto)', `<select class="form-select" name="portada">${C.portadas.map((p) => opt(p.id, p.nombre, d.portada)).join('')}</select>`, 'col-md-6', `<span data-d-portada>${desc(C.portadas, d.portada)}</span>`)}
@@ -470,10 +423,53 @@ DW.ready.then((me) => {
     });
   }
 
-  // 5. Tono (cómo le habla a la persona) y secciones
+  // 5. Páginas del sitio (el plan del menú) + tono y secciones. La IA crea las que falten con su nombre y lo que debe llevar cada una.
+  const COMUNES = ['Inicio', 'Nosotros', 'Servicios', 'Productos', 'Equipo', 'Precios', 'Preguntas frecuentes', 'Galería', 'Contacto'];
+  const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
+  const planDe = (txt) => String(txt || '').split(String(txt || '').includes('\n') ? '\n' : ',').map((x) => x.trim()).filter(Boolean)
+    .map((x) => { const i = x.indexOf(':'); return i > 0 ? { n: x.slice(0, i).trim(), nota: x.slice(i + 1).trim() } : { n: x, nota: '' }; });
+  function panelPaginas(el, s, C, listo) { partes(el, (b) => panelPlan(b, s, listo), (b) => panelVoz(b, s, C, listo)); }
+  function panelPlan(el, s, listo) {
+    let plan = planDe(s.config?.brief?.paginas);
+    if (!plan.length) plan = (s.paginas.length ? s.paginas.map((p) => p.title || p.slug) : ['Inicio', 'Nosotros', 'Servicios', 'Contacto']).map((n) => ({ n, nota: '' }));
+    const existe = (n) => s.paginas.some((p) => norm(p.title) === norm(n) || norm(p.slug) === norm(n));
+    const leerPlan = () => { $$('[data-pn]', el).forEach((i) => { plan[+i.dataset.pn].n = i.value.trim(); }); $$('[data-pnota]', el).forEach((i) => { plan[+i.dataset.pnota].nota = i.value.trim(); }); };
+    const texto = () => plan.filter((x) => x.n).map((x) => (x.nota ? `${x.n}: ${x.nota}` : x.n)).join('\n');
+    const pinta = () => {
+      el.innerHTML = `<h3 class="h6"><i class="bi bi-layout-text-window"></i> Páginas del sitio</h3>${ia('Arma aquí el menú del sitio: qué páginas tendrá, en qué orden y qué debe ir en cada una. La IA crea las que falten con eso; las que ya existen se cambian en «Ver y editar».')}
+        <div class="d-grid gap-2 mb-2">${plan.map((x, i) => `<div class="d-flex flex-wrap gap-2 align-items-center"><span class="badge rounded-pill text-bg-light border">${i + 1}</span>
+          <input class="form-control form-control-sm" style="max-width:190px" data-pn="${i}" value="${esc(x.n)}" maxlength="60" placeholder="Nombre"${RO ? ' disabled' : ''}>
+          <input class="form-control form-control-sm" style="flex:1 1 220px;width:auto" data-pnota="${i}" value="${esc(x.nota)}" maxlength="300" placeholder="Qué debe llevar (opcional)"${RO ? ' disabled' : ''}>
+          ${existe(x.n) ? '<span class="badge text-bg-success">Creada</span>' : '<span class="badge text-bg-warning">Por crear</span>'}
+          ${RO ? '' : `<button class="btn btn-sm btn-link p-0" data-sube="${i}"${i ? '' : ' disabled'} aria-label="Subir"><i class="bi bi-arrow-up"></i></button><button class="btn btn-sm btn-link text-danger p-0" data-quita="${i}" aria-label="Quitar"><i class="bi bi-x-lg"></i></button>`}</div>`).join('')}</div>
+        ${RO ? '' : `<div class="d-flex flex-wrap gap-1">${COMUNES.filter((n) => !plan.some((x) => norm(x.n) === norm(n))).map((n) => `<button class="btn btn-sm btn-outline-secondary rounded-pill" data-mas="${esc(n)}"><i class="bi bi-plus"></i> ${esc(n)}</button>`).join('')}<button class="btn btn-sm btn-outline-primary rounded-pill" data-mas=""><i class="bi bi-plus"></i> Otra</button></div>
+        <div class="d-flex flex-wrap gap-2 mt-3"><button class="btn btn-primary" data-guardar-plan><i class="bi bi-check2"></i> Guardar páginas</button>${plan.some((x) => x.n && !existe(x.n)) ? '<button class="btn btn-outline-primary" data-ia-plan><i class="bi bi-stars"></i> Que la IA cree las que faltan</button>' : ''}</div>`}`;
+    };
+    const guardar = async () => { if (!texto()) throw new Error('Deja al menos una página'); await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: { brief: { paginas: texto() } } }); s.config.brief = { ...(s.config.brief || {}), paginas: texto() }; };
+    el.onclick = async (e) => {
+      const b = e.target.closest('button'); if (!b || RO) return;
+      leerPlan();
+      if (b.dataset.mas !== undefined) { plan.push({ n: b.dataset.mas, nota: '' }); pinta(); if (!b.dataset.mas) $(`[data-pn="${plan.length - 1}"]`, el)?.focus(); return; }
+      if (b.dataset.quita !== undefined) { plan.splice(+b.dataset.quita, 1); return pinta(); }
+      if (b.dataset.sube !== undefined) { const i = +b.dataset.sube; [plan[i - 1], plan[i]] = [plan[i], plan[i - 1]]; return pinta(); }
+      try {
+        if (b.hasAttribute('data-guardar-plan')) { await guardar(); toast('Páginas guardadas'); return pinta(); }
+        if (b.hasAttribute('data-ia-plan')) {
+          await guardar(); pinta();
+          const faltan = plan.filter((x) => x.n && !existe(x.n)).map((x) => `${x.n}${x.nota ? ` (${x.nota})` : ''}`).join(', ');
+          const q = `En el sitio web «${s.name}» (id ${s.id}) crea las páginas que faltan: ${faltan}. Lee primero sitios.ver_sitio (brief, tono y diseño) y sitios.listar_imagenes; guarda cada una con sitios.guardar_pagina usando solo el contenido real y en el orden del menú. No cambies las páginas que ya existen.`;
+          if (window.DwIA?.ask) return window.DwIA.ask(q);
+          await navigator.clipboard.writeText(q); toast('Pedido copiado: pégalo en Claude');
+        }
+      } catch (x) { toast(x.message, false); }
+    };
+    pinta();
+  }
+
+  // Tono (cómo le habla a la persona) y secciones
   function panelVoz(el, s, C, listo) {
     const b = s.config?.brief || {}, sec = new Set(s.diseno?.secciones || []);
-    el.innerHTML = `${ia('El tono es cómo le habla el sitio a quien lo visita. La IA escribe todos los textos con ese tono y arma la portada con las secciones que marques, en ese orden.')}
+    el.innerHTML = `<h3 class="h6"><i class="bi bi-chat-quote"></i> Tono y secciones de la portada</h3>${ia('El tono es cómo le habla el sitio a quien lo visita. La IA escribe todos los textos con ese tono y arma la portada con las secciones que marques, en ese orden.')}
       <div class="row g-3">
         ${s.diseno?.usa_marca ? `<div class="col-md-8"><label class="form-label small fw-semibold mb-1">Tono y trato</label><div class="d-flex flex-wrap align-items-center gap-2"><span>${esc((C.tonos.find(([v]) => v === b.tono) || [, b.tono])[1] || '')} · ${b.trato === 'usted' ? 'de usted' : 'de tú'}</span>${irMarca('Cambiar en Marca')}</div><div class="form-text">Salen del tono de voz de Marca, el mismo de los mensajes y la IA.</div></div>`
           : `${campo('Tono', `<select class="form-select" name="tono"><option value="">— Elegir —</option>${C.tonos.map(([v, t]) => opt(v, t, b.tono)).join('')}</select>`, 'col-md-4')}
@@ -504,7 +500,7 @@ DW.ready.then((me) => {
     secciones.forEach((sc, i) => anda(sc.datos || {}, [], i));
     return out;
   }
-  function panelVer(el, s) {
+  function panelVer(el, s, listo) {
     if (!s.paginas.length) {
       el.innerHTML = `${ia('Todavía no hay páginas. Cuando tengas los datos, el logo y el tono listos, toca «Que la IA lo arme»: la IA lee todo lo que dejaste aquí y escribe las páginas.')}
         <div class="card"><div class="card-body"><div class="small text-body-secondary mb-2">O pégale esto a Claude:</div><pre class="small bg-body-tertiary p-2 rounded mb-2" style="white-space:pre-wrap">${esc(pedidoIA(s))}</pre>
@@ -513,18 +509,23 @@ DW.ready.then((me) => {
       return;
     }
     let pag = s.paginas.find((p) => p.slug === 'inicio') || s.paginas[0], modo = RO ? '' : 'editar', sel = null;
+    const I = s.config.idiomas || {}, principal = I.principal || 'es', otros = (I.otros || []).filter((l) => l !== principal);
+    let idioma = principal;
+    const soloVer = () => toast('En otro idioma solo se ve; para cambiar sus textos, pídeselo a la IA');
     el.innerHTML = `${ia('Es el borrador. En «Editar» toca cualquier texto para cambiarlo; en «Mapa de calor» ves dónde hacen clic los visitantes (solo cuando ya está publicado). Para cambios grandes, pídeselos a la IA.')}
       <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
         <select class="form-select form-select-sm w-auto" data-pag>${s.paginas.map((p) => opt(p.slug, p.title || p.slug, pag.slug)).join('')}</select>
+        ${otros.length ? `<select class="form-select form-select-sm w-auto" data-idi aria-label="Idioma">${[principal, ...otros].map((l) => opt(l, NOMBRES_IDIOMA[l] || l, principal)).join('')}</select>` : ''}
         <div class="btn-group btn-group-sm">${[['', 'Ver'], ...(RO ? [] : [['editar', 'Editar']]), ['calor', 'Mapa de calor']].map(([m, t]) => `<button class="btn btn-outline-primary${m === modo ? ' active' : ''}" data-modo="${m}">${t}</button>`).join('')}</div>
         <select class="form-select form-select-sm w-auto" data-equipo hidden><option value="d">Computador</option><option value="m">Celular</option></select>
         <button class="btn btn-sm btn-link ms-auto" data-nueva><i class="bi bi-box-arrow-up-right"></i> Abrir aparte</button>
       </div>
       <div class="card mb-2" data-edicion hidden><div class="card-body p-2 d-flex gap-2 align-items-start"><textarea class="form-control form-control-sm" rows="2" data-texto></textarea>
         <button class="btn btn-sm btn-primary" data-ok>Guardar</button><button class="btn btn-sm btn-outline-secondary" data-cancelar>Cancelar</button></div></div>
-      <div class="position-relative border rounded overflow-hidden"><iframe title="Vista previa" class="w-100 d-block" style="height:70vh;border:0" data-frame></iframe><div class="position-absolute top-0 start-0 w-100" style="pointer-events:none" data-calor></div></div>`;
+      <div class="position-relative border rounded overflow-hidden"><iframe title="Vista previa" class="w-100 d-block" style="height:70vh;border:0" data-frame></iframe><div class="position-absolute top-0 start-0 w-100" style="pointer-events:none" data-calor></div></div>
+      <details class="card mt-4"><summary class="card-header small fw-semibold"><i class="bi bi-translate"></i> Idiomas del sitio${otros.length ? ` · ${[principal, ...otros].map((l) => NOMBRES_IDIOMA[l] || l).join(', ')}` : ' · solo uno'}</summary><div class="card-body" data-idiomas></div></details>`;
     const fr = $('[data-frame]', el), cap = $('[data-calor]', el), ed = $('[data-edicion]', el), ta = $('[data-texto]', el), eq = $('[data-equipo]', el);
-    const url = () => `${B}/sitios/${s.id}/vista?pagina=${encodeURIComponent(pag.slug)}${modo ? `&modo=${modo}` : ''}`;
+    const url = () => `${B}/sitios/${s.id}/vista?pagina=${encodeURIComponent(pag.slug)}${modo ? `&modo=${modo}` : ''}${idioma !== principal ? `&idioma=${idioma}` : ''}`;
     const carga = () => { ed.hidden = true; cap.innerHTML = ''; eq.hidden = modo !== 'calor'; fr.style.height = '70vh'; fr.src = url(); };
     const calor = async () => {
       let r; try { r = await api(`${B}/sitios/${s.id}/calor?pagina=${encodeURIComponent(pag.slug === 'inicio' ? 'index.html' : `${pag.slug}.html`)}&equipo=${eq.value}`); } catch (x) { toast(x.message, false); return; }
@@ -549,7 +550,7 @@ DW.ready.then((me) => {
     window.addEventListener('message', onMsg);
     el.onclick = async (e) => {
       const m = e.target.closest('[data-modo]');
-      if (m) { modo = m.dataset.modo; $$('[data-modo]', el).forEach((b) => b.classList.toggle('active', b === m)); return carga(); }
+      if (m) { if (m.dataset.modo === 'editar' && idioma !== principal) return soloVer(); modo = m.dataset.modo; $$('[data-modo]', el).forEach((b) => b.classList.toggle('active', b === m)); return carga(); }
       if (e.target.closest('[data-nueva]')) return window.open(`${B}/sitios/${s.id}/vista?pagina=${encodeURIComponent(pag.slug)}`, '_blank', 'noopener');
       if (e.target.closest('[data-cancelar]')) { ed.hidden = true; return; }
       if (e.target.closest('[data-ok]') && sel) {
@@ -563,6 +564,9 @@ DW.ready.then((me) => {
     };
     $('[data-pag]', el).onchange = (e) => { pag = s.paginas.find((p) => p.slug === e.target.value); carga(); };
     eq.onchange = calor;
+    const si = $('[data-idi]', el);
+    if (si) si.onchange = () => { idioma = si.value; if (idioma !== principal && modo === 'editar') { modo = ''; $$('[data-modo]', el).forEach((b) => b.classList.toggle('active', b.dataset.modo === '')); soloVer(); } carga(); };
+    panelIdiomas($('[data-idiomas]', el), s, listo || (() => {}));
     carga();
   }
 
@@ -683,7 +687,7 @@ DW.ready.then((me) => {
     let d; try { d = await api(`${B}/sitios/${s.id}/dominio`); } catch (x) { el.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
     const EST = { activo: ['ok', 'Activo'], pendiente: ['soon', 'Pendiente'], sin_dominio: ['free', 'Sin dominio'] };
     const regs = (d.registros || []).map((r) => `<tr><td><code>${esc(r.tipo)}</code></td><td><code class="user-select-all">${esc(r.nombre)}</code></td><td><code class="user-select-all text-break">${esc(r.valor)}</code></td><td class="small text-body-secondary">${esc(r.nota || '')}</td></tr>`).join('');
-    el.innerHTML = `${ia(`Pon el sitio en su propio dominio (miclub.org). Si el dominio está en Cloudflare de Diwilo, queda listo solo; si lo compraste en otro lado, aquí te decimos qué registro poner en tu DNS (un <b>CNAME</b> hacia <b>${esc(d.destino_cname)}</b>).${d.publicado ? '' : ' Recuerda publicar el sitio para que se vea.'}`)}
+    el.innerHTML = `<h3 class="h6"><i class="bi bi-globe2"></i> Dominio</h3>${ia(`Pon el sitio en su propio dominio (miclub.org). Si el dominio está en Cloudflare de Diwilo, queda listo solo; si lo compraste en otro lado, aquí te decimos qué registro poner en tu DNS (un <b>CNAME</b> hacia <b>${esc(d.destino_cname)}</b>).${d.publicado ? '' : ' Recuerda publicar el sitio para que se vea.'}`)}
       <div class="card mb-3"><div class="card-body">
         <div class="d-flex flex-wrap gap-2 align-items-center mb-2"><b class="me-auto">${d.dominio ? esc(d.dominio) : 'Sin dominio'}</b>${chip(...(EST[d.estado] || ['free', d.estado]))}</div>
         ${d.nota ? `<p class="small text-body-secondary mb-2">${esc(d.nota)}</p>` : ''}
@@ -741,7 +745,17 @@ DW.ready.then((me) => {
     };
   }
 
-  // 7. Visitas (sin datos personales)
+  // En vivo: cómo está el sitio ahora (estado, dirección, páginas) y sus visitas
+  function panelVivo(el, s) {
+    const dir = s.dominio || `/s/${s.slug}/`;
+    el.innerHTML = `<div class="card mb-3"><div class="card-body d-flex flex-wrap gap-3 align-items-center">
+        <div class="me-auto"><div class="fw-semibold">${esc(dir)} ${chip(...(ESTADO[s.status] || ['free', s.status]))}</div>
+          <div class="small text-body-secondary">${s.paginas.length} ${s.paginas.length === 1 ? 'página' : 'páginas'}${s.version ? ` · versión ${s.version} publicada` : ''}${s.config?.blog?.activo ? ' · con blog' : ''}</div></div>
+        <a class="btn btn-sm btn-outline-primary" href="${B}/sitios/${s.id}/vista" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Ver el sitio</a></div></div><div data-visitas></div>`;
+    return panelVisitas($('[data-visitas]', el), s);
+  }
+
+  // Visitas (sin datos personales)
   async function panelVisitas(el, s) {
     el.innerHTML = '<p class="text-body-secondary">Cargando…</p>';
     let a; try { a = await api(`${B}/sitios/${s.id}/analitica?dias=30`); } catch (x) { el.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
@@ -757,7 +771,7 @@ DW.ready.then((me) => {
   async function panelPublicar(el, s, listo) {
     let d; try { d = await api(`${B}/sitios/${s.id}/detalle`); } catch (x) { el.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
     const tieneInicio = d.paginas.some((p) => p.slug === 'inicio');
-    el.innerHTML = `${ia('Publicar guarda una versión fija de todas las páginas y la deja en línea en su dirección. Lo que cambies después queda en borrador hasta volver a publicar.')}
+    el.innerHTML = `<h3 class="h6"><i class="bi bi-globe"></i> Publicar</h3>${ia('Publicar guarda una versión fija de todas las páginas y la deja en línea en su dirección. Lo que cambies después queda en borrador hasta volver a publicar.')}
       <div class="card mb-3"><div class="card-body d-flex flex-wrap gap-3 align-items-center">
         <div class="me-auto"><div class="fw-semibold">/s/${esc(d.slug)}/ ${chip(...(ESTADO[d.status] || ['free', d.status]))}</div>
           <div class="small text-body-secondary">${d.paginas.length} ${d.paginas.length === 1 ? 'página' : 'páginas'}${tieneInicio ? '' : ' · falta la página «inicio»'}</div></div>
