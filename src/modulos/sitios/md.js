@@ -10,7 +10,7 @@ export const slugify = (s) => String(s || '').toLowerCase().normalize('NFD').rep
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
 
 // Solo http(s), rutas del sitio, anclas, mailto y tel
-const safeUrl = (u) => (/^(https?:\/\/|\/|#|mailto:|tel:)/i.test(u.trim()) ? u.trim() : '#');
+const safeUrl = (u) => (/^(https?:\/\/|\/|#|mailto:|tel:|\.{1,2}\/)/i.test(u.trim()) ? u.trim() : '#');
 
 function inline(text) {
   const codes = [];

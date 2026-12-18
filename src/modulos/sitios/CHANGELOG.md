@@ -5,6 +5,8 @@
 - Aislado (`aislado.js`): en `/s/<sitio>/` (misma dirección que la app) y en la vista previa del panel, el HTML propio de un negocio va con CSP `sandbox` (origen opaco: su JS no toca la sesión ni las APIs del panel). En dominio propio y en diwilo.com no hace falta. En la vista aislada las fotos van dentro (data URL); el editor de la vista y la vista en vivo del blog funcionan aislados.
 - `__BASE__` en el marco y las páginas = raíz del sitio (`/s/<sitio>/` o `/`): enlaces y fotos que sirven igual en las dos direcciones.
 - Los POST públicos del sitio (formulario, medidor, me gusta) responden con CORS abierto (desde la página aislada el origen es `null`).
+- Blog: las fotos dentro de una entrada usan la raíz del sitio (antes fallaban en `/s/<sitio>/`); en Markdown se aceptan enlaces relativos (`../hospedaje`); los sitios con marco de un negocio traen el CSS del blog del módulo y los íconos (colores con `--p`, `--ink`, `--muted`, `--surface`).
+- Primer sitio traído así: Casa Almarita (CD Presencia).
 
 ## 1.7.0 — 2026-12-18
 - Una sola pestaña «Contenido, estilo y SEO» con UN botón Guardar: 1. Datos, 2. Páginas (nombre + qué lleva = su descripción en Google, creadas y por crear), 3. Portada y tono, 4. Estilo, 5. Google y redes (revisión, imagen al compartir, ícono, verificación, redirecciones). Cada parte dice qué va a Google. Se quitaron las pestañas Datos y estilo, Páginas tono y secciones, y SEO (los enlaces viejos llevan aquí).

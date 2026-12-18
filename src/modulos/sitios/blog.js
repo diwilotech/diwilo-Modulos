@@ -17,7 +17,7 @@ import { renderMarkdown, plainText, slugify } from './md.js';
 import { esc, renderMarco, siteCss } from './render.js';
 import { fontsUrl, estiloDe } from './diseno.js';
 import { conMarca } from './marca.js';
-import { vistaPanel } from './aislado.js';
+import { vistaPanel, DIWILO } from './aislado.js';
 import { avisosHtml, AVISOS_CSS, AVISOS_JS, hayAvisos, textos, idiomasDe } from './extras.js';
 import { suscribir, darDeBaja, avisarSuscriptores, emailOk, cuantos } from '../marketing/suscripciones.js';
 
@@ -145,7 +145,9 @@ export function ctxPub(env, s, { base = '/', host = '' }) {
 export function documento(X, { titulo, desc, ruta, cuerpo, headExtra = '', ogImg = '', ogType = 'website' }) {
   const { s, config, marco, base } = X, I = idiomasDe(config), t = textos(I.principal);
   const avisos = hayAvisos(config) ? avisosHtml(config, { t, pagina: 'blog' }) : '';
-  if (marco) return renderMarco({ ...s, config }, { titulo, desc, ruta, cuerpo, headExtra: `${headExtra}<style>${MARCO_CSS}${avisos ? AVISOS_CSS : ''}</style>`, ogImg, ogType,
+  // Marco de un negocio (no diwilo.com, que trae su propio CSS del blog): el CSS del blog del módulo y los íconos, con los colores del sitio (--p, --ink…)
+  const propio = marco && s.business_id !== DIWILO ? `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/light/style.css"><style>${BLOG_CSS}</style>` : '';
+  if (marco) return renderMarco({ ...s, config }, { titulo, desc, ruta, cuerpo, headExtra: `${headExtra}${propio}<style>${MARCO_CSS}${avisos ? AVISOS_CSS : ''}</style>`, ogImg, ogType,
     extra: `<script src="${esc(base)}blog/blog.js" defer></script>${avisos ? `\n${avisos}\n<script>${AVISOS_JS}</script>` : ''}` });
   const d = parse(s.diseno, {}), e = (d.colores && estiloDe(d)) || { tx: 'none', al: 'left' };
   // Sitio del catálogo: misma cabecera y pie de sus páginas (enlaces relativos resueltos con <base>)
@@ -175,7 +177,10 @@ export async function marcoCatalogo(X) {
 const portada = (X, p) => (p.has_cover ? `${X.url(`/img/portada-${p.id}`)}?v=${p.updated_at}` : null);
 const catIcon = (X, c) => X.ic(CAT_ICON[slugify(c)] || 'article');
 const coverHtml = (X, p, cls = '') => { const u = portada(X, p); return u ? `<img class="post-cover ${cls}" src="${esc(u)}" alt="" loading="lazy">` : `<div class="post-cover post-cover--ph ${cls}" aria-hidden="true">${catIcon(X, p.category)}</div>`; };
-const md = (X, text) => renderMarkdown(text || '', { host: X.s.dominio || '' });
+const md = (X, text) => {   // las fotos internas (/blog/img/…) van con la raíz del sitio (también en /s/<sitio>/)
+  const m = renderMarkdown(text || '', { host: X.s.dominio || '' });
+  return { ...m, html: m.html.replace(/(src|href)="\/blog\/img\//g, `$1="${X.url('/img/')}`) };
+};
 
 // «Me gusta» (sin datos personales: el navegador recuerda si ya lo marcó) y suscripción por correo (la guarda Marketing)
 const meGusta = (X, p) => `<button type="button" class="like-btn" data-like="${X.url(`/${esc(p.slug)}/me-gusta`)}" aria-pressed="false" aria-label="Me gusta">${X.ic('heart')}<span data-like-n>${Number(p.likes) || 0}</span></button>`;
