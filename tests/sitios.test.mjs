@@ -44,7 +44,7 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   check('Sitios: «Del color de mi app» vuelve a la paleta calculada', dmw2.diseno.colores.p === '#15803d' && dmw2.diseno.fuentes.h === 'Lora', JSON.stringify(dmw2.diseno.colores));
   const pr0 = await A.app(`${S}/${id}/diseno`, { method: 'PUT', body: { usa_marca: false } });
   const dm4 = (await A.app(`${S}/${id}`)).data;
-  check('Sitios: se puede apagar «usar la marca» y vuelve a sus colores propios', pr0.status === 200 && dm4.diseno.usa_marca === false && !dm4.marca && dm4.diseno.fuentes.h !== 'Lora', JSON.stringify(dm4.diseno.fuentes));
+  check('Sitios: la marca es obligatoria (apagarla no cambia nada) y el lema de Marca es la frase', pr0.status === 200 && dm4.diseno.usa_marca === true && dm4.marca && dm4.diseno.fuentes.h === 'Lora', JSON.stringify(dm4.diseno.fuentes));
   await A.app(`${S}/${id}/diseno`, { method: 'PUT', body: { usa_marca: true } });
 
   // Vista previa sin páginas
@@ -88,7 +88,7 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
 
   // Exportar y publicar
   const ex = (await A.app(`${S}/${id}/exportar`)).data.archivos;
-  check('Sitios: exporta los archivos del sitio', ex['index.html'] && ex['nosotros.html'] && ex['css/sitio.css'].includes('--p:#112233') && ex['js/animaciones.js'] && /href="css\/sitio\.css"/.test(ex['index.html']), Object.keys(ex || {}).join());
+  check('Sitios: exporta los archivos del sitio (con el color y el logo de Marca)', ex['index.html'] && ex['nosotros.html'] && ex['css/sitio.css'].includes('--p:#15803d') && ex['img/_marca.png'] && ex['js/animaciones.js'] && /href="css\/sitio\.css"/.test(ex['index.html']), Object.keys(ex || {}).join());
   const staff = await newMember(A.id, 'staff');
   check('Sitios: el personal ve el sitio pero no publica (403)', (await staff.app(S)).status === 200 && (await staff.app(`${S}/${id}/publicar`, { method: 'POST', body: {} })).status === 403);
   const pub = await A.app(`${S}/${id}/publicar`, { method: 'POST', body: { nota: 'Primera versión' } });

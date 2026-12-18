@@ -1,5 +1,11 @@
 # Sitios web — cambios
 
+## 1.5.0 — 2026-12-18
+- La marca es OBLIGATORIA: `conMarca` la aplica siempre (salvo sitios con marco propio, como diwilo.com) y `diseno.usa_marca` queda siempre en true; el lema de Marca manda sobre la frase del sitio. Sin «Usar la marca» ni colores propios en la pantalla.
+- Datos y estilo más simple: sin «Frase corta» ni «Tipo de sitio»; espacio, botones, menú y animaciones van en «Más ajustes».
+- Sitio web abre de una vez el sitio (también en el panel de Diwilo: diwilo.com); los sitios de los negocios pasan a la pestaña «Sitios de los negocios» (solo Diwilo).
+- En vivo del sitio de Diwilo: las estadísticas de diwilo.com que tenía la pestaña «En vivo» del panel (en línea ahora, visitas, leads, chats, WhatsApp, links, visitas por día, actividad en tiempo real cada 10 s, páginas, de dónde llegan, campañas, países y dispositivos) con `/admin/api/stats` y `/admin/api/live`.
+
 ## 1.4.0 — 2026-12-18
 - Pestañas reorganizadas: En vivo (estado, dirección y visitas), Ver y editar (con los idiomas adentro: selector de idioma en la vista y la configuración en «Idiomas del sitio»), Tarjetas, SEO, Avisos y formulario, Datos y estilo (en una sola pestaña), Páginas, tono y secciones (plan del menú: qué páginas tendrá, en qué orden y qué lleva cada una, con «Creada / Por crear» y «Que la IA cree las que faltan») y Publicar y dominio (juntas). Los enlaces viejos (#look, #voz, #idiomas, #visitas, #dominio) llevan a su pestaña nueva.
 - Colores y letras salen de la pestaña: se eligen en Marca → Color y letra → «Paleta y letras». El sitio toma de Marca principal, acento, fondo, texto, superficie, texto tenue y las letras de títulos y textos (`marcaParaSitio` / `conMarca`).

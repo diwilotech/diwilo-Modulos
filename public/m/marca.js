@@ -79,7 +79,7 @@ DW.ready.then((me) => {
     const dirty = () => ['tema', 'modo'].some((k) => st[k] !== base[k]) || ['fondo', 'tipografia', 'tono'].some((k) => st[k] !== m[k]) || st.tono_notas !== (m.tono_notas || '') || JSON.stringify(st.web) !== JSON.stringify(m.web || null);
     const logoSrc = me.settings.logo || D.logoApp || null;
 
-    el.innerHTML = `<div class="row g-3"><div class="col-lg-7 d-grid gap-3 align-content-start">
+    el.innerHTML = `<div class="row g-3"><div class="col-xl-8 d-grid gap-3 align-content-start">
         <div class="dw-card"><h2 class="h6 mb-1">Color de tu app</h2><p class="small text-body-secondary mb-3">${CAN ? 'Es el color de tu marca: lo usan tu app, las tarjetas y todo lo que ven tus clientes. Toca uno para verlo en vivo.' : 'Solo el propietario o un administrador pueden cambiarlo.'}</p>
           <div class="d-flex flex-wrap gap-3" data-temas></div>
           <h3 class="h6 mt-4 mb-2">Modo</h3>
@@ -105,8 +105,7 @@ DW.ready.then((me) => {
           <textarea class="form-control" id="mcNotas" rows="2" maxlength="500" placeholder="Ej.: Siempre despídete con «Un abrazo». No uses la palabra «problema»." ${CAN ? '' : 'disabled'}>${esc(st.tono_notas)}</textarea></div>
         ${CAN ? '<div class="d-flex align-items-center gap-2"><button class="btn btn-primary" data-save disabled><i class="bi bi-check-lg me-1"></i>Guardar</button><button class="btn btn-light" data-reset>Deshacer</button><span class="small text-danger" data-err></span></div>'
           : '<p class="small text-body-secondary mb-0"><i class="bi bi-lock me-1"></i>Solo el propietario o un administrador cambia la marca.</p>'}
-      </div>
-      <div class="col-lg-5 order-first order-lg-last"><div class="position-sticky" style="top:76px"><div class="small text-body-secondary mb-2">Tu tarjeta de negocio · en vivo</div><div data-prev></div></div></div></div>`;
+      </div></div>`;
 
     const pintar = () => {
       const t = temaX(), f = O.fuentes.find((x) => x.id === st.tipografia), tono = O.tonos.find((x) => x.id === st.tono), P = t.paleta;
@@ -125,16 +124,6 @@ DW.ready.then((me) => {
         style="${st.tipografia === x.id ? `outline:2px solid ${t.color};outline-offset:1px;` : ''}font-family:${x.familia}"><span class="d-block" style="font-size:1.6rem;line-height:1.1">Aa</span><span class="small">${esc(x.nombre)}</span></button></div>`).join('');
       $('[data-tonos]', el).innerHTML = O.tonos.map((x) => `<button type="button" class="btn text-start p-3 border ${st.tono === x.id ? 'border-primary' : ''}" data-t="${x.id}" ${CAN ? '' : 'disabled'}
         style="${st.tono === x.id ? `outline:2px solid ${t.color};outline-offset:1px` : ''}"><span class="fw-semibold">${esc(x.nombre)}</span><span class="d-block small text-body-secondary fst-italic">“${esc(x.ejemplo)}”</span></button>`).join('');
-      const nombre = D.negocio.nombre || me.business.name || 'Tu negocio';
-      const claro = fondoEf() === 'claro', bgP = claro ? P.fondo : P.fondo_oscuro, txP = claro ? P.texto : P.texto_oscuro;
-      // La vista previa es la tarjeta REAL del negocio, con el color, el fondo y la letra que estás eligiendo (en vivo)
-      const real = D.card;
-      const pal = real && real.accent && real.accent !== 'app' ? (O.temas.find((x) => x.id === real.accent)?.paleta || P) : P;
-      const tarjeta = tarjetaHtml(real || { name: nombre, company: nombre }, { P: pal, claro, familia: f.familia, logo: logoSrc });
-      $('[data-prev]', el).innerHTML = `${tarjeta}
-        <div class="mt-3 p-3 rounded-3" style="background:${claro ? P[50] : 'rgba(var(--bs-body-color-rgb),.06)'};color:${claro ? P.texto : 'var(--bs-body-color)'};font-family:${f.familia}"><div class="small mb-1" style="color:${claro ? P[700] : P[300]}"><i class="bi bi-chat-dots me-1"></i>Así responde tu chat · ${esc(tono.nombre)}</div><div>${esc(tono.ejemplo)}</div></div>
-        ${real ? '<button type="button" class="btn btn-outline-primary btn-sm mt-3 w-100" data-edit-card><i class="bi bi-pencil me-1"></i>Editar los datos de la tarjeta</button>' : ''}`;
-      $('[data-edit-card]', el)?.addEventListener('click', () => irAEditar(real.id));
       pintarWeb();
       const b = $('[data-save]', el); if (b) b.disabled = !dirty();
       if (CAN) window.DW?.applyTheme?.({ tema: st.tema, modo: st.modo }); // el menú y los botones cambian en vivo

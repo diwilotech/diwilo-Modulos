@@ -61,7 +61,7 @@ export function normalizarDiseno(entrada = {}, previo = null) {
   for (const [k, lista] of [['dens', C.extras.densidad], ['bot', C.extras.botones], ['menu', C.extras.menu], ['pila', C.extras.pila]]) if (!lista.some((o) => o[0] === aj[k])) throw new HttpError(400, `Ajuste «${k}» no válido: ${lista.map((o) => o[0]).join(', ')}`);
 
   const coloresAjustados = Object.keys(colores).some((k) => colores[k] !== pal[k]) ? { ...colores } : null;
-  const usa_marca = typeof entrada.usa_marca === 'boolean' ? entrada.usa_marca : !!base?.usa_marca;   // color, letra, logo y tono salen de Marca (marca.js)
+  const usa_marca = true;   // obligatorio desde Sitio web 1.5: color, letras, logo, lema y tono salen SIEMPRE de Marca (marca.js)
   return { usa_marca, tipo, estilo: e.id, paleta: pal.id, colores, colores_ajustados: coloresAjustados, par: par.id, fuentes: { h, b, hw }, portada, animaciones, secciones, ajustes: aj };
 }
 

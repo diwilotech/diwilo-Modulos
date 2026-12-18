@@ -1,5 +1,5 @@
 // El sitio usa la MARCA del negocio (módulo Marca = fuente única): paleta (principal, acento, fondo, texto), letras de títulos y textos, logo, tono y lema.
-// Se aplica AL LEER el sitio (vista previa, publicación, exportación, copia y blog vivo) cuando diseno.usa_marca es true:
+// Se aplica AL LEER el sitio (vista previa, publicación, exportación, copia y blog vivo), SIEMPRE (salvo sitios con marco propio):
 // no se copia nada, así que un cambio en Marca se ve en el sitio (el blog al instante; las páginas al volver a publicar).
 // El logo de Marca se sirve como la imagen virtual img/_marca.png (horizontal si existe; si no, el logo de la app).
 import { brandOf, TEMAS } from '../../lib/marca.js';
@@ -25,15 +25,15 @@ export async function marcaParaSitio(env, businessId) {
 // El sitio con su marca. Respeta la forma de entrada: diseno/config como texto (fila de la BD) o como objeto (sitioCompleto).
 export async function conMarca(env, s) {
   if (!s) return s;
-  const texto = typeof s.diseno === 'string', d = obj(s.diseno);
-  if (d.usa_marca !== true) return s;
+  const texto = typeof s.diseno === 'string', d = obj(s.diseno), c = obj(s.config);
+  // La marca es OBLIGATORIA (todo negocio tiene Marca): solo los sitios con marco propio (diwilo.com) traen su propio look
+  if (c.marco?.head) return s;
   const m = await marcaParaSitio(env, s.business_id).catch(() => null);
   if (!m) return s;
-  const c = obj(s.config);
   const col = Object.fromEntries(['p', 's', 'bg', 'ink', 'sf', 'mu'].filter((k) => m[k]).map((k) => [k, m[k]]));
-  const diseno = { ...d, colores: { ...(d.colores || {}), ...col }, fuentes: { ...(d.fuentes || {}), h: m.fuente_h, b: m.fuente, hw: m.fuente_h === 'Lora' ? 600 : 700 } };
+  const diseno = { ...d, usa_marca: true, colores: { ...(d.colores || {}), ...col }, fuentes: { ...(d.fuentes || {}), h: m.fuente_h, b: m.fuente, hw: m.fuente_h === 'Lora' ? 600 : 700 } };
   const config = { ...c, ...(m.logo ? { logo: LOGO_MARCA } : {}), brief: { ...(c.brief || {}), tono: m.tono, trato: m.trato } };
-  return { ...s, frase: s.frase || m.lema || '', diseno: texto ? JSON.stringify(diseno) : diseno, config: texto ? JSON.stringify(config) : config, marca: m };
+  return { ...s, frase: m.lema || s.frase || '', diseno: texto ? JSON.stringify(diseno) : diseno, config: texto ? JSON.stringify(config) : config, marca: m };
 }
 
 // La imagen del logo de Marca ({ mime, data_url } o null)

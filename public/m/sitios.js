@@ -46,9 +46,11 @@ DW.ready.then((me) => {
   async function lista() {
     acciones.innerHTML = '';
     let rows; try { rows = (await api(`${B}/sitios?limit=200`)).rows; } catch (x) { root.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
-    varios = DIWILO || rows.length > 1;
+    varios = rows.length > 1;
     if (MODO !== 'sitios') return pantallaParte(rows);
-    if (!varios && rows.length === 1) return editor(rows[0].id, pestanaInicial());
+    // Un negocio = un sitio: se abre de una vez (Diwilo abre diwilo.com; los sitios de los negocios están en su pestaña)
+    const suyo = rows.find((x) => x.slug === 'diwilo') || rows[0];
+    if (suyo && (DIWILO || rows.length === 1)) return editor(suyo.id, pestanaInicial());
     if (!rows.length && !DIWILO) {
       root.innerHTML = `${avisoOtro()}<div class="text-center text-body-secondary py-5"><i class="bi bi-window-stack display-5"></i><h2 class="h5 mt-3">Crea el sitio web ${OTRO ? 'de este negocio' : 'de tu negocio'}</h2>
         <p class="mb-3">Llenas los datos y el contenido real, subes las fotos y la IA arma las páginas. El logo, los colores, la letra y el tono salen de <b>Marca</b>.<br>Cada negocio tiene un sitio, con su blog.</p>
@@ -96,11 +98,12 @@ DW.ready.then((me) => {
   // Primero lo del día a día (en vivo, ver y editar, tarjetas, SEO, avisos); luego lo que se arma una vez (datos y estilo, páginas y tono) y al final publicar.
   // Los colores y las letras ya no están aquí: salen de Marca → Color y letra. Los idiomas van dentro de «Ver y editar».
   const PESTANAS = [['vivo', 'bi-broadcast', 'En vivo'], ['ver', 'bi-eye', 'Ver y editar'], ['tarjetas', 'bi-person-vcard', 'Tarjetas'], ['seo', 'bi-search', 'SEO'], ['avisos', 'bi-megaphone', 'Avisos y formulario'],
-    ['datos', 'bi-card-text', 'Datos y estilo'], ['paginas', 'bi-layout-text-window', 'Páginas, tono y secciones'], ['marca', 'bi-images', 'Medios'], ['blog', 'bi-journal-text', 'Blog'], ['publicar', 'bi-globe', 'Publicar y dominio']];
+    ['datos', 'bi-card-text', 'Datos y estilo'], ['paginas', 'bi-layout-text-window', 'Páginas, tono y secciones'], ['marca', 'bi-images', 'Medios'], ['blog', 'bi-journal-text', 'Blog'], ['publicar', 'bi-globe', 'Publicar y dominio'],
+    ['negocios', 'bi-buildings', 'Sitios de los negocios']];
   // Enlaces viejos (#look, #voz…) llevan a la pestaña donde quedó esa parte
   const ANTES = { look: 'datos', estilo: 'datos', voz: 'paginas', idiomas: 'ver', visitas: 'vivo', dominio: 'publicar' };
   // Blog y Medios salen de aquí cuando tienen su propia entrada en el menú; Tarjetas, si el negocio usa Marketing
-  const pestanas = () => PESTANAS.filter(([k]) => !(k === 'blog' && usa('blog') && !OTRO) && !(k === 'marca' && usa('medios') && !OTRO) && !(k === 'tarjetas' && !usa('marketing')));
+  const pestanas = () => PESTANAS.filter(([k]) => !(k === 'blog' && usa('blog') && !OTRO) && !(k === 'marca' && usa('medios') && !OTRO) && !(k === 'tarjetas' && !usa('marketing')) && !(k === 'negocios' && !DIWILO));
   const pestanaInicial = () => { const h = ANTES[location.hash.slice(1)] || location.hash.slice(1); return pestanas().some(([k]) => k === h) ? h : 'vivo'; };
 
   async function editor(id, pestana = 'datos') {
@@ -138,6 +141,7 @@ DW.ready.then((me) => {
       marca: (el) => panelMedios(el, s, () => recargar('marca')),
       blog: (el) => panelBlog(el, s, () => recargar('blog')),
       publicar: (el) => partes(el, (b) => panelPublicar(b, s, () => recargar('publicar')), (b) => panelDominio(b, s)),
+      negocios: (el) => { el.innerHTML = `<h3 class="h6">Sitios de los negocios</h3>${ia('Cada negocio tiene un sitio. «Abrir» entra a ese sitio para verlo y editarlo desde aquí.')}<div data-todos><p class="text-body-secondary small">Cargando…</p></div>`; todos($('[data-todos]', el)); },
     };
     ir(pestana);
   }
@@ -150,12 +154,10 @@ DW.ready.then((me) => {
   // 1. Datos y contenido real
   function panelDatos(el, s, C, listo) {
     const b = s?.config?.brief || {}, k = s?.config?.contacto || {};
-    el.innerHTML = `<h3 class="h6"><i class="bi bi-card-text"></i> Datos</h3>${ia('Con esto la IA escribe los textos de cada página. Pon datos reales (qué hacen, servicios, historia, horarios); lo que falte, la IA te lo pregunta en vez de inventarlo.')}
+    el.innerHTML = `<h3 class="h6"><i class="bi bi-card-text"></i> Datos</h3>${ia('Con esto la IA escribe los textos de cada página. El logo, los colores, las letras, el lema y la descripción del negocio salen de <b>Marca</b>; aquí va lo demás: servicios, historia, horarios y cómo contactarlos.')}
       <div class="row g-3">
         ${campo('Nombre del sitio *', `<input class="form-control" name="name" maxlength="120" value="${esc(s?.name || '')}" required>`)}
         ${campo('Dirección', `<div class="input-group"><span class="input-group-text">/s/</span><input class="form-control" name="slug" maxlength="40" value="${esc(s?.slug || '')}" placeholder="sale del nombre"></div>`)}
-        ${campo('Frase corta (qué hacen)', `<input class="form-control" name="frase" maxlength="200" value="${esc(s?.frase || '')}">`)}
-        ${campo('Tipo de sitio', `<select class="form-select" name="tipo"><option value="">— Elegir —</option>${C.tipos.map((t) => opt(t.id, t.nombre, s?.diseno?.tipo)).join('')}</select>`)}
         ${campo('Contenido real', `<textarea class="form-control" name="contenido" rows="6" maxlength="4000" placeholder="Quiénes son, qué ofrecen, cifras, historia, equipo, precios…">${esc(b.contenido || '')}</textarea>`, 'col-12')}
         ${campo('Sitios de referencia o notas', `<textarea class="form-control" name="referencias" rows="2" maxlength="4000" placeholder="Enlaces que le gustan, qué evitar">${esc(b.referencias || '')}</textarea>`, 'col-12')}
         ${campo('Correo', `<input class="form-control" name="correo" type="email" value="${esc(k.correo || '')}">`, 'col-md-3')}
@@ -167,9 +169,8 @@ DW.ready.then((me) => {
       const v = leer(el);
       if (!v.name) throw new Error('Falta el nombre del sitio');
       const config = { brief: { contenido: v.contenido, referencias: v.referencias }, contacto: { correo: v.correo, telefono: v.telefono, whatsapp: v.whatsapp, direccion: v.direccion } };
-      if (!s) { const r = await api(`${B}/sitios`, { method: 'POST', body: { name: v.name, slug: v.slug || undefined, frase: v.frase, ...(v.tipo ? { tipo: v.tipo } : {}), config } }); return listo(r.id); }
-      await api(`${B}/sitios/${s.id}`, { method: 'PATCH', body: { name: v.name, frase: v.frase, ...(v.slug && v.slug !== s.slug ? { slug: v.slug } : {}) } });
-      if (v.tipo && v.tipo !== s.diseno?.tipo) await api(`${B}/sitios/${s.id}/diseno`, { method: 'PUT', body: { tipo: v.tipo } });
+      if (!s) { const r = await api(`${B}/sitios`, { method: 'POST', body: { name: v.name, slug: v.slug || undefined, config } }); return listo(r.id); }
+      await api(`${B}/sitios/${s.id}`, { method: 'PATCH', body: { name: v.name, ...(v.slug && v.slug !== s.slug ? { slug: v.slug } : {}) } });
       await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: config });
       listo();
     });
@@ -377,12 +378,11 @@ DW.ready.then((me) => {
     const NOM = { p: 'Principal', s: 'Acento', bg: 'Fondo', ink: 'Texto' };
     el.innerHTML = `<div class="card"><div class="card-body d-flex flex-wrap gap-3 align-items-center">
       <div class="d-flex gap-1">${Object.keys(NOM).map((k) => `<span class="d-inline-block rounded-circle border" style="width:30px;height:30px;background:${esc(c[k] || '#ccc')}" title="${NOM[k]}"></span>`).join('')}</div>
-      <div class="me-auto">${d.usa_marca ? `<div class="fw-semibold">Colores, letras, logo y tono: los de la marca del negocio</div>
+      <div class="me-auto">${m ? `<div class="fw-semibold">Colores, letras, logo, lema y tono: los de la marca del negocio</div>
         <div class="small text-body-secondary">Títulos en <span style="font-family:'${esc(f.h || '')}'">${esc(f.h || '')}</span> · textos en <span style="font-family:'${esc(f.b || '')}'">${esc(f.b || '')}</span> · ${m?.logo ? 'con su logo' : 'sin logo todavía'} · tono ${esc(m?.tono_marca || '')}</div>
         <div class="small text-body-secondary">Se cambian en Marca → Color y letra: el blog los toma al instante y las páginas al volver a publicar.</div>`
-        : '<div class="fw-semibold">Este sitio tiene colores y letras propios</div><div class="small text-body-secondary">Lo recomendado es que salgan de Marca, igual que el logo y el tono: así se llenan una sola vez.</div>'}</div>
-      ${d.usa_marca ? irMarca('Cambiar en Marca') : (RO ? '' : '<button class="btn btn-sm btn-primary" data-usar-marca><i class="bi bi-palette"></i> Usar la marca</button>')}</div></div>`;
-    const um = $('[data-usar-marca]', el); if (um) um.onclick = async () => { try { await api(`${B}/sitios/${s.id}/diseno`, { method: 'PUT', body: { usa_marca: true } }); toast('El sitio usa la marca'); listo(); } catch (x) { toast(x.message, false); } };
+        : '<div class="fw-semibold">Este sitio usa su marco propio</div><div class="small text-body-secondary">Su cabecera, letras y colores vienen del marco (como diwilo.com).</div>'}</div>
+      ${m ? irMarca('Cambiar en Marca') : ''}</div></div>`;
   }
 
   // Tarjetas de presentación (antes en Marca): el mismo editor, que vive en marca.js
@@ -404,6 +404,7 @@ DW.ready.then((me) => {
       <div class="row g-3">
         ${campo('Estilo', `<select class="form-select" name="estilo">${C.estilos.map((e) => opt(e.id, `${e.nombre}${e.referencia ? ` · ${e.referencia}` : ''}`, d.estilo)).join('')}</select>`, 'col-md-6', `<span data-d-estilo>${desc(C.estilos, d.estilo)}</span>`)}
         ${campo('Portada (foto + texto)', `<select class="form-select" name="portada">${C.portadas.map((p) => opt(p.id, p.nombre, d.portada)).join('')}</select>`, 'col-md-6', `<span data-d-portada>${desc(C.portadas, d.portada)}</span>`)}
+        <details class="col-12"><summary class="small fw-semibold">Más ajustes: espacio, botones, menú y animaciones</summary><div class="row g-3 mt-1">
         ${campo('Espacio', sel('dens', C.ajustes.densidad, aj.dens), 'col-md-4')}
         ${campo('Botones', sel('bot', C.ajustes.botones, aj.bot), 'col-md-4')}
         ${campo('Menú', sel('menu', C.ajustes.menu, aj.menu), 'col-md-4')}
@@ -411,6 +412,7 @@ DW.ready.then((me) => {
           <div class="accordion" id="swAnim">${Object.entries(grupos).map(([g, l], i) => `<div class="accordion-item"><h3 class="accordion-header"><button class="accordion-button collapsed py-2 small" type="button" data-bs-toggle="collapse" data-bs-target="#swA${i}">${esc(g)} <span class="badge text-bg-light ms-2" data-n="${i}">${l.filter((a) => an.has(a.id)).length || ''}</span></button></h3>
             <div id="swA${i}" class="accordion-collapse collapse" data-bs-parent="#swAnim"><div class="accordion-body row g-1 small">${l.map((a) => `<div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" data-anim="${esc(a.id)}"${an.has(a.id) ? ' checked' : ''}> ${esc(a.nombre)} <span class="text-body-secondary">— ${esc(a.descripcion)}</span></label></div>`).join('')}</div></div></div>`).join('')}</div>
         </div>
+        </div></details>
       </div>${guardarBtn()}`;
     el.onchange = (e) => {
       if (e.target.name === 'estilo') $('[data-d-estilo]', el).textContent = C.estilos.find((x) => x.id === e.target.value)?.descripcion || '';
@@ -747,12 +749,61 @@ DW.ready.then((me) => {
 
   // En vivo: cómo está el sitio ahora (estado, dirección, páginas) y sus visitas
   function panelVivo(el, s) {
-    const dir = s.dominio || `/s/${s.slug}/`;
+    const dir = s.dominio || (s.slug === 'diwilo' && DIWILO ? 'diwilo.com' : `/s/${s.slug}/`);
     el.innerHTML = `<div class="card mb-3"><div class="card-body d-flex flex-wrap gap-3 align-items-center">
         <div class="me-auto"><div class="fw-semibold">${esc(dir)} ${chip(...(ESTADO[s.status] || ['free', s.status]))}</div>
           <div class="small text-body-secondary">${s.paginas.length} ${s.paginas.length === 1 ? 'página' : 'páginas'}${s.version ? ` · versión ${s.version} publicada` : ''}${s.config?.blog?.activo ? ' · con blog' : ''}</div></div>
-        <a class="btn btn-sm btn-outline-primary" href="${B}/sitios/${s.id}/vista" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Ver el sitio</a></div></div><div data-visitas></div>`;
-    return panelVisitas($('[data-visitas]', el), s);
+        <a class="btn btn-sm btn-outline-primary" href="${s.slug === 'diwilo' && DIWILO ? 'https://diwilo.com/' : `${B}/sitios/${s.id}/vista`}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Ver el sitio</a></div></div><div data-visitas></div>`;
+    return s.slug === 'diwilo' && DIWILO ? vivoDiwilo($('[data-visitas]', el)) : panelVisitas($('[data-visitas]', el), s);
+  }
+  // diwilo.com: visitas, en línea ahora, actividad en tiempo real (cada 10 s), páginas, de dónde llegan, campañas, países y dispositivos
+  const cargarViz = () => (window.DwViz ? Promise.resolve() : new Promise((ok) => { const j = document.createElement('script'); j.src = `${EN_ADMIN ? '/admin/m/' : '/m/'}dwviz.js`; j.onload = j.onerror = () => ok(); document.head.appendChild(j); }));
+  const bandera = (cc) => (cc && cc.length === 2 ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 127397 + c.charCodeAt(0))) : '·');
+  const hace = (ts) => { const x = Math.round((Date.now() - ts) / 1000); return x < 60 ? `${x}s` : x < 3600 ? `${Math.round(x / 60)}m` : x < 86400 ? `${Math.round(x / 3600)}h` : `${Math.round(x / 86400)}d`; };
+  const EVENTO = { pageview: ['bi-eye', 'Visita'], click_whatsapp: ['bi-whatsapp', 'Clic WhatsApp'], chat_open: ['bi-chat-dots', 'Abrió el chat'], lead: ['bi-person-plus', 'Nuevo lead'], cta: ['bi-cursor', 'Clic en botón'] };
+  async function vivoDiwilo(el) {
+    let dias = 7, timer = null;
+    const get = (q) => fetch(`/admin/api/${q}`, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Error ${r.status}`))));
+    const n = (v) => Number(v || 0).toLocaleString('es-CO');
+    el.innerHTML = `<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><h3 class="h6 mb-0 me-auto">Estadísticas de diwilo.com</h3>
+        <div class="btn-group btn-group-sm" data-rango>${[[1, '24 h'], [7, '7 días'], [30, '30 días'], [90, '90 días']].map(([d, x]) => `<button class="btn btn-outline-secondary${d === dias ? ' active' : ''}" data-d="${d}">${x}</button>`).join('')}</div></div>
+      <div class="mb-3" data-kpis></div>
+      <div class="row g-3 mb-3"><div class="col-lg-7"><div class="card h-100"><div class="card-body"><h4 class="h6">Visitas por día</h4><div data-serie></div></div></div></div>
+        <div class="col-lg-5"><div class="card h-100"><div class="card-body"><h4 class="h6"><span class="spinner-grow spinner-grow-sm text-success me-1" role="status" aria-hidden="true"></span>Actividad en tiempo real</h4><div class="small" data-feed style="max-height:280px;overflow:auto"></div></div></div></div></div>
+      <div class="row g-3">${[['pages', 'Páginas más vistas'], ['refs', 'De dónde llegan'], ['utm', 'Campañas (UTM)'], ['countries', 'Países'], ['devices', 'Dispositivos']].map(([k, x]) => `<div class="col-md-6 col-xl-4"><div class="card h-100"><div class="card-body"><h4 class="h6">${x}</h4><div data-r="${k}"></div></div></div></div>`).join('')}</div>`;
+    await cargarViz();
+    const V = window.DwViz;
+    const dominio = (r) => { try { return new URL(r).hostname.replace(/^www\./, ''); } catch { return r || '(directo)'; } };
+    const NOMBRE = { pages: (k) => k || '/', refs: dominio, utm: (k) => k || '—', countries: (k) => `${bandera(k)} ${k || '—'}`, devices: (k) => k || '—' };
+    async function stats() {
+      let s; try { s = await get(`stats?days=${dias}`); } catch (x) { $('[data-kpis]', el).innerHTML = `<p class="text-danger small">${esc(x.message)}</p>`; return; }
+      const k = s.kpi || {};
+      V.kpis($('[data-kpis]', el), [
+        { titulo: 'En línea ahora', valor: n(s.live), icono: 'bi-broadcast', tono: 'ok', activo: s.live > 0, attrs: 'data-en-linea' },
+        { titulo: 'Visitas', valor: n(k.views), detalle: `${n(k.visitors)} visitantes únicos`, icono: 'bi-eye' },
+        { titulo: 'Leads', valor: n(k.leads), icono: 'bi-person-plus', activo: k.leads > 0 },
+        { titulo: 'Chats IA', valor: n(k.chats), icono: 'bi-chat-dots', activo: k.chats > 0 },
+        { titulo: 'Clics WhatsApp', valor: n(k.whatsapp), icono: 'bi-whatsapp', activo: k.whatsapp > 0 },
+        { titulo: 'Clics en links', valor: n(k.link_clicks), icono: 'bi-link-45deg', activo: k.link_clicks > 0 }]);
+      const mapa = Object.fromEntries((s.series || []).map((r) => [r.date, r])), et = [], vis = [], uni = [];
+      for (let i = Math.max(1, dias) - 1; i >= 0; i--) { const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10), r = mapa[d] || {}; et.push(new Date(`${d}T12:00:00Z`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })); vis.push(r.views || 0); uni.push(r.visitors || 0); }
+      V.barras($('[data-serie]', el), { etiquetas: et, series: [{ nombre: 'Visitas', datos: vis }, { nombre: 'Visitantes', datos: uni }], fmt: n });
+      for (const [key, f] of Object.entries(NOMBRE)) {
+        const filas = (s[key] || []).map((r) => ({ nombre: f(r.k), valor: r.n })), box = $(`[data-r="${key}"]`, el);
+        if (filas.length) V.ranking(box, filas, { fmt: n }); else box.innerHTML = '<p class="small text-body-secondary mb-0">Sin datos en este periodo.</p>';
+      }
+    }
+    async function vivo() {
+      let d; try { d = await get('live'); } catch (_) { return; }
+      const feed = $('[data-feed]', el); if (!feed) return;
+      feed.innerHTML = d.events?.length ? d.events.map((e) => { const [ic, nom] = EVENTO[e.type] || ['bi-lightning-charge', e.type]; return `<div class="d-flex gap-2 align-items-center py-1 border-bottom"><span class="text-body-secondary font-monospace" style="width:34px">${hace(e.ts)}</span><i class="bi ${ic}"></i><span class="flex-grow-1 text-truncate">${esc(nom)} · ${esc(e.label || e.path || '')}</span><span class="text-body-secondary">${bandera(e.country)} ${esc(e.device || '')}</span></div>`; }).join('')
+        : '<p class="text-body-secondary mb-0">Sin actividad en los últimos 30 minutos.</p>';
+      const v = $('[data-en-linea] .v', el); if (v) v.textContent = n((d.live || []).length);
+    }
+    $('[data-rango]', el).onclick = (e) => { const b = e.target.closest('[data-d]'); if (!b) return; dias = +b.dataset.d; $$('[data-d]', el).forEach((x) => x.classList.toggle('active', x === b)); stats(); };
+    await stats(); vivo();
+    let i = 0;
+    timer = setInterval(() => { if (!document.body.contains(el)) return clearInterval(timer); if (document.hidden) return; vivo(); if (++i % 6 === 0) stats(); }, 10000);
   }
 
   // Visitas (sin datos personales)
