@@ -39,14 +39,14 @@ DW.ready.then((me) => {
       <div class="small text-body-secondary">${esc(s.frase || '')}</div>
       <div class="d-flex align-items-center gap-1">${['p', 's', 'bg', 'ink'].map((k) => `<span class="d-inline-block rounded-circle border" style="width:16px;height:16px;background:${esc(c[k] || '#ccc')}"></span>`).join('')}
         <span class="small text-body-secondary ms-1">${esc(s.diseno?.fuentes?.h || '')}</span></div>
-      <div class="small text-body-secondary">${s.paginas} ${s.paginas === 1 ? 'página' : 'páginas'} · /s/${esc(s.slug)}/${s.version ? ` · v${s.version}` : ''}</div>
+      <div class="small text-body-secondary">${s.paginas} ${s.paginas === 1 ? 'página' : 'páginas'} · ${s.dominio ? `<i class="bi bi-globe2"></i> ${esc(s.dominio)}` : `/s/${esc(s.slug)}/`}${s.version ? ` · v${s.version}` : ''}${s.config?.blog?.activo ? ' · <i class="bi bi-journal-text"></i> blog' : ''}</div>
       <div class="mt-auto pt-2"><button class="btn btn-sm btn-outline-primary" data-abrir="${s.id}"><i class="bi bi-pencil"></i> Abrir</button></div>
     </div></div></div>`; }).join('')}</div>`;
   }
 
   // ───────── Editor ─────────
   const PESTANAS = [['datos', 'bi-card-text', 'Datos'], ['marca', 'bi-image', 'Logo y fotos'], ['look', 'bi-palette', 'Colores y letra'], ['estilo', 'bi-grid-1x2', 'Estilo'],
-    ['voz', 'bi-chat-quote', 'Tono y secciones'], ['ver', 'bi-eye', 'Ver y editar'], ['visitas', 'bi-graph-up', 'Visitas'], ['publicar', 'bi-globe', 'Publicar']];
+    ['voz', 'bi-chat-quote', 'Tono y secciones'], ['ver', 'bi-eye', 'Ver y editar'], ['blog', 'bi-journal-text', 'Blog'], ['visitas', 'bi-graph-up', 'Visitas'], ['dominio', 'bi-globe2', 'Dominio'], ['publicar', 'bi-globe', 'Publicar']];
 
   async function editor(id, pestana = 'datos') {
     acciones.innerHTML = '';
@@ -77,6 +77,8 @@ DW.ready.then((me) => {
       voz: (el) => panelVoz(el, s, C, () => recargar('voz')),
       ver: (el) => panelVer(el, s),
       visitas: (el) => panelVisitas(el, s),
+      blog: (el) => panelBlog(el, s, () => recargar('blog')),
+      dominio: (el) => panelDominio(el, s),
       publicar: (el) => panelPublicar(el, s, () => recargar('publicar')),
     };
     ir(pestana);
@@ -288,6 +290,8 @@ DW.ready.then((me) => {
       if (d.t === 'alto' && modo) fr.style.height = `${Math.max(400, d.h)}px`;
       if (d.t === 'listo') { if (modo === 'editar') fr.contentWindow.postMessage({ t: 'mapa', items: textos(pag.secciones) }, location.origin); if (modo === 'calor') calor(); }
       if (d.t === 'click' && modo === 'editar') {
+        if (!d.ed && pag.secciones[d.sec]?.tipo === 'html' && !RO) { sel = `${d.sec}|html`; ta.value = pag.secciones[d.sec].datos.html || ''; ta.rows = 14; ta.classList.add('font-monospace'); ed.hidden = false; ta.focus(); fr.contentWindow.postMessage({ t: 'sel', sec: d.sec }, location.origin); return; }
+        ta.rows = 2; ta.classList.remove('font-monospace');
         if (!d.ed) { toast('Para cambiar esa parte (fotos, enlaces, orden) pídeselo a la IA'); return; }
         sel = d.ed; const [i, ruta] = sel.split('|'); let v = pag.secciones[+i].datos; for (const k of ruta.split('.')) v = v?.[k];
         ta.value = v ?? ''; ed.hidden = false; ta.focus(); fr.contentWindow.postMessage({ t: 'sel', sec: +i, ed: sel }, location.origin);
@@ -301,7 +305,7 @@ DW.ready.then((me) => {
       if (e.target.closest('[data-cancelar]')) { ed.hidden = true; return; }
       if (e.target.closest('[data-ok]') && sel) {
         const [i, ruta] = sel.split('|'), secciones = structuredClone(pag.secciones), ks = ruta.split('.');
-        let o = secciones[+i].datos; for (const k of ks.slice(0, -1)) o = o[k]; o[ks.at(-1)] = ta.value.trim();
+        let o = secciones[+i].datos; for (const k of ks.slice(0, -1)) o = o[k]; o[ks.at(-1)] = ruta === 'html' ? ta.value : ta.value.trim();
         try {
           await api(`${B}/sitios/${s.id}/paginas/${encodeURIComponent(pag.slug)}`, { method: 'PUT', body: { titulo: pag.title, secciones, seo_title: pag.seo_title || undefined, seo_desc: pag.seo_desc || undefined, orden: pag.orden } });
           pag.secciones = secciones; toast('Texto cambiado'); carga();
@@ -311,6 +315,177 @@ DW.ready.then((me) => {
     $('[data-pag]', el).onchange = (e) => { pag = s.paginas.find((p) => p.slug === e.target.value); carga(); };
     eq.onchange = calor;
     carga();
+  }
+
+
+  // Blog del sitio: una función más del sitio (como en WordPress). Se ve vivo en <sitio>/blog, sin volver a publicar.
+  async function panelBlog(el, s, listo) {
+    const b = s.config.blog || {}, a = b.autor || {};
+    el.innerHTML = `${ia('El blog vive dentro del sitio: al activarlo sale «Blog» en el menú y cada entrada publicada aparece de una vez en <b>/blog</b> con el diseño del sitio (no hace falta volver a publicar el sitio). La IA puede escribir borradores (sitios.blog_guardar_entrada).')}
+      <div class="card mb-3"><div class="card-body"><div class="row g-2 align-items-end">
+        <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="bAct" name="activo"${b.activo ? ' checked' : ''}${RO ? ' disabled' : ''}><label class="form-check-label fw-semibold" for="bAct">Blog activo</label></div></div>
+        ${campo('Nombre del blog', `<input class="form-control" name="titulo" value="${esc(b.titulo || '')}" placeholder="Blog de ${esc(s.name)}">`, 'col-md-4')}
+        ${campo('Introducción', `<input class="form-control" name="intro" value="${esc(b.intro || '')}" placeholder="De qué escribimos">`, 'col-md-8')}
+        ${campo('Autor por defecto', `<input class="form-control" name="autor_nombre" value="${esc(a.nombre || '')}">`, 'col-md-4')}
+        ${campo('Foto del autor (https o /ruta)', `<input class="form-control" name="autor_foto" value="${esc(a.foto || '')}">`, 'col-md-4')}
+        ${campo('Bio corta', `<input class="form-control" name="autor_bio" value="${esc(a.bio || '')}">`, 'col-md-4')}
+      </div>${guardarBtn('Guardar blog')}</div></div>
+      <div class="d-flex flex-wrap gap-2 align-items-center mb-2"><h3 class="h6 mb-0 me-auto">Entradas</h3>
+        <select class="form-select form-select-sm w-auto" data-fest><option value="">Todas</option><option value="publicada">Publicadas</option><option value="programada">Programadas</option><option value="borrador">Borradores</option></select>
+        <input class="form-control form-control-sm w-auto" type="search" placeholder="Buscar…" data-fq>
+        ${RO ? '' : '<button class="btn btn-sm btn-primary" data-nueva-e><i class="bi bi-plus-lg"></i> Nueva entrada</button>'}</div>
+      <div data-lista-e><p class="text-body-secondary">Cargando…</p></div>`;
+    alGuardar(el, async () => { const v = leer(el); await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: { blog: { ...b, activo: v.activo, titulo: v.titulo, intro: v.intro, autor: { nombre: v.autor_nombre, foto: v.autor_foto, bio: v.autor_bio } } } }); listo(); });
+    const EST = { publicada: ['ok', 'Publicada'], programada: ['soon', 'Programada'], borrador: ['free', 'Borrador'] };
+    const pintar = async () => {
+      const box = $('[data-lista-e]', el), qs = new URLSearchParams({ estado: $('[data-fest]', el).value, q: $('[data-fq]', el).value.trim() });
+      let rows; try { rows = (await api(`${B}/sitios/${s.id}/entradas?${qs}`)).rows; } catch (x) { box.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
+      box.innerHTML = rows.length ? `<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th></th><th>Título</th><th>Estado</th><th>Categoría</th><th>Fecha</th><th class="text-end">Lecturas</th></tr></thead><tbody>
+        ${rows.map((p) => `<tr role="button" data-e="${p.id}"><td style="width:64px">${p.cover_url ? `<img src="${esc(p.cover_url)}" alt="" class="rounded" style="width:56px;height:36px;object-fit:cover">` : '<i class="bi bi-journal-text text-body-secondary fs-4"></i>'}</td>
+          <td class="fw-semibold">${esc(p.title)}${p.featured ? ' <i class="bi bi-star-fill text-warning small"></i>' : ''}</td><td>${chip(...(EST[p.estado] || ['free', p.estado]))}</td><td class="small">${esc(p.category || '')}</td><td class="small">${fecha(p.published_at || p.updated_at)}</td><td class="text-end">${p.views}</td></tr>`).join('')}</tbody></table></div>`
+        : `<div class="text-center text-body-secondary py-4"><i class="bi bi-journal-text fs-2"></i><p class="mb-0">${b.activo ? 'Aún no hay entradas.' : 'Activa el blog y escribe la primera entrada (o pídesela a la IA).'}</p></div>`;
+    };
+    el.onclick = (e) => { if (e.target.closest('[data-nueva-e]')) return editorEntrada(el, s, null, () => panelBlog(el, s, listo)); const r = e.target.closest('[data-e]'); if (r) editorEntrada(el, s, +r.dataset.e, () => panelBlog(el, s, listo)); };
+    $('[data-fest]', el).onchange = pintar; let tq; $('[data-fq]', el).oninput = () => { clearTimeout(tq); tq = setTimeout(pintar, 300); };
+    pintar();
+  }
+
+  // Portada de marca: en Diwilo Admin la misma de las entradas anteriores (/admin/cover.js); en las apps, una con los colores del sitio
+  async function portadaMarca(s, p) {
+    try { const m = await import('/admin/cover.js'); return await m.composeCover({ title: p.title, category: p.category || '', tags: p.tags || '' }); } catch (_) { /* no es el panel de Diwilo */ }
+    const c = s.diseno?.colores || {}, cv = document.createElement('canvas'); cv.width = 1600; cv.height = 900; const g = cv.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 1600, 900); gr.addColorStop(0, c.p || '#1f2a44'); gr.addColorStop(1, c.s || '#4f7cff'); g.fillStyle = gr; g.fillRect(0, 0, 1600, 900);
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.font = `700 32px ${s.diseno?.fuentes?.b || 'sans-serif'}`; g.fillText((p.category || s.name).toUpperCase(), 110, 170);
+    g.font = `800 84px ${s.diseno?.fuentes?.h || 'sans-serif'}`; const pal = String(p.title || '').split(/\s+/), lineas = []; let l = '';
+    for (const w of pal) { if (g.measureText(`${l} ${w}`).width > 1380 && l) { lineas.push(l); l = w; } else l = l ? `${l} ${w}` : w; } if (l) lineas.push(l);
+    lineas.slice(0, 5).forEach((t, i) => g.fillText(t, 110, 300 + i * 100)); g.font = `600 30px ${s.diseno?.fuentes?.b || 'sans-serif'}`; g.fillText(s.name, 110, 820);
+    return cv.toDataURL('image/webp', 0.85);
+  }
+
+  async function editorEntrada(el, s, eid, volver) {
+    let p = { title: '', slug: '', excerpt: '', content: '', category: '', tags: '', author: '', status: 'borrador', featured: 0, published_at: null, seo_title: '', seo_desc: '' }, cover;
+    if (eid) try { p = await api(`${B}/sitios/${s.id}/entradas/${eid}`); } catch (x) { toast(x.message, false); return; }
+    const local = (ms) => (ms ? new Date(ms - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
+    el.innerHTML = `<div class="d-flex flex-wrap gap-2 align-items-center mb-3"><button class="btn btn-sm btn-outline-secondary" data-volver-e><i class="bi bi-arrow-left"></i> Entradas</button>
+        <h3 class="h6 mb-0 me-auto">${eid ? 'Editar entrada' : 'Nueva entrada'}</h3>
+        ${eid ? '<button class="btn btn-sm btn-outline-primary" data-vista-e><i class="bi bi-eye"></i> Vista previa</button>' : ''}
+        ${RO ? '' : '<button class="btn btn-sm btn-outline-primary" data-ia-e><i class="bi bi-stars"></i> Pedir a la IA</button>'}</div>
+      <div class="row g-3">
+        <div class="col-lg-8"><div class="row g-2">
+          ${campo('Título', `<input class="form-control form-control-lg" name="title" value="${esc(p.title)}" required>`, 'col-12')}
+          ${campo('Resumen', `<textarea class="form-control" name="excerpt" rows="2">${esc(p.excerpt || '')}</textarea>`, 'col-12', 'Sale en las tarjetas y en Google.')}
+          <div class="col-12"><div class="d-flex align-items-center gap-2 mb-1"><label class="form-label small fw-semibold mb-0 me-auto">Contenido (Markdown: ## títulos, **negrita**, listas, [enlace](url), tablas)</label>
+            ${RO ? '' : '<label class="btn btn-sm btn-outline-secondary mb-0"><i class="bi bi-image"></i> Insertar foto<input type="file" accept="image/*" hidden data-foto-e></label>'}</div>
+            <textarea class="form-control font-monospace" name="content" rows="22">${esc(p.content || '')}</textarea></div>
+        </div></div>
+        <div class="col-lg-4"><div class="row g-2">
+          ${campo('Estado', `<select class="form-select" name="status">${opt('borrador', 'Borrador', p.status)}${opt('publicada', 'Publicada', p.status)}</select>`, 'col-6')}
+          ${campo('Fecha de publicación', `<input class="form-control" type="datetime-local" name="published_at" value="${local(p.published_at)}">`, 'col-6', 'Futura = programada')}
+          <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="featured" id="eFeat"${p.featured ? ' checked' : ''}><label class="form-check-label" for="eFeat">Destacada (va primero en el blog)</label></div></div>
+          ${campo('Categoría', `<input class="form-control" name="category" value="${esc(p.category || '')}">`, 'col-6')}
+          ${campo('Etiquetas', `<input class="form-control" name="tags" value="${esc(p.tags || '')}" placeholder="a, b, c">`, 'col-6')}
+          ${campo('Autor', `<input class="form-control" name="author" value="${esc(p.author || '')}" placeholder="${esc(s.config.blog?.autor?.nombre || '')}">`, 'col-6')}
+          ${campo('Dirección', `<input class="form-control" name="slug" value="${esc(p.slug || '')}" placeholder="sale del título">`, 'col-6')}
+          <div class="col-12"><label class="form-label small fw-semibold mb-1">Portada</label><div class="border rounded p-2 text-center" data-cov>${p.cover_url ? `<img src="${esc(p.cover_url)}" class="img-fluid rounded" alt="">` : '<span class="small text-body-secondary">Sin portada</span>'}</div>
+            ${RO ? '' : `<div class="d-flex flex-wrap gap-1 mt-1"><label class="btn btn-sm btn-outline-secondary mb-0">Subir<input type="file" accept="image/*" hidden data-cov-f></label><button class="btn btn-sm btn-outline-secondary" data-cov-m>Portada de marca</button><button class="btn btn-sm btn-link text-danger" data-cov-x>Quitar</button></div>`}</div>
+          ${campo('Título SEO', `<input class="form-control" name="seo_title" value="${esc(p.seo_title || '')}">`, 'col-12')}
+          ${campo('Descripción SEO', `<textarea class="form-control" name="seo_desc" rows="2">${esc(p.seo_desc || '')}</textarea>`, 'col-12')}
+        </div></div>
+      </div>
+      ${RO ? '' : `<div class="d-flex gap-2 mt-3"><button class="btn btn-primary" data-guardar-e><i class="bi bi-check2"></i> Guardar</button>${eid && ADMIN ? '<button class="btn btn-outline-danger ms-auto" data-borrar-e><i class="bi bi-trash"></i> Borrar</button>' : ''}</div>`}`;
+    const verCov = (u) => { $('[data-cov]', el).innerHTML = u ? `<img src="${esc(u)}" class="img-fluid rounded" alt="">` : '<span class="small text-body-secondary">Sin portada</span>'; };
+    const ta = $('[name=content]', el);
+    el.onclick = async (e) => {
+      try {
+        if (e.target.closest('[data-volver-e]')) return volver();
+        if (e.target.closest('[data-vista-e]')) return window.open(`${B}/sitios/${s.id}/entradas/${eid}/vista`, '_blank', 'noopener');
+        if (e.target.closest('[data-ia-e]')) { const v = leer(el); const q = `En el blog del sitio «${s.name}» (id ${s.id}) ${eid ? `mejora la entrada id ${eid} «${v.title}»` : `escribe un borrador${v.title ? ` titulado «${v.title}»` : ''}`} con sitios.blog_guardar_entrada. Usa solo datos reales; déjala en borrador.`; if (window.DwIA?.ask) return window.DwIA.ask(q); await navigator.clipboard.writeText(q); return toast('Pedido copiado: pégalo en Claude'); }
+        if (e.target.closest('[data-cov-m]')) { cover = await portadaMarca(s, leer(el)); verCov(cover); return toast('Portada lista: guarda para conservarla'); }
+        if (e.target.closest('[data-cov-x]')) { cover = ''; verCov(''); return; }
+        if (e.target.closest('[data-borrar-e]')) { if (!await confirm(`¿Borrar «${p.title}»? No se puede deshacer.`)) return; await api(`${B}/sitios/${s.id}/entradas/${eid}`, { method: 'DELETE' }); toast('Borrada'); return volver(); }
+        const g = e.target.closest('[data-guardar-e]');
+        if (g) {
+          const v = leer(el); if (!v.title) return toast('Falta el título', false);
+          g.disabled = true;
+          const r = await api(`${B}/sitios/${s.id}/entradas`, { method: 'POST', body: { ...v, id: eid || undefined, content: ta.value, featured: v.featured, published_at: v.published_at ? Date.parse(v.published_at) : null, ...(cover !== undefined ? { cover } : {}) } });
+          toast(r.estado === 'publicada' ? 'Publicada' : r.estado === 'programada' ? 'Programada' : 'Borrador guardado');
+          return editorEntrada(el, s, r.id, volver);
+        }
+      } catch (x) { toast(x.message, false); $$('[data-guardar-e]', el).forEach((b) => { b.disabled = false; }); }
+    };
+    el.onchange = async (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      try {
+        const { url } = await reducir(f);
+        if (e.target.matches('[data-cov-f]')) { cover = url; verCov(url); }
+        if (e.target.matches('[data-foto-e]')) { const r = await api(`${B}/sitios/${s.id}/blog/imagenes`, { method: 'POST', body: { data: url, entrada_id: eid || undefined } }); const pos = ta.selectionStart || ta.value.length; ta.setRangeText(`\n![${f.name.replace(/\.[a-z]+$/i, '')}](${r.url})\n`, pos, pos, 'end'); toast('Foto insertada'); }
+      } catch (x) { toast(x.message, false); }
+      e.target.value = '';
+    };
+  }
+
+  // Dominio propio: se conecta con Cloudflare. Si el dominio está en la cuenta de Diwilo queda solo; si no, se muestran los registros DNS a poner.
+  async function panelDominio(el, s) {
+    el.innerHTML = '<p class="text-body-secondary">Cargando…</p>';
+    let d; try { d = await api(`${B}/sitios/${s.id}/dominio`); } catch (x) { el.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
+    const EST = { activo: ['ok', 'Activo'], pendiente: ['soon', 'Pendiente'], sin_dominio: ['free', 'Sin dominio'] };
+    const regs = (d.registros || []).map((r) => `<tr><td><code>${esc(r.tipo)}</code></td><td><code class="user-select-all">${esc(r.nombre)}</code></td><td><code class="user-select-all text-break">${esc(r.valor)}</code></td><td class="small text-body-secondary">${esc(r.nota || '')}</td></tr>`).join('');
+    el.innerHTML = `${ia(`Pon el sitio en su propio dominio (miclub.org). Si el dominio está en Cloudflare de Diwilo, queda listo solo; si lo compraste en otro lado, aquí te decimos qué registro poner en tu DNS (un <b>CNAME</b> hacia <b>${esc(d.destino_cname)}</b>).${d.publicado ? '' : ' Recuerda publicar el sitio para que se vea.'}`)}
+      <div class="card mb-3"><div class="card-body">
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-2"><b class="me-auto">${d.dominio ? esc(d.dominio) : 'Sin dominio'}</b>${chip(...(EST[d.estado] || ['free', d.estado]))}</div>
+        ${d.nota ? `<p class="small text-body-secondary mb-2">${esc(d.nota)}</p>` : ''}
+        ${d.errores?.length ? `<div class="alert alert-warning small py-2">${d.errores.map(esc).join('<br>')}</div>` : ''}
+        ${regs ? `<div class="table-responsive"><table class="table table-sm"><thead><tr><th>Tipo</th><th>Nombre</th><th>Valor</th><th></th></tr></thead><tbody>${regs}</tbody></table></div>` : ''}
+        ${ADMIN ? `<div class="row g-2 align-items-end mt-1">${campo('Dominio', `<input class="form-control" name="dominio" value="${esc(d.dominio || '')}" placeholder="miclub.org">`, 'col-md-6')}
+          <div class="col-auto"><button class="btn btn-primary" data-conectar><i class="bi bi-link-45deg"></i> ${d.dominio ? 'Volver a conectar' : 'Conectar'}</button></div>
+          ${d.dominio ? '<div class="col-auto"><button class="btn btn-outline-secondary" data-revisar><i class="bi bi-arrow-repeat"></i> Revisar</button></div><div class="col-auto"><button class="btn btn-outline-danger" data-quitar>Quitar</button></div>' : ''}</div>` : '<p class="small text-body-secondary mb-0">Solo el administrador cambia el dominio.</p>'}
+        ${d.cloudflare ? '' : '<p class="small text-warning-emphasis mt-2 mb-0"><i class="bi bi-exclamation-triangle"></i> Cloudflare aún no está conectado en Diwilo: el dominio queda guardado y se activa cuando se conecte.</p>'}
+      </div></div>
+      <div data-cf></div>`;
+    el.onclick = async (e) => {
+      try {
+        if (e.target.closest('[data-revisar]')) return panelDominio(el, s);
+        if (e.target.closest('[data-conectar]')) { const v = $('[name=dominio]', el).value.trim(); if (!v) return toast('Escribe el dominio', false); await api(`${B}/sitios/${s.id}/dominio`, { method: 'PUT', body: { dominio: v } }); toast('Dominio guardado'); return panelDominio(el, s); }
+        if (e.target.closest('[data-quitar]')) { if (!await confirm(`¿Quitar ${d.dominio} de este sitio? El sitio sigue en su dirección /s/${s.slug}/.`)) return; await api(`${B}/sitios/${s.id}/dominio`, { method: 'DELETE' }); toast('Dominio quitado'); return panelDominio(el, s); }
+      } catch (x) { toast(x.message, false); }
+    };
+    if (ADMIN) panelCloudflare($('[data-cf]', el));   // solo responde en Diwilo Admin (403 en las apps: no se muestra)
+  }
+
+  // Solo Diwilo Admin: conexión con Cloudflare, destino de los dominios externos y DNS de los dominios de la cuenta
+  async function panelCloudflare(box) {
+    let k; try { k = await api(`${B}/cloudflare`); } catch (_) { box.innerHTML = ''; return; }
+    if (!k.token) {
+      box.innerHTML = `<div class="card border-warning"><div class="card-body small"><h3 class="h6"><i class="bi bi-cloud"></i> Conectar Cloudflare (una sola vez)</h3>
+        <ol class="mb-0"><li>En Cloudflare → Mi perfil → API Tokens → <b>Create Token</b> → «Custom token» con: <i>Zone · Zone · Read</i>, <i>Zone · DNS · Edit</i>, <i>Zone · Workers Routes · Edit</i>, <i>Zone · SSL and Certificates · Edit</i> (todas las zonas) y <i>Account · Workers Scripts · Edit</i>.</li>
+        <li>Guárdalo en Diwilo Modulos: <code class="user-select-all">npx wrangler secret put CF_API_TOKEN</code> (o pídeselo a Claude).</li>
+        <li>Vuelve aquí y toca «Preparar dominios externos».</li></ol></div></div>`;
+      return;
+    }
+    box.innerHTML = `<div class="card"><div class="card-body"><div class="d-flex flex-wrap gap-2 align-items-center mb-2"><h3 class="h6 mb-0 me-auto"><i class="bi bi-cloud-check"></i> Cloudflare ${k.listo ? 'conectado' : `(${esc(k.token_estado || '')})`}</h3>
+        <span class="small text-body-secondary">Destino de dominios externos: <code>${esc(k.destino_cname)}</code> ${esc(k.destino?.status || '')}</span><button class="btn btn-sm btn-outline-secondary" data-prep>Preparar dominios externos</button></div>
+      <div class="d-flex gap-2 align-items-center mb-2"><label class="small fw-semibold">DNS de</label><select class="form-select form-select-sm w-auto" data-zona><option value="">Elige un dominio…</option></select></div>
+      <div data-dns></div></div></div>`;
+    const zs = await api(`${B}/cloudflare/zonas`).then((r) => r.rows).catch((x) => { toast(x.message, false); return []; });
+    $('[data-zona]', box).insertAdjacentHTML('beforeend', zs.map((z) => `<option value="${esc(z.id)}">${esc(z.nombre)} (${esc(z.estado)})</option>`).join(''));
+    const dns = async () => {
+      const z = $('[data-zona]', box).value, out = $('[data-dns]', box); if (!z) { out.innerHTML = ''; return; }
+      let rows; try { rows = (await api(`${B}/cloudflare/zonas/${z}/dns`)).rows; } catch (x) { out.innerHTML = `<p class="text-danger small">${esc(x.message)}</p>`; return; }
+      out.innerHTML = `<div class="table-responsive"><table class="table table-sm align-middle small"><thead><tr><th>Tipo</th><th>Nombre</th><th>Valor</th><th>Proxy</th><th></th></tr></thead><tbody>
+        ${rows.map((r) => `<tr><td><code>${esc(r.tipo)}</code></td><td>${esc(r.nombre)}</td><td class="text-break">${esc(r.valor)}${r.prioridad != null ? ` <span class="text-body-secondary">(${r.prioridad})</span>` : ''}</td><td>${r.proxy ? '<i class="bi bi-cloud-fill text-warning"></i>' : ''}</td><td class="text-end"><button class="btn btn-sm btn-link text-danger p-0" data-del-r="${esc(r.id)}" data-n="${esc(`${r.tipo} ${r.nombre}`)}"><i class="bi bi-trash"></i></button></td></tr>`).join('')}
+        <tr><td><select class="form-select form-select-sm" data-n-t>${['A', 'AAAA', 'CNAME', 'TXT', 'MX', 'CAA', 'SRV', 'NS'].map((t) => `<option>${t}</option>`).join('')}</select></td><td><input class="form-control form-control-sm" data-n-n placeholder="www"></td><td><input class="form-control form-control-sm" data-n-v placeholder="valor"></td>
+          <td><input class="form-check-input" type="checkbox" data-n-p checked title="Proxy de Cloudflare"></td><td><button class="btn btn-sm btn-primary" data-add-r>Agregar</button></td></tr></tbody></table></div>`;
+    };
+    $('[data-zona]', box).onchange = dns;
+    box.onclick = async (e) => {
+      const z = $('[data-zona]', box).value;
+      try {
+        if (e.target.closest('[data-prep]')) { const r = await api(`${B}/cloudflare/preparar`, { method: 'POST', body: {} }); toast(`Listo: ${r.destino} (${r.fallback})`); return panelCloudflare(box); }
+        if (e.target.closest('[data-add-r]')) { await api(`${B}/cloudflare/zonas/${z}/dns`, { method: 'POST', body: { tipo: $('[data-n-t]', box).value, nombre: $('[data-n-n]', box).value, valor: $('[data-n-v]', box).value, proxy: $('[data-n-p]', box).checked } }); toast('Registro creado'); return dns(); }
+        const del = e.target.closest('[data-del-r]');
+        if (del) { if (!await confirm(`¿Borrar el registro ${del.dataset.n}? Si lo usa un sitio o el correo, dejará de funcionar.`)) return; await api(`${B}/cloudflare/zonas/${z}/dns/${del.dataset.delR}`, { method: 'DELETE' }); toast('Registro borrado'); return dns(); }
+      } catch (x) { toast(x.message, false); }
+    };
   }
 
   // 7. Visitas (sin datos personales)

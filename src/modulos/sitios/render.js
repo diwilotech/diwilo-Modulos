@@ -114,12 +114,16 @@ export const SECCIONES = {
     return sec('contacto', 'dos', `<div class="dos-g"><div${an(fx)}>${head({ rev: '' }, dt.titulo || 'Contacto', '')}<p>${esc(T(dt.texto, 400))}</p>${k.direccion ? `<p><b>${esc(T(k.direccion, 200))}</b></p>` : ''}<div class="vias">${via}</div></div>${form}</div>`);
   },
 };
+// HTML propio: solo lo puede guardar la organización de Diwilo (api.js → seccionesOk); para sitios hechos a mano como diwilo.com
+SECCIONES.html = (dt) => String(dt.html ?? '').slice(0, 60000);
 const GLOBALES = ['footer'];
 
 // ───────── Estructura común ─────────
 const menuDe = (sitio, paginas, config) => {
   const m = lista(config.menu, 8);
-  return m.length ? m.map((x) => ({ texto: T(x.texto, 40), href: href(x.href) })) : paginas.filter((p) => p.slug !== 'inicio' || paginas.length > 1).slice(0, 7).map((p) => ({ texto: p.title, href: urlPag(p.slug) }));
+  const out = m.length ? m.map((x) => ({ texto: T(x.texto, 40), href: href(x.href) })) : paginas.filter((p) => p.slug !== 'inicio' || paginas.length > 1).slice(0, 7).map((p) => ({ texto: p.title, href: urlPag(p.slug) }));
+  if (config.blog?.activo && !out.some((x) => /^\/?blog\/?$/.test(x.href))) out.push({ texto: T(config.blog.titulo, 40) || 'Blog', href: 'blog' });
+  return out;
 };
 function cabecera(sitio, paginas, config, fx, actual) {
   const m = menuDe(sitio, paginas, config), logo = img(config.logo);
@@ -171,9 +175,15 @@ export const siteCss = (d) => `${tokensCss(d)}\n${PAGINA_CSS}`;
 export function renderPagina(sitio, pagina, paginas, { inline = true, modo = '', analitica = false } = {}) {
   const d = sitio.diseno, config = sitio.config || {}, fx = efectos(d), e = estiloDe(d);
   const secciones = lista(pagina.secciones, 30);
+  if (config.marco?.head) {
+    const cuerpo = secciones.map((s, i) => { const h = SECCIONES[s.tipo] && !GLOBALES.includes(s.tipo) ? SECCIONES[s.tipo](s.datos || {}, { d, fx, sitio, config, pagina }) : ''; return modo ? `<div data-sec="${i}">${h}</div>` : h; }).join('\n');
+    const cls = config.marco.clases?.[pagina.slug];
+    return renderMarco(sitio, { titulo: pagina.seo_title || pagina.title, desc: pagina.seo_desc || sitio.frase || '', ruta: rutaLimpia(pagina.slug),
+      cuerpo: `<main id="main"${cls ? ` class="${esc(cls)}"` : ''}>\n${cuerpo}\n</main>`, extra: (analitica ? '<script src="/js/analitica.js" defer></script>' : '') + (modo ? `<script>${EDITOR_JS(modo)}</script>` : '') });
+  }
   const usaIconos = /bi-[a-z]/.test(JSON.stringify(secciones));
   // Con modo (editar/calor) cada sección lleva su número para que la pantalla sepa cuál se tocó; el índice es el de la lista guardada
-  const cuerpo = secciones.map((s, i) => { const h = SECCIONES[s.tipo] && !GLOBALES.includes(s.tipo) ? SECCIONES[s.tipo](s.datos || {}, { d, fx, sitio, config, pagina }) : ''; return modo ? h.replace(/^\s*<section/, `<section data-sec="${i}"`) : h; }).join('\n');
+  const cuerpo = secciones.map((s, i) => { const h = SECCIONES[s.tipo] && !GLOBALES.includes(s.tipo) ? SECCIONES[s.tipo](s.datos || {}, { d, fx, sitio, config, pagina }) : ''; return !modo ? h : /^\s*<section/.test(h) ? h.replace(/^\s*<section/, `<section data-sec="${i}"`) : `<div data-sec="${i}">${h}</div>`; }).join('\n');
   const titulo = pagina.seo_title || (pagina.slug === 'inicio' ? sitio.name : `${pagina.title} · ${sitio.name}`), desc = pagina.seo_desc || sitio.frase || '';
   const css = inline ? `<style>${siteCss(d)}\n${ANIMACIONES_CSS}\n${TRATAMIENTOS_CSS}</style>` : `<link rel="stylesheet" href="css/sitio.css"><link rel="stylesheet" href="css/animaciones.css"><link rel="stylesheet" href="css/tratamientos.css">`;
   const js = (inline ? `<script>${ANIMACIONES_JS}</script>` : '<script src="js/animaciones.js" defer></script>') + (analitica ? '<script src="js/analitica.js" defer></script>' : '') + (modo ? `<script>${EDITOR_JS(modo)}</script>` : '');
@@ -191,7 +201,26 @@ ${pie(sitio, paginas, config)}
 ${js}</body></html>`;
 }
 
+// ───────── Marco propio (sitios hechos a mano, como diwilo.com) ─────────
+// config.marco = { head, cabecera, pie, clases? }: head con __TITLE__, __DESC__, __ROUTE__, __OGIMG__, __OGTYPE__ y __HEADEXTRA__; rutas limpias (/servicios).
+export const rutaLimpia = (slug) => (slug === 'inicio' ? '/' : `/${slug}`);
+export function renderMarco(sitio, { titulo, desc = '', ruta = '/', cuerpo = '', headExtra = '', ogImg = '', ogType = 'website', extra = '' }) {
+  const m = sitio.config.marco, dom = sitio.dominio ? `https://${sitio.dominio}` : '';
+  const head = String(m.head).replaceAll('__TITLE__', esc(T(titulo, 140))).replaceAll('__DESC__', esc(T(desc, 300))).replaceAll('__ROUTE__', ruta.replace(/^\//, ''))
+    .replace('__OGIMG__', ogImg ? `${dom}${ogImg}` : `${dom}/assets/img/og.png`).replace('__OGTYPE__', ogType).replace('__HEADEXTRA__', headExtra).replace('href="/.md"', 'href="/index.md"');
+  const sec = ruta === '/' ? '/' : `/${ruta.split('/')[1]}`;
+  const cab = String(m.cabecera || '').replace(/ aria-current="page"/g, '').replace(`class="nav__link" href="${sec}"`, `class="nav__link" href="${sec}" aria-current="page"`);
+  const pie = String(m.pie || '');
+  return head + cab + cuerpo + (extra ? pie.replace('</body>', `${extra}\n</body>`) : pie);
+}
+
 export function archivosDe(sitio, paginas, { analitica = false } = {}) {
+  if (sitio.config?.marco?.head) {
+    const out = {};
+    for (const p of paginas) out[urlPag(p.slug)] = renderPagina(sitio, p, paginas, { analitica });
+    if (analitica) out['js/analitica.js'] = ANALITICA_JS;
+    return out;
+  }
   const d = sitio.diseno, out = {};
   for (const p of paginas) out[urlPag(p.slug)] = renderPagina(sitio, p, paginas, { inline: false, analitica });
   if (analitica) out['js/analitica.js'] = ANALITICA_JS;
@@ -199,7 +228,7 @@ export function archivosDe(sitio, paginas, { analitica = false } = {}) {
   return out;
 }
 // Medidor de visitas del sitio PUBLICADO: sin cookies ni datos personales. Envía visita, clics (posición) y hasta dónde bajó a «_e» (junto a las páginas).
-export const ANALITICA_JS = `(function(){var P=location.pathname.split('/').pop();if(!/\\.html$/.test(P))P='index.html';var M=innerWidth<700?'m':'d',E=location.pathname.replace(/[^/]*$/,'')+'_e',Q=[['v']],mx=0,n=0;
+export const ANALITICA_JS = `(function(){var P=location.pathname.split('/').pop()||'index.html';if(!/\\.html$/.test(P))P+='.html';var M=innerWidth<700?'m':'d',E=location.pathname.replace(/[^/]*$/,'')+'_e',Q=[['v']],mx=0,n=0;
 function dw(){return Math.max(document.documentElement.scrollWidth,innerWidth)}
 function env(){if(!Q.length)return;var b=JSON.stringify({p:P,w:M,e:Q.splice(0,20)});try{if(!(navigator.sendBeacon&&navigator.sendBeacon(E,b)))fetch(E,{method:'POST',body:b,keepalive:true})}catch(x){}}
 addEventListener('click',function(e){if(n++>=40)return;Q.push(['c',Math.round((e.pageX/dw())*1000)/1000,Math.round(e.pageY)]);if(Q.length>=10)env()},true);

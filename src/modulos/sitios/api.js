@@ -23,8 +23,10 @@ import { Router } from '../../router.js';
 import { normalizarDiseno, catalogoPublico } from './diseno.js';
 import { renderPagina, archivosDe, SECCION_TIPOS, urlPag, href, img } from './render.js';
 import { FORMATO, TONOS, TRATOS } from './formato.js';
+import { rutasBlog, blogPublico } from './blog.js';
+import { rutasDominios, quitarDominio } from './dominios.js';
 
-const MOD = 'sitios', B = '/api/sitios';
+const MOD = 'sitios', B = '/api/sitios', DIWILO = 'diwilo:diwilo';   // la organización de Diwilo puede usar HTML propio (marco y secciones html)
 const SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/, RESERVADOS = ['admin', 'api', 'm', 'c', 'l', 'chat', 'v1', 'wa', 'validar', 'staff', 'login', 's'];
 const T = (v, n = 200) => (v == null ? '' : String(v).trim().slice(0, n));
 const parse = (s, def) => { try { const x = JSON.parse(s); return x ?? def; } catch { return def; } };
@@ -40,7 +42,7 @@ async function slugLibre(c, slug, exceptoId = 0) {
 }
 
 // Configuración común: se reconstruye campo por campo (solo lo conocido, con límites)
-export function configOk(x = {}) {
+export function configOk(x = {}, { confianza = false } = {}) {
   const o = {}, L = (v, n = 8) => (Array.isArray(v) ? v.slice(0, n).filter((i) => i && typeof i === 'object') : []);
   if (x.logo != null) { if (x.logo && !img(x.logo)) throw new HttpError(400, 'El logo debe ser una imagen https:// o una ruta del sitio'); o.logo = T(x.logo, 500); }
   if (x.menu) o.menu = L(x.menu).map((m) => ({ texto: T(m.texto, 40), href: T(m.href, 300) })).filter((m) => m.texto);
@@ -52,17 +54,28 @@ export function configOk(x = {}) {
     for (const [k, lista] of [['tono', TONOS], ['trato', TRATOS]]) if (x.brief[k]) { if (!lista.some((o2) => o2[0] === x.brief[k])) throw new HttpError(400, `${k} no válido: ${lista.map((o2) => o2[0]).join(', ')}`); o.brief[k] = x.brief[k]; }
   }
   if (x.politica_url) o.politica_url = href(x.politica_url) === '#' ? '' : T(x.politica_url, 300);
+  if (x.blog && typeof x.blog === 'object') {
+    const b = x.blog, a = b.autor && typeof b.autor === 'object' ? b.autor : null;
+    o.blog = { activo: !!b.activo, titulo: T(b.titulo, 80), encabezado: T(b.encabezado, 140), intro: T(b.intro, 400), por_pagina: Math.min(24, Math.max(3, Number(b.por_pagina) || 9)), seo_title: T(b.seo_title, 140), seo_desc: T(b.seo_desc, 300),
+      ...(a ? { autor: { nombre: T(a.nombre, 80), foto: img(a.foto) ? T(a.foto, 500) : '', bio: T(a.bio, 300) } } : {}) };
+    if (confianza) for (const k of ['lateral_html', 'cierre_html']) if (typeof b[k] === 'string') o.blog[k] = b[k].slice(0, 20000);
+  }
+  if (x.marco !== undefined) {
+    if (!confianza) throw new HttpError(403, 'El marco con HTML propio solo se usa en los sitios de Diwilo');
+    o.marco = x.marco && typeof x.marco === 'object' && x.marco.head ? { head: String(x.marco.head).slice(0, 30000), cabecera: String(x.marco.cabecera || '').slice(0, 30000), pie: String(x.marco.pie || '').slice(0, 30000),
+      clases: Object.fromEntries(Object.entries(x.marco.clases || {}).filter(([k, v]) => /^[a-z0-9-]{1,40}$/.test(k) && /^[a-z0-9 _-]{1,60}$/i.test(v))) } : null;
+  }
   return o;
 }
 
 export const ENTITIES = {
   sitios: { table: 'sw_sitios', label: 'el sitio', title: 'name', search: ['name', 'slug', 'frase'], order: "CASE status WHEN 'publicado' THEN 0 WHEN 'borrador' THEN 1 ELSE 2 END, id DESC",
-    fields: { name: 'text!', slug: 'text', tipo: 'text', frase: 'text', dominio: 'text' },
+    fields: { name: 'text!', slug: 'text', tipo: 'text', frase: 'text' },   // el dominio se cambia en /dominio (conecta con Cloudflare)
     async beforeCreate(c, row, body) {
       row.app = c.app; row.slug = slugOk(row.slug || row.name); await slugLibre(c, row.slug);
       const d = normalizarDiseno({ ...body, tipo: typeof body.tipo === 'string' ? body.tipo : undefined });
       row.tipo = d.tipo; row.diseno = JSON.stringify(d);
-      row.config = JSON.stringify(configOk(body.config || {}));
+      row.config = JSON.stringify(configOk(body.config || {}, { confianza: c.businessId === DIWILO }));
     },
     async beforeUpdate(c, row, before) {
       if ('slug' in row) {
@@ -70,7 +83,10 @@ export const ENTITIES = {
         if (row.slug !== before.slug) { if (before.status === 'publicado') throw new HttpError(409, 'No se cambia la dirección de un sitio publicado: despublícalo primero'); await slugLibre(c, row.slug, before.id); }
       }
     },
+    async beforeDelete(c, before) { if (before.dominio) await quitarDominio(c, before.id, { silencioso: true }).catch(() => null); },
     async afterDelete(c, before) {
+      await c.env.DB.prepare('DELETE FROM sw_entradas WHERE site_id = ? AND business_id = ?').bind(before.id, c.businessId).run();
+      await c.env.DB.prepare('DELETE FROM sw_blog_imagenes WHERE site_id = ? AND business_id = ?').bind(before.id, c.businessId).run();
       await c.env.DB.prepare('DELETE FROM sw_paginas WHERE site_id = ? AND business_id = ?').bind(before.id, c.businessId).run();
       await c.env.DB.prepare('DELETE FROM sw_versiones WHERE site_id = ? AND business_id = ?').bind(before.id, c.businessId).run();
       await c.env.DB.prepare('DELETE FROM sw_imagenes WHERE site_id = ? AND business_id = ?').bind(before.id, c.businessId).run();
@@ -99,8 +115,9 @@ export async function cambiarDiseno(c, id, cambios) {
   return nuevo;
 }
 export async function cambiarConfig(c, id, cambios, { nombre, frase } = {}) {
-  const s = await api.get(c, 'sitios', id), previa = parse(s.config, {}), nueva = configOk(cambios || {}), cfg = { ...previa, ...nueva, ...(nueva.brief ? { brief: { ...(previa.brief || {}), ...nueva.brief } } : {}) };
-  if (JSON.stringify(cfg).length > 20000) throw new HttpError(400, 'La configuración es demasiado grande');
+  const s = await api.get(c, 'sitios', id), previa = parse(s.config, {}), nueva = configOk(cambios || {}, { confianza: c.businessId === DIWILO }), cfg = { ...previa, ...nueva, ...(nueva.brief ? { brief: { ...(previa.brief || {}), ...nueva.brief } } : {}), ...(nueva.blog ? { blog: { ...(previa.blog || {}), ...nueva.blog } } : {}) };
+  if (cfg.marco === null) delete cfg.marco;
+  if (JSON.stringify(cfg).length > 120000) throw new HttpError(400, 'La configuración es demasiado grande');
   const nm = nombre ? T(nombre, 120) : s.name, fr = frase !== undefined ? T(frase, 200) || null : s.frase;
   await c.env.DB.prepare('UPDATE sw_sitios SET config = ?, name = ?, frase = ?, updated_at = ? WHERE id = ? AND business_id = ?').bind(JSON.stringify(cfg), nm, fr, now(), id, c.businessId).run();
   await audit(c, `Cambió la configuración del sitio «${nm}»`, { modulo: MOD });
@@ -108,21 +125,23 @@ export async function cambiarConfig(c, id, cambios, { nombre, frase } = {}) {
 }
 
 // ───────── Páginas ─────────
-export function seccionesOk(v) {
+export function seccionesOk(v, { confianza = false } = {}) {
   if (!Array.isArray(v) || !v.length) throw new HttpError(400, 'La página necesita al menos una sección: [{ tipo, datos }]');
   if (v.length > 30) throw new HttpError(400, 'Máximo 30 secciones por página');
   const out = v.map((s, i) => {
     if (!s || typeof s !== 'object' || !SECCION_TIPOS.includes(s.tipo)) throw new HttpError(400, `Sección ${i + 1}: tipo no válido «${s?.tipo}». Opciones: ${SECCION_TIPOS.join(', ')}`);
     const datos = s.datos && typeof s.datos === 'object' && !Array.isArray(s.datos) ? s.datos : {};
+    if (s.tipo === 'html' && !confianza) throw new HttpError(400, `Sección ${i + 1}: el HTML propio solo se usa en los sitios de Diwilo; usa las secciones del catálogo`);
+    if (s.tipo === 'html') return { tipo: 'html', datos: { html: String(datos.html ?? '').slice(0, 60000), ...(datos.nombre ? { nombre: T(datos.nombre, 60) } : {}) } };
     return { tipo: s.tipo, datos };
   });
-  if (JSON.stringify(out).length > 80000) throw new HttpError(400, 'La página es demasiado grande (máx. ~80 KB de contenido)');
+  if (JSON.stringify(out).length > (confianza ? 250000 : 80000)) throw new HttpError(400, 'La página es demasiado grande (máx. ~80 KB de contenido)');
   return out;
 }
 export async function guardarPagina(c, id, slug, { titulo, secciones, seo_title, seo_desc, orden }) {
   const s = await api.get(c, 'sitios', id), sl = T(slug, 40).toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]{0,38}$/.test(sl) || (RESERVADOS.includes(sl) && sl !== 'inicio')) throw new HttpError(400, 'La dirección de la página debe ser minúsculas, números y guiones («inicio» es la principal)');
-  const sec = seccionesOk(secciones), ex = await one(c.env, 'SELECT id, title FROM sw_paginas WHERE site_id = ? AND business_id = ? AND slug = ?', id, c.businessId, sl), t = now();
+  const sec = seccionesOk(secciones, { confianza: c.businessId === DIWILO }), ex = await one(c.env, 'SELECT id, title FROM sw_paginas WHERE site_id = ? AND business_id = ? AND slug = ?', id, c.businessId, sl), t = now();
   const ttl = T(titulo, 120) || ex?.title; if (!ttl) throw new HttpError(400, 'Falta el título de la página');
   if (ex) {
     await c.env.DB.prepare('UPDATE sw_paginas SET title = ?, secciones = ?, seo_title = ?, seo_desc = ?, orden = COALESCE(?, orden), updated_at = ? WHERE id = ? AND business_id = ?')
@@ -251,22 +270,38 @@ const cabImg = (mime) => ({ 'content-type': mime, 'x-content-type-options': 'nos
 // Servicio público (RPC Modulos.sitio): la app reenvía /s/<slug>/… y aquí se entrega la última versión PUBLICADA (nunca el borrador)
 const TIPOS = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8' };
 const CSP = "default-src 'none'; img-src https: data:; media-src https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net; script-src 'self'; connect-src 'self'; frame-src https://www.google.com https://www.openstreetmap.org; form-action https:; base-uri 'none'; frame-ancestors 'none'";
-export async function servirSitio(env, app, slug, ruta = '', { method = 'GET', body = '' } = {}) {
-  const nf = () => ({ status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' }, body: 'No encontrado' });
-  if (!/^[a-z][a-z0-9]{1,30}$/.test(app || '') || !SLUG.test(slug || '')) return nf();
-  const s = await env.DB.prepare("SELECT id, business_id, version FROM sw_sitios WHERE app = ? AND slug = ? AND status = 'publicado'").bind(app, slug).first();
-  if (!s) return nf();
-  if (String(ruta || '').replace(/^\/+/, '') === '_e') return method === 'POST' ? registrarEventos(env, s, body) : nf();
-  const v = await env.DB.prepare('SELECT archivos FROM sw_versiones WHERE site_id = ? AND version = ?').bind(s.id, s.version).first();
-  const r = String(ruta || '').replace(/^\/+|\/+$/g, '') || 'index.html';
+export async function servirSitio(env, app, slug, ruta = '', opciones = {}) {
+  if (!/^[a-z][a-z0-9]{1,30}$/.test(app || '') || !SLUG.test(slug || '')) return noEncontrado();
+  const s = await env.DB.prepare("SELECT id, business_id, name, slug, dominio, frase, diseno, config, version FROM sw_sitios WHERE app = ? AND slug = ? AND status = 'publicado'").bind(app, slug).first();
+  return entregar(env, s, ruta, { ...opciones, base: `/s/${slug}/`, host: '' });
+}
+// Dominio propio (RPC Modulos.sitioDominio): el Worker que recibe el dominio (diwilo) pregunta por el Host. www.x.com y x.com son el mismo sitio.
+export async function servirDominio(env, host, ruta = '', opciones = {}) {
+  const h = String(host || '').toLowerCase().replace(/:\d+$/, '');
+  if (!/^[a-z0-9.-]{3,253}$/.test(h)) return noEncontrado();
+  const s = await env.DB.prepare("SELECT id, business_id, name, slug, dominio, frase, diseno, config, version FROM sw_sitios WHERE dominio IN (?, ?, ?) AND status = 'publicado' ORDER BY dominio = ? DESC LIMIT 1")
+    .bind(h, h.replace(/^www\./, ''), `www.${h}`, h).first();
+  return entregar(env, s, ruta, { ...opciones, base: '/', host: h });
+}
+const noEncontrado = () => ({ status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' }, body: 'No encontrado' });
+async function entregar(env, s, ruta, { method = 'GET', body = '', query = '', accept = '', ua = '', base = '/', host = '' } = {}) {
+  if (!s) return noEncontrado();
+  const r0 = String(ruta || '').replace(/^\/+/, '');
+  if (r0 === '_e') return method === 'POST' ? registrarEventos(env, s, body) : noEncontrado();
+  // Blog: vivo (no espera a volver a publicar el sitio)
+  const blog = await blogPublico(env, s, r0.replace(/\/+$/, ''), { base, host, query, accept, ua, method });
+  if (blog) return blog;
+  const r = r0.replace(/\/+$/, '') || 'index.html';
   if (r.startsWith('img/')) {
     const im = await env.DB.prepare('SELECT mime, data_url FROM sw_imagenes WHERE site_id = ? AND nombre = ?').bind(s.id, r.slice(4)).first();
-    return im ? { status: 200, headers: { ...cabImg(im.mime), 'cache-control': 'public, max-age=300' }, body: aBytes(im.data_url) } : nf();
+    return im ? { status: 200, headers: { ...cabImg(im.mime), 'cache-control': 'public, max-age=300' }, body: aBytes(im.data_url) } : noEncontrado();
   }
+  const v = await env.DB.prepare('SELECT archivos FROM sw_versiones WHERE site_id = ? AND version = ?').bind(s.id, s.version).first();
   const files = parse(v?.archivos, {}), cuerpo = files[r] ?? (files[`${r}.html`] ?? null);
-  if (cuerpo == null) return nf();
-  const ext = (r.match(/\.([a-z]+)$/) || [, 'html'])[1];
-  return { status: 200, headers: { 'content-type': TIPOS[ext] || TIPOS.html, 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff', 'content-security-policy': CSP, 'referrer-policy': 'strict-origin-when-cross-origin' }, body: cuerpo };
+  if (cuerpo == null) return noEncontrado();
+  const ext = (r.match(/\.([a-z]+)$/) || [, 'html'])[1], marco = !!parse(s.config, {}).marco?.head;
+  // Con marco propio (sitios de Diwilo, HTML de confianza) no se aplica la CSP estricta: trae sus propios scripts (chat, analítica)
+  return { status: 200, headers: { 'content-type': TIPOS[ext] || TIPOS.html, 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff', ...(marco ? {} : { 'content-security-policy': CSP }), 'referrer-policy': 'strict-origin-when-cross-origin' }, body: cuerpo };
 }
 
 export async function resumen(c) {
@@ -278,6 +313,8 @@ export async function resumen(c) {
 
 export function routes(r) {
   crud(r, { base: B, modulo: MOD, entities: ENTITIES });
+  rutasBlog(r);
+  rutasDominios(r);
   r.get(`${B}/catalogo`, `tenant:${MOD}`, async (c) => json(c.url.searchParams.get('seccion') === 'todo' ? { ...catalogoPublico('todo'), formatos: FORMATO, tonos: TONOS, tratos: TRATOS } : catalogoPublico(c.url.searchParams.get('seccion') || undefined)));
   r.get(`${B}/sitios/:id`, `tenant:${MOD}`, async (c) => json(await sitioCompleto(c, idOf(c))));
   r.get(`${B}/sitios/:id/detalle`, `tenant:${MOD}`, async (c) => {

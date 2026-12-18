@@ -31,7 +31,7 @@ import { linkBySlug, countClick, registrarLead, marcarMatriculado } from './modu
 import { publicCard } from './modulos/marketing/tarjetas.js';
 import { validatePage } from './modulos/finanzas/api.js';
 import { documentoPublico, archivoPublico } from './modulos/proyectos/api.js';
-import { servirSitio } from './modulos/sitios/api.js';
+import { servirSitio, servirDominio } from './modulos/sitios/api.js';
 import { kitOf } from './lib/marca.js';
 import { REG, ejecutarHerramienta } from './lib/registro.js';
 import { guiasDe } from './lib/guias.js';
@@ -142,7 +142,9 @@ export class Modulos extends WorkerEntrypoint {
   }
 
   // Sitios web publicados: la app reenvía /s/<dirección>/… y aquí se entrega la última versión PUBLICADA → { status, headers, body }
-  sitio(app, slug, ruta = '', opciones = {}) { return servirSitio(this.env, app, slug, ruta, opciones); }   // opciones: { method, body } (el medidor envía POST a «_e»)
+  sitio(app, slug, ruta = '', opciones = {}) { return servirSitio(this.env, app, slug, ruta, opciones); }
+  // Sitio por dominio propio (Host): opciones { method, body, query, accept, ua }. Lo llama el Worker que recibe los dominios (diwilo).
+  sitioDominio(host, ruta = '', opciones = {}) { return servirDominio(this.env, host, ruta, opciones); }   // opciones: { method, body } (el medidor envía POST a «_e»)
   link(app, slug) { return linkBySlug(this.env, app, slug); }
   async click(app, id) { await countClick(this.env, app, id); return { ok: true }; }
   // Embudo de matrícula: la página pública de la app registra el interesado (lead del link) y, al matricular, lo pasa a cliente

@@ -1,8 +1,8 @@
 {
   "id": "sitios",
   "nombre": "Sitios web",
-  "version": "1.0.0",
-  "descripcion": "Páginas y sitios web completos para cualquier negocio: la persona sube su logo y fotos y elige estilo, colores, fuentes de Google, tono de voz, portada, animaciones y secciones del catálogo; la IA (Claude) escribe las páginas con su contenido real; se editan con un clic desde el dashboard, se ven en borrador y se publican con versiones. Incluye visitas y mapa de calor de los clics. También se exporta como HTML listo para cualquier hosting.",
+  "version": "1.1.0",
+  "descripcion": "Páginas y sitios web completos para cualquier negocio: la persona sube su logo y fotos y elige estilo, colores, fuentes de Google, tono de voz, portada, animaciones y secciones del catálogo; la IA (Claude) escribe las páginas con su contenido real; se editan con un clic desde el dashboard, se ven en borrador y se publican con versiones. Incluye visitas y mapa de calor de los clics. También se exporta como HTML listo para cualquier hosting. Cada sitio puede tener BLOG (entradas en Markdown con portada, categorías, programadas y lecturas, servido vivo en <sitio>/blog con el diseño del sitio) y DOMINIO PROPIO conectado con Cloudflare. Un negocio puede tener varios sitios.",
   "icono": "bi-window-stack",
   "menu": {
     "ruta": "/staff/sitios.html",
@@ -34,14 +34,22 @@
     "sitios.visitas",
     "sitios.exportar",
     "sitios.publicar",
-    "sitios.despublicar"
+    "sitios.despublicar",
+    "sitios.blog_configurar",
+    "sitios.blog_listar",
+    "sitios.blog_ver_entrada",
+    "sitios.blog_guardar_entrada",
+    "sitios.dominio_estado",
+    "sitios.dominio_conectar"
   ],
   "tablas": [
     "sw_sitios",
     "sw_paginas",
     "sw_versiones",
     "sw_imagenes",
-    "sw_eventos"
+    "sw_eventos",
+    "sw_entradas",
+    "sw_blog_imagenes"
   ],
   "rutas_publicas": [
     "/s/:direccion/*"
@@ -50,13 +58,15 @@
   "pagina": "/m/sitios.js",
   "central": true,
   "mcp": {
-    "guia": "Sitios web: un SITIO tiene un diseño (estilo, paleta, fuentes de Google, portada, animaciones, ajustes) y PÁGINAS hechas de SECCIONES. Se crea siempre en este orden: (1) sitios.catalogo_diseno para ver las opciones con sus ids (o recibe el brief del selector del skill diwilo-sitio-web y pásalo en `brief`), y CONFIRMA con la persona el estilo, los colores, las fuentes, la portada y las animaciones antes de crear; (2) sitios.crear_sitio (queda en borrador); (3) sitios.ver_sitio: lee el BRIEF que dejó la persona (qué debe decir, páginas, referencias, tono y trato: escribe en ese tono y trato) y sitios.listar_imagenes (usa sus logos y fotos como `img/<nombre>`); sitios.configurar_sitio con logo, menú, pie y contacto; (4) sitios.formato_secciones para ver qué lleva cada sección y sitios.guardar_pagina para cada página (la principal es «inicio», con un `hero` primero); (5) sitios.vista_previa para que la persona la vea; (6) con su visto bueno, sitios.publicar (pide confirmación; deja el sitio en /s/<dirección>/). Un solo estilo manda: no mezcles. Usa SOLO contenido real que la persona dio (textos, cifras, nombres, contacto, fotos con https://): lo que no se sabe no se inventa, se pregunta o se deja fuera; nada de testimonios, cifras ni correos de relleno. Para cambiar el diseño después usa sitios.editar_diseno (solo lo que pases). Lo ya publicado no cambia hasta volver a publicar. sitios.exportar entrega los archivos si el sitio va a otro hosting. Los clubes Rotary llevan Royal Blue #17458F y Gold #F7A81B (paleta `rotary`). Después de publicar, sitios.visitas muestra qué páginas se ven y hasta dónde bajan.",
+    "guia": "Sitios web: un SITIO tiene un diseño (estilo, paleta, fuentes de Google, portada, animaciones, ajustes) y PÁGINAS hechas de SECCIONES. Se crea siempre en este orden: (1) sitios.catalogo_diseno para ver las opciones con sus ids (o recibe el brief del selector del skill diwilo-sitio-web y pásalo en `brief`), y CONFIRMA con la persona el estilo, los colores, las fuentes, la portada y las animaciones antes de crear; (2) sitios.crear_sitio (queda en borrador); (3) sitios.ver_sitio: lee el BRIEF que dejó la persona (qué debe decir, páginas, referencias, tono y trato: escribe en ese tono y trato) y sitios.listar_imagenes (usa sus logos y fotos como `img/<nombre>`); sitios.configurar_sitio con logo, menú, pie y contacto; (4) sitios.formato_secciones para ver qué lleva cada sección y sitios.guardar_pagina para cada página (la principal es «inicio», con un `hero` primero); (5) sitios.vista_previa para que la persona la vea; (6) con su visto bueno, sitios.publicar (pide confirmación; deja el sitio en /s/<dirección>/). Un solo estilo manda: no mezcles. Usa SOLO contenido real que la persona dio (textos, cifras, nombres, contacto, fotos con https://): lo que no se sabe no se inventa, se pregunta o se deja fuera; nada de testimonios, cifras ni correos de relleno. Para cambiar el diseño después usa sitios.editar_diseno (solo lo que pases). Lo ya publicado no cambia hasta volver a publicar. sitios.exportar entrega los archivos si el sitio va a otro hosting. Los clubes Rotary llevan Royal Blue #17458F y Gold #F7A81B (paleta `rotary`). Después de publicar, sitios.visitas muestra qué páginas se ven y hasta dónde bajan. BLOG: es una función del sitio. Actívalo con sitios.blog_configurar (aparece «Blog» en el menú y se sirve en <sitio>/blog sin volver a publicar); escribe con sitios.blog_guardar_entrada en Markdown (queda en borrador; publicar o programar con `fecha` pide confirmación). DOMINIO: sitios.dominio_conectar conecta miclub.org; si el dominio no está en la cuenta de Cloudflare de Diwilo, devuelve el CNAME hacia sitios.diwilo.com y los TXT que la persona pone donde compró el dominio; sitios.dominio_estado dice si ya quedó activo con https. Los sitios de Diwilo (diwilo.com) usan un marco propio y secciones `html`: edítalas cambiando solo el texto necesario dentro del HTML, sin romper etiquetas ni clases.",
     "ejemplos": [
       "Crea un sitio para el Club Rotario Envigado con el estilo corporativo y la paleta Rotary",
       "Hazle la página «Nuestro club» con quiénes somos, cifras y línea de tiempo",
       "Cambia el sitio de Casa Almarita al estilo lujo oscuro con fuente Cormorant Garamond",
       "Muéstrame cómo va quedando el inicio y, si me gusta, publícalo",
-      "Mira cómo va la página de inicio de Club Demo en visitas y dime qué mejorarías"
+      "Mira cómo va la página de inicio de Club Demo en visitas y dime qué mejorarías",
+      "Activa el blog del sitio de Club Demo y escribe un borrador sobre la jornada de salud",
+      "Conecta el dominio clubdemo.org al sitio y dime qué registros DNS debo poner"
     ],
     "flujos": [
       {
@@ -82,6 +92,24 @@
           "sitios.editar_diseno",
           "sitios.vista_previa",
           "sitios.publicar"
+        ]
+      },
+      {
+        "id": "blog",
+        "nombre": "Escribir en el blog del sitio",
+        "descripcion": "De la idea a la entrada publicada.",
+        "pasos": [
+          "sitios.blog_listar",
+          "sitios.blog_guardar_entrada"
+        ]
+      },
+      {
+        "id": "dominio",
+        "nombre": "Poner el sitio en su dominio",
+        "descripcion": "Conectar el dominio y revisar el DNS.",
+        "pasos": [
+          "sitios.dominio_conectar",
+          "sitios.dominio_estado"
         ]
       }
     ]

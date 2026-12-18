@@ -25,7 +25,15 @@
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "diwilo-modulos-media" }],
   // Mensajes · canal de correo: las respuestas salen por Cloudflare Email Sending (el dominio debe estar activado ahí) y los correos sin bandeja se reenvían al respaldo.
   "send_email": [{ "name": "EMAIL" }],
-  "vars": { "CORREO_RESPALDO": "diwilo.tech@gmail.com" },
+  "vars": {
+    "CORREO_RESPALDO": "diwilo.tech@gmail.com",
+    // Sitios web → dominio propio (dominios.js). El token va como secreto: npx wrangler secret put CF_API_TOKEN
+    // (permisos: Zone Read, DNS Edit, Workers Routes Edit, SSL and Certificates Edit en todas las zonas; Workers Scripts Edit en la cuenta).
+    "CF_ACCOUNT_ID": "add05706f955a450e7d0c9680cc33ba4",
+    "SITIOS_ZONA": "diwilo.com",          // zona que recibe los dominios externos (Cloudflare for SaaS); su id se busca solo (o CF_ZONA_SAAS)
+    "SITIOS_WORKER": "diwilo",            // Worker que atiende los dominios y pide el sitio por RPC sitioDominio
+    "SITIOS_CNAME": "sitios.diwilo.com"   // a dónde apunta el CNAME de un dominio externo
+  },
   // 3:00 a. m. Colombia: gastos recurrentes y automatizaciones de todos los negocios.
   "triggers": { "crons": [] }   // sin cron propio: Diwilo Admin llama a Modulos.diaria() (límite de 5 cron del plan gratis)
 }

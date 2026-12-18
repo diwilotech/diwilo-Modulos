@@ -21,13 +21,24 @@ const guiasResumen = (guias) => (guias.length ? `\nMÓDULOS (cada uno tiene su g
 // Las «Estrategias»: lo que la persona dejó dicho en el agente de cada módulo. El asistente las respeta cuando trabaja en ese módulo.
 const estrategiasResumen = (est) => (est.length ? `\nESTRATEGIAS DEL NEGOCIO (lo que la persona pidió para cada módulo; respétalo cuando trabajes en él):\n${est.map((e) => `- ${e.modulo}: ${String(e.instrucciones).replace(/\s+/g, ' ').slice(0, 400)}`).join('\n')}\n` : '');
 
+// La lista junta las herramientas de TODOS los módulos y el modelo gratis (Workers AI) tiene tope de 24.000 tokens: si pasa de TOPE_LISTA
+// letras, cada descripción queda en su primera frase (y si aún no cabe, más corta). La guía completa de un módulo se pide con {"accion":"guia"}.
+const TOPE_LISTA = 30000;
+const cortar = (d, n) => { const s = String(d || '').replace(/\s+/g, ' ').trim(), f = s.split(/(?<=[.:;])\s/)[0]; return f.length <= n ? f : `${s.slice(0, n).replace(/\s\S*$/, '')}…`; };
+export function listaHerramientas(herramientas) {
+  const linea = (t, d) => `- ${t.name} [${t.tipo}] ${d} · args: { ${resumenArgs(t.inputSchema)} }`;
+  let out = herramientas.map((t) => linea(t, t.description)).join('\n');
+  for (const n of [160, 90, 40]) { if (out.length <= TOPE_LISTA) break; out = herramientas.map((t) => linea(t, cortar(t.description, n))).join('\n'); }
+  return out;
+}
+
 export function sistemaDeHerramientas({ maxPasos = MAX_PASOS, flujos = [], rol, instrucciones, negocio, herramientas, autonomia, extra = '', guias = [], estrategias = [] }) {
   return `${rol}
 
 Trabajas para el negocio «${negocio}». Hoy es ${today()}.
 ${instrucciones ? `\nINSTRUCCIONES\n${instrucciones}\n` : ''}${extra}${estrategiasResumen(estrategias)}${guiasResumen(guias)}${flujosEnTexto(flujos)}
 HERRAMIENTAS (usa solo estas; * = obligatorio):
-${herramientas.map((t) => `- ${t.name} [${t.tipo}] ${t.description} · args: { ${resumenArgs(t.inputSchema)} }`).join('\n') || '(ninguna)'}
+${listaHerramientas(herramientas) || '(ninguna)'}
 
 CÓMO RESPONDER: siempre con UN solo objeto JSON, sin texto fuera de él:
 {"accion":"usar","herramienta":"<nombre>","args":{...}}   para usar una herramienta

@@ -102,6 +102,37 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   check('Sitios IA: el sitio de la IA es de su negocio', (await A.app(`${S}/${nid}`)).status === 200 && (await B.app(`${S}/${nid}`)).status === 404);
   check('Sitios IA: la guía de MCP del módulo existe', (await A.app(`${P}/mcp`)).data.flujos?.some((f) => f.id === 'crear_sitio'));
 
+  // Blog del sitio (1.1)
+  check('Sitios: el HTML propio es solo de Diwilo (sección html y marco se rechazan)', (await A.app(`${S}/${id}/paginas/libre`, { method: 'PUT', body: { titulo: 'X', secciones: [{ tipo: 'html', datos: { html: '<script>x</script>' } }] } })).status === 400
+    && (await A.app(`${S}/${id}/config`, { method: 'PUT', body: { marco: { head: '<html>' } } })).status === 403);
+  const bc = await A.app(`${S}/${id}/config`, { method: 'PUT', body: { blog: { activo: true, titulo: 'Noticias del club', autor: { nombre: 'Ana', bio: 'Socia' } }, cta: { texto: 'Únete', href: 'contacto.html' } } });
+  check('Sitios: activa el blog en la configuración', bc.status === 200 && bc.data.config.blog.activo === true && bc.data.config.blog.titulo === 'Noticias del club', JSON.stringify(bc.data).slice(0, 200));
+  const e1 = await A.app(`${S}/${id}/entradas`, { method: 'POST', body: { title: 'Jornada de salud 2026', content: '## Qué hicimos\n\nAtendimos **120** personas. <script>alert(1)</script>\n\n## Próximos pasos\n\nMás jornadas.', category: 'Salud', tags: 'salud, comunidad' } });
+  check('Sitios: crea una entrada del blog en borrador', e1.status === 200 && e1.data.estado === 'borrador' && e1.data.slug === 'jornada-de-salud-2026', JSON.stringify(e1.data));
+  const e2 = await A.app(`${S}/${id}/entradas`, { method: 'POST', body: { title: 'Jornada de salud 2026', content: 'Otra', status: 'publicada', published_at: Date.now() + 86400000 } });
+  check('Sitios: el slug repetido se numera y una fecha futura queda programada', e2.data.slug === 'jornada-de-salud-2026-2' && e2.data.estado === 'programada', JSON.stringify(e2.data));
+  const le = (await A.app(`${S}/${id}/entradas`)).data.rows;
+  check('Sitios: lista las entradas con su estado', le.length === 2 && le.some((x) => x.estado === 'programada') && !('content' in le[0]));
+  const ed = await A.app(`${S}/${id}/entradas`, { method: 'POST', body: { id: e1.data.id, title: 'Jornada de salud 2026', content: (await A.app(`${S}/${id}/entradas/${e1.data.id}`)).data.content, status: 'publicada', cover: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' } });
+  check('Sitios: editar y publicar con portada', ed.data.estado === 'publicada' && (await A.app(`${S}/${id}/entradas/${e1.data.id}`)).data.has_cover === true);
+  const ve = await A.app(`${S}/${id}/entradas/${e1.data.id}/vista`);
+  const vh = ve.data?.text || '';
+  check('Sitios: la vista previa del artículo usa el diseño del sitio, escapa el HTML y trae el índice', ve.status === 200 && vh.includes('Jornada de salud 2026') && vh.includes('--p:') && !vh.includes('<script>alert') && vh.includes('Qué hicimos') && vh.includes('class="toc') && vh.includes('Ana'), vh.slice(0, 200));
+  check('Sitios: subir una imagen al blog da su ruta', /^\/blog\/img\/\d+$/.test((await A.app(`${S}/${id}/blog/imagenes`, { method: 'POST', body: { data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', entrada_id: e1.data.id } })).data.url || ''));
+  check('Sitios: otro negocio no ve ni toca el blog', (await B.app(`${S}/${id}/entradas`)).status === 404 && (await B.app(`${S}/${id}/entradas`, { method: 'POST', body: { title: 'x' } })).status === 404);
+  check('Sitios: el personal no borra entradas (403)', (await staff.app(`${S}/${id}/entradas/${e2.data.id}`, { method: 'DELETE' })).status === 403);
+  check('Sitios: el administrador borra una entrada', (await A.app(`${S}/${id}/entradas/${e2.data.id}`, { method: 'DELETE' })).status === 200);
+
+  // Dominio propio (sin token de Cloudflare queda guardado como pendiente)
+  check('Sitios: un dominio mal escrito se rechaza', (await A.app(`${S}/${id}/dominio`, { method: 'PUT', body: { dominio: 'no es dominio' } })).status === 400);
+  const dm = await A.app(`${S}/${id}/dominio`, { method: 'PUT', body: { dominio: 'https://www.ClubDemo.org/' } });
+  check('Sitios: guarda el dominio (pendiente sin Cloudflare)', dm.status === 200 && dm.data.dominio === 'www.clubdemo.org' && dm.data.estado === 'pendiente' && dm.data.cloudflare === false, JSON.stringify(dm.data));
+  const otroB = (await B.app(S, { method: 'POST', body: { name: 'Sitio B' } })).data.id;
+  check('Sitios: el mismo dominio (con o sin www) no se repite en otro sitio', (await B.app(`${S}/${otroB}/dominio`, { method: 'PUT', body: { dominio: 'clubdemo.org' } })).status === 409);
+  check('Sitios: el personal no cambia el dominio (403)', (await staff.app(`${S}/${id}/dominio`, { method: 'PUT', body: { dominio: 'x.org' } })).status === 403);
+  check('Sitios: la gestión de DNS es solo de Diwilo', (await A.app(`${P}/cloudflare/zonas`)).status === 403);
+  check('Sitios: quitar el dominio', (await A.app(`${S}/${id}/dominio`, { method: 'DELETE' })).status === 200 && (await A.app(`${S}/${id}/dominio`)).data.estado === 'sin_dominio');
+
   // Módulo inactivo = 403
   await diwilo('PUT', `/businesses/${A.id}/modules`, { modules: [{ modulo: 'sitios', activo: false }] });
   check('Sitios: módulo inactivo responde 403', (await A.app(S)).status === 403);

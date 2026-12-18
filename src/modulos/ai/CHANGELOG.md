@@ -1,5 +1,8 @@
 # IA (`ai`) — cambios
 
+## 1.13.1 — Lista de herramientas que cabe
+- IA Diwilo junta las herramientas de todos los módulos: si la lista pasa de 30.000 letras, cada descripción queda en su primera frase (y más corta si hace falta), para no pasar el tope de 24.000 tokens del modelo gratis. Con Academia bajó de ~72.000 a ~50.000 letras.
+
 ## 1.13.0 — Generar con IA para las apps
 - `POST /api/ai/generar { instrucciones, pedido, max?, fuente? }` → `{ texto }`: las apps piden un texto (p. ej. CD Rotaract genera encuestas) por el mismo motor (`llamarIA`): proveedor de la plataforma, tope diario y consumo del negocio. Admite el modo `[prueba]` / `[[GUION]]`.
 
