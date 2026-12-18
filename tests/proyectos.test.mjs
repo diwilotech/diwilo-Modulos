@@ -77,4 +77,28 @@ export default async function ({ check, newBusiness }) {
 
   // Aislamiento entre negocios
   check('Proyectos: otro negocio no ve ni toca nada', (await B.app(`${P}/quotes`)).data.rows.length === 0 && (await B.app(`${P}/quotes/${q2.data.id}/pdf`)).status === 404 && (await B.app(`${P}/quotes/${q2.data.id}/cobrar`, { method: 'POST', body: {} })).status === 404);
+
+  // De la venta a la entrega: Marketing → Proyectos → caso de éxito en el blog
+  const M = '/api/marketing', POST = { method: 'POST', body: {} };
+  const kx = (await A.app(`${M}/contacts`, { method: 'POST', body: { name: 'Cliente Entrega', company: 'Entregas SAS', email: 'entrega@ejemplo.co', stage: 'lead' } })).data.id;
+  const dl = (await A.app(`${M}/deals`, { method: 'POST', body: { title: 'Sitio web corporativo', contact_id: kx, value: 3000000 } })).data.id;
+  check('Entrega: una oportunidad abierta no pasa a Proyectos', (await A.app(`${M}/deals/${dl}/proyecto`, POST)).status === 409);
+  await A.app(`${M}/deals/${dl}`, { method: 'PATCH', body: { stage: 'ganado' } });
+  const px = await A.app(`${M}/deals/${dl}/proyecto`, POST);
+  check('Entrega: la oportunidad ganada pasa a Proyectos con su cliente', px.status === 200 && px.data.nuevo === true && (await A.app(`${P}/projects`)).data.rows.find((x) => x.id === px.data.project_id)?.contact_id === kx, JSON.stringify(px.data));
+  check('Entrega: pasarla otra vez no duplica el proyecto', (await A.app(`${M}/deals/${dl}/proyecto`, POST)).data.project_id === px.data.project_id);
+  check('Entrega: sin terminar el proyecto no hay caso de éxito', (await A.app(`${M}/deals/${dl}/caso-exito`, POST)).status === 409);
+  await A.app(`${P}/projects/${px.data.project_id}`, { method: 'PATCH', body: { status: 'terminado' } });
+  const dd = (await A.app(`${M}/deals?limit=500`)).data.rows.find((x) => x.id === dl) || {}, kk = (await A.app(`${M}/contacts?limit=500`)).data.rows.find((x) => x.id === kx) || {};
+  const tareas = async () => (await A.app(`${M}/tasks?limit=500`)).data.rows.filter((t) => t.deal_id === dl);
+  const tt = await tareas();
+  check('Entrega: proyecto terminado = oportunidad entregada, contacto cliente y tarea de testimonio', dd.entregado_at > 0 && kk.stage === 'cliente' && tt.length === 1 && /testimonio/.test(tt[0].title), JSON.stringify({ e: dd.entregado_at, s: kk.stage, t: tt.map((x) => x.title) }));
+  await A.app(`${P}/projects/${px.data.project_id}`, { method: 'PATCH', body: { notes: 'Entregado y facturado' } });
+  check('Entrega: guardar otra vez el proyecto no repite la tarea', (await tareas()).length === 1);
+  check('Entrega: sin sitio web el caso de éxito avisa', (await A.app(`${M}/deals/${dl}/caso-exito`, POST)).status === 409);
+  await A.app('/api/sitios/sitios', { method: 'POST', body: { name: 'Sitio Proyectos A' } });
+  const cx = await A.app(`${M}/deals/${dl}/caso-exito`, POST);
+  const ent = cx.data.entrada_id ? (await A.app(`/api/sitios/sitios/${cx.data.site_id}/entradas/${cx.data.entrada_id}`)).data : null;
+  check('Entrega: el caso de éxito queda como borrador en el blog del sitio', cx.status === 200 && ent?.status === 'borrador' && ent.title === 'Caso de éxito: Entregas SAS' && ent.category === 'Casos de éxito', JSON.stringify(cx.data));
+  check('Entrega: otro negocio no toca la oportunidad', (await B.app(`${M}/deals/${dl}/proyecto`, POST)).status === 404);
 }

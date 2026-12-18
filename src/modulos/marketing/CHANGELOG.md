@@ -1,5 +1,11 @@
 # Marketing — cambios
 
+
+## 1.13.0 — De la venta a la entrega (Proyectos) y al caso de éxito (blog)
+- Oportunidad ganada → «Pasar a Proyectos» (`POST /deals/:id/proyecto`, `entrega.js`): crea el proyecto activo con el cliente y lo liga (`mk_deals.project_id`, `pr_projects.deal_id`). Al marcarla ganada se ofrece pasarla.
+- Proyecto terminado → la oportunidad queda «Entregada» (`entregado_at`), el contacto pasa a cliente y se crea la tarea «Pedir testimonio» (una sola vez).
+- Oportunidad entregada → «Caso de éxito para el blog» (`POST /deals/:id/caso-exito`): borrador en el blog del sitio web del negocio, categoría «Casos de éxito».
+- Herramientas de IA `marketing.pasar_a_proyectos` y `marketing.caso_de_exito`. Migración 0056.
 ## 1.12.0 — Suscriptores por correo
 - **Suscripciones** (`mk_suscripciones`, migración 0055; `suscripciones.js`): quien se suscribe al blog de un sitio (Sitios web) queda aquí con su origen (`blog:<id del sitio>`) y como contacto con la etiqueta «suscriptor» (sin duplicar por correo). Pantalla «Suscriptores»: lista, baja/reactivar, agregar a mano y exportar. Rutas `GET/POST /api/marketing/suscripciones`, `PATCH/DELETE /api/marketing/suscripciones/:id`.
 - **Aviso de entrada nueva**: al publicar una entrada del blog, Marketing deja lista en Difusión un correo a los suscriptores de ese blog (se envía desde allí por la bandeja de correo de Mensajes). Las difusiones pueden filtrar por «Suscriptores de…».

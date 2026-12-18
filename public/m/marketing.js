@@ -391,6 +391,14 @@ DW.ready.then((me) => {
     const etapaDe = (p, r) => ([...p.stages, ...cierres].some((e) => e.k === r.stage) ? r.stage : p.stages[0].k);
     const cerrada = (r) => r.stage === 'ganado' || r.stage === 'perdido';
     const ct = (id) => cs.find((x) => x.id === id);
+    // De la venta a la entrega: ganada → Proyectos → entregada → caso de éxito en el blog (entrega.js)
+    const usaM = (id) => (me.modules || []).some((x) => x.id === id), enAdmin = location.pathname.startsWith('/admin/m/');
+    const urlProy = enAdmin ? '/admin#proyectos' : '/staff/proyectos.html', urlBlog = enAdmin ? '/admin#blog' : usaM('blog') ? '/staff/blog.html' : '/staff/sitios.html#blog';
+    const entregaHtml = (r) => (r?.stage !== 'ganado' ? '' : `<div class="col-12"><div class="border rounded-3 p-2 mt-2 d-flex flex-wrap align-items-center gap-2 small">
+      <i class="bi ${r.entregado_at ? 'bi-check2-all' : 'bi-trophy'} text-success"></i><span class="me-auto">${r.entregado_at ? `Entregada el ${day(new Date(r.entregado_at - 18000000).toISOString().slice(0, 10))}: se creó la tarea de pedir el testimonio` : r.project_id ? 'En Proyectos: cuando el proyecto se termine, vuelve aquí como entregada' : 'Ganada: pásala a Proyectos para hacer el trabajo'}</span>
+      ${r.project_id ? `<a class="btn btn-sm btn-outline-secondary" href="${urlProy}" target="_top"><i class="bi bi-kanban"></i> Ver proyecto</a>` : usaM('proyectos') ? '<button type="button" class="btn btn-sm btn-primary" data-proy><i class="bi bi-kanban"></i> Pasar a Proyectos</button>' : ''}
+      ${r.entregado_at && usaM('sitios') ? (r.caso_exito_id ? `<a class="btn btn-sm btn-outline-secondary" href="${urlBlog}" target="_top"><i class="bi bi-journal-text"></i> Ver el caso en el blog</a>` : '<button type="button" class="btn btn-sm btn-outline-primary" data-caso><i class="bi bi-journal-plus"></i> Caso de éxito para el blog</button>') : ''}</div></div>`);
+    const aProyectos = async (id) => { const r = await api(`${B}/deals/${id}/proyecto`, { method: 'POST', body: {} }); toast(r.nuevo ? 'Pasó a Proyectos' : 'Ya estaba en Proyectos'); };
     const dias = (r) => Math.max(0, Math.floor((Date.now() - (r.stage_at || r.updated_at || r.created_at)) / 86400000));
     const prox = (r) => (!r.next_date || cerrada(r) ? '' : `<span class="mk-prox ${r.next_date < hoy ? 'late' : r.next_date === hoy ? 'hoy' : ''}"><i class="bi bi-alarm"></i> ${r.next_date === hoy ? 'Hoy' : day(r.next_date)}${r.next_time ? ` · ${esc(r.next_time)}` : ''}${r.next_note ? ` · ${esc(r.next_note)}` : ''}</span>`);
 
@@ -407,7 +415,7 @@ DW.ready.then((me) => {
       $('[data-k]', el).innerHTML = [...p.stages.map((e) => ({ ...e, cls: 'mk-col' })), { ...cierres[0], cls: 'mk-col-ok' }, { ...cierres[1], cls: 'mk-col-no' }].map((e) => {
         const list = vis.filter((r) => etapaDe(p, r) === e.k);
         return `<div class="dw-kcol ${e.cls}" data-stage="${esc(e.k)}"><div class="mk-kh"><span>${esc(e.n)}</span><span class="badge rounded-pill text-bg-secondary">${num(list.length)}</span></div><p class="mk-kt">${money(list.reduce((a, r) => a + r.value, 0))}</p>
-          ${list.map((r) => { const k = ct(r.contact_id), d = dias(r); return `<div class="dw-kcard" draggable="${!RO}" data-id="${r.id}"><b>${esc(r.title)}</b>${k ? `<span class="text-body-secondary"><i class="bi bi-person"></i> ${esc(k.name)}${k.company && k.company !== k.name ? ` · ${esc(k.company)}` : ''}</span>` : ''}<span class="fw-semibold">${money(r.value)}</span>${prox(r)}${!cerrada(r) && d >= 7 ? `<span class="mk-prox">${num(d)} días en esta etapa</span>` : ''}</div>`; }).join('') || '<div class="mk-vacio"><i class="bi bi-inbox d-block fs-5"></i>Sin oportunidades</div>'}</div>`;
+          ${list.map((r) => { const k = ct(r.contact_id), d = dias(r); return `<div class="dw-kcard" draggable="${!RO}" data-id="${r.id}"><b>${esc(r.title)}</b>${k ? `<span class="text-body-secondary"><i class="bi bi-person"></i> ${esc(k.name)}${k.company && k.company !== k.name ? ` · ${esc(k.company)}` : ''}</span>` : ''}<span class="fw-semibold">${money(r.value)}</span>${r.entregado_at ? '<span class="mk-prox"><i class="bi bi-check2-all"></i> Entregada</span>' : r.project_id ? '<span class="mk-prox"><i class="bi bi-kanban"></i> En Proyectos</span>' : ''}${prox(r)}${!cerrada(r) && d >= 7 ? `<span class="mk-prox">${num(d)} días en esta etapa</span>` : ''}</div>`; }).join('') || '<div class="mk-vacio"><i class="bi bi-inbox d-block fs-5"></i>Sin oportunidades</div>'}</div>`;
       }).join('');
     }
     async function load() {
@@ -440,7 +448,7 @@ DW.ready.then((me) => {
           <div class="col-sm-6"><label class="form-label small mb-1">Cierre esperado</label><input class="form-control" name="expected_close" type="date" value="${esc(v.expected_close || '')}"></div>
           <div class="col-sm-6"><label class="form-label small mb-1">Campaña</label><select class="form-select" name="campaign_id"><option value="">—</option>${ks.map((x) => `<option value="${x.id}" ${x.id === v.campaign_id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
           <div class="col-12"><label class="form-label small mb-1">Notas</label><textarea class="form-control" name="notes" rows="3" maxlength="5000">${esc(v.notes || '')}</textarea></div>
-          ${row ? `<div class="col-12 small text-body-secondary">Creada el ${day(new Date(row.created_at).toISOString().slice(0, 10))}${cerrada(row) ? '' : ` · ${num(dias(row))} días en esta etapa`}</div>` : ''}</div></div>
+          ${row ? `<div class="col-12 small text-body-secondary">Creada el ${day(new Date(row.created_at).toISOString().slice(0, 10))}${cerrada(row) ? '' : ` · ${num(dias(row))} días en esta etapa`}</div>` : ''}${entregaHtml(row)}</div></div>
         <div class="modal-footer border-0 pt-0">${row && me.canManage ? '<button type="button" class="btn btn-outline-danger me-auto" data-del aria-label="Borrar"><i class="bi bi-trash"></i></button>' : ''}
           ${row && !cerrada(row) ? '<button type="button" class="btn btn-outline-success" data-fin="ganado"><i class="bi bi-trophy me-1"></i>Ganada</button><button type="button" class="btn btn-outline-secondary" data-fin="perdido">Perdida</button>' : ''}
           <button class="btn btn-primary">Guardar</button></div></form>`, { size: 'modal-lg' });
@@ -460,7 +468,11 @@ DW.ready.then((me) => {
       const guardar = async (extra = {}) => {
         const body = { title: f.title.value, contact_id: Number(f.contact_id.value) || null, value: Number(f.value.value) || 0, pipeline_id: Number(f.pipeline_id.value) || null, stage: f.stage.value, next_date: f.next_date.value || null, next_time: f.next_time.value || null,
           next_note: f.next_note.value, lost_reason: f.lost_reason.value, expected_close: f.expected_close.value || null, campaign_id: Number(f.campaign_id.value) || null, notes: f.notes.value, ...extra };
-        try { await api(row ? `${B}/deals/${row.id}` : `${B}/deals`, { method: row ? 'PATCH' : 'POST', body }); C.dropRefs(B, 'deals'); m.hide(); toast(extra.stage === 'ganado' ? '¡Ganada!' : 'Guardado'); load(); } catch (x) { toast(x.message, false); }
+        try {
+          await api(row ? `${B}/deals/${row.id}` : `${B}/deals`, { method: row ? 'PATCH' : 'POST', body }); C.dropRefs(B, 'deals'); m.hide(); toast(extra.stage === 'ganado' ? '¡Ganada!' : 'Guardado');
+          if (row && extra.stage === 'ganado' && !row.project_id && usaM('proyectos') && await confirm('¡Ganada! ¿La pasas a Proyectos para empezar el trabajo? Cuando el proyecto se termine, vuelve aquí como entregada.')) await aProyectos(row.id);
+          load();
+        } catch (x) { toast(x.message, false); }
       };
       f.onsubmit = (e) => { e.preventDefault(); guardar(); };
       $$('[data-fin]', d).forEach((b) => { b.onclick = () => {
@@ -469,6 +481,9 @@ DW.ready.then((me) => {
         if (b.dataset.fin === 'perdido' && !f.lost_reason.value.trim()) { f.stage.value = 'perdido'; motivo(); f.lost_reason.focus(); return toast('Escribe por qué se perdió y guarda'); }
         guardar({ stage: b.dataset.fin });
       }; });
+      const pr = $('[data-proy]', d), cx = $('[data-caso]', d);
+      if (pr) pr.onclick = async () => { try { await aProyectos(row.id); m.hide(); load(); } catch (x) { toast(x.message, false); } };
+      if (cx) cx.onclick = async () => { try { await api(`${B}/deals/${row.id}/caso-exito`, { method: 'POST', body: {} }); toast('Listo: el borrador del caso de éxito está en el blog'); m.hide(); load(); } catch (x) { toast(x.message, false); } };
       const del = $('[data-del]', d);
       if (del) del.onclick = async () => { if (!(await confirm(`¿Borrar la oportunidad «${row.title}»?`))) return; try { await api(`${B}/deals/${row.id}`, { method: 'DELETE' }); C.dropRefs(B, 'deals'); m.hide(); toast('Borrada'); load(); } catch (x) { toast(x.message, false); } };
     }

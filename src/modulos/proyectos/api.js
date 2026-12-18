@@ -13,6 +13,7 @@ import { ENTITIES as FIN, trm } from '../finanzas/api.js';
 import { priceItems, invoiceDocument, verifyCode, getProfile } from '../finanzas/documento.js';
 import { llamar } from '../../lib/interno.js';
 import { cotizacionDocument } from './documento.js';
+import { alTerminarProyecto } from '../marketing/entrega.js';
 
 const MOD = 'proyectos', B = '/api/proyectos';
 const fin = crud(new Router(), { base: '/ia/finanzas', modulo: 'finanzas', entities: { invoices: FIN.invoices } });
@@ -67,7 +68,7 @@ export const ENTITIES = {
       if ('name' in row) row.client = row.name;
       if (row.client_email || row.legal_name || row.tax_id) { const k = await contactoDe(c, { id: before.contact_id, name: row.name || before.name, email: TXT(row.client_email), legal: TXT(row.legal_name), nit: TXT(row.tax_id) }); row.contact_id ??= k.id; }
     },
-    async afterUpdate(c, id) { await propagar(c, id); },
+    async afterUpdate(c, id) { await propagar(c, id); await alTerminarProyecto(c, id).catch((e) => console.error('proyecto terminado → marketing', e.message)); },   // terminado: la oportunidad de Marketing queda entregada
     async decorate(c, rows) {
       const q = await all(c.env, 'SELECT project_id, COUNT(*) n, SUM(total) total FROM pr_quotes WHERE business_id = ? AND project_id IS NOT NULL AND status <> \'rechazada\' GROUP BY project_id', c.businessId);
       const f = await all(c.env, "SELECT project_id, COUNT(*) n, SUM(total) total, SUM(paid) paid FROM fin_invoices WHERE business_id = ? AND project_id IS NOT NULL AND kind = 'emitida' AND status <> 'anulada' GROUP BY project_id", c.businessId);

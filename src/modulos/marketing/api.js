@@ -17,6 +17,7 @@
 // Automatizaciones: «llega un lead nuevo» corre al instante; «sin contacto», «presupuesto de campaña», «factura vencida»
 // (si el negocio usa Finanzas) y «semanal» (lunes), cada día (daily). «informe_ia» deja la tarea de pedir el informe al
 // asistente o, si la app tiene Workers AI (binding AI), lo escribe solo.
+import { rutasEntrega } from './entrega.js';
 import { emitirInicio } from '../../lib/inicio.js';
 import { json, readJson, HttpError } from '../../lib/http.js';
 import { crud, today, now, addDays, all, one, DATE } from '../../lib/crud.js';
@@ -594,6 +595,7 @@ export async function marketingSummary(c, fromP, toP) {
 export function routes(r) {
   cardRoutes(r); // antes del CRUD: la lista de tarjetas crea la predeterminada
   rutasSuscripciones(r);
+  rutasEntrega(r);
   // Contactos que llegan de otro sistema (formulario del sitio, otro módulo de la app…): no se duplican por `ref`.
   //   POST /api/marketing/contacts/externo  { ref, name, email?, phone?, source?, utm_campaign?, notes?, stage?, fecha? } -> { id, nuevo }
   //   PATCH /api/marketing/contacts/externo { ref, stage }
