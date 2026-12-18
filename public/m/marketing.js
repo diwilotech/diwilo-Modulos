@@ -73,7 +73,7 @@ DW.ready.then((me) => {
       { k: 'status', label: 'Estado', type: 'select', options: [['activo', 'Activo'], ['revisado', 'Revisado'], ['descartado', 'Descartado']] }, { k: 'score', label: 'Puntaje', type: 'int' }, { k: 'notes', label: 'Notas', type: 'long' }],
   };
 
-  const VIEWS = [['resumen', 'Resumen', 'bi-graph-up'], ['contactos', 'Clientes y leads', 'bi-person-lines-fill'], ['oportunidades', 'Oportunidades', 'bi-funnel'], ['difusion', 'Difusión', 'bi-broadcast'],
+  const VIEWS = [['resumen', 'Resumen', 'bi-graph-up'], ['contactos', 'Clientes y leads', 'bi-person-lines-fill'], ['oportunidades', 'Oportunidades', 'bi-funnel'], ['difusion', 'Difusión', 'bi-broadcast'], ['suscriptores', 'Suscriptores', 'bi-envelope-check'],
     ['campanas', 'Campañas', 'bi-megaphone'], ['listas', 'Listas', 'bi-list-ul'], ['herramientas', 'Suscripciones y herramientas', 'bi-plug']];
   let view = (location.hash || '#resumen').slice(1);
   // Las tarjetas y la marca ahora viven en su propia pantalla del menú: los enlaces viejos (#tarjetas, #marca, #kit) llevan allá
@@ -83,7 +83,7 @@ DW.ready.then((me) => {
     history.replaceState(null, '', `#${view}`);
     const old = $('[data-view]'), el = old.cloneNode(false);
     old.replaceWith(el);
-    ({ resumen: summary, contactos: contacts, oportunidades: pipeline, difusion, campanas: campaigns, listas: lists, herramientas: tools })[view](el);
+    ({ resumen: summary, contactos: contacts, oportunidades: pipeline, difusion, suscriptores, campanas: campaigns, listas: lists, herramientas: tools })[view](el);
   }
 
   async function summary(el) {
@@ -216,6 +216,55 @@ DW.ready.then((me) => {
   const waPlantillas = (id) => (tplCache[id] ||= api(`/api/whatsapp/plantillas?bandeja=${id}`).then((d) => (d.rows || []).filter((p) => p.soportada)).catch((x) => { delete tplCache[id]; throw x; }));
 
   // Difusión: un mensaje a un segmento de contactos, por plantilla aprobada de WhatsApp o por correo (bandejas de Mensajes)
+  // Suscriptores: quienes pidieron recibir correos (blog de un sitio, boletín…). Cada uno es también un contacto de Marketing.
+  async function suscriptores(el) {
+    let origen = '', estado = 'activa', q = '', rows = [];
+    el.innerHTML = `<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+        <select class="form-select w-auto" data-o><option value="">Todas las listas</option></select>
+        <select class="form-select w-auto" data-e><option value="activa">Activas</option><option value="baja">Dadas de baja</option><option value="">Todas</option></select>
+        <input class="form-control w-auto" type="search" placeholder="Buscar correo o nombre" data-q>
+        <span class="ms-auto"></span>
+        <button class="btn btn-outline-primary" data-csv><i class="bi bi-download me-1"></i>Exportar CSV</button>
+        ${RO ? '' : '<button class="btn btn-primary" data-nuevo><i class="bi bi-plus-lg me-1"></i>Agregar</button>'}</div>
+      <div data-cifras class="mb-3"></div><div data-tabla></div>
+      <p class="small text-body-secondary mt-3 mb-0"><i class="bi bi-info-circle me-1"></i>Llegan solos desde el cuadro «Recibe lo nuevo por correo» del blog de cada sitio. Para escribirles usa <b>Difusión</b> → «Suscriptores de». Cada correo lleva el enlace para darse de baja.</p>`;
+    const nom = (o) => o.nombre || o.origen, fch = (t) => (t ? new Date(t).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+    async function load() {
+      try {
+        const r = await api(`${B}/suscripciones?${new URLSearchParams({ origen, estado, q })}`); rows = r.rows;
+        const sel = $('[data-o]', el); if (sel.options.length === 1) sel.insertAdjacentHTML('beforeend', r.origenes.map((o) => `<option value="${esc(o.origen)}">${esc(nom(o))}</option>`).join(''));
+        $('[data-cifras]', el).innerHTML = r.origenes.length ? `<div class="d-flex flex-wrap gap-2">${r.origenes.map((o) => `<span class="badge text-bg-light border fw-normal p-2"><i class="bi bi-envelope-check me-1"></i>${esc(nom(o))}: <b>${num(o.activas)}</b> activas${o.bajas ? ` · ${num(o.bajas)} bajas` : ''}</span>`).join('')}</div>` : '';
+        $('[data-tabla]', el).innerHTML = rows.length ? window.App.table([
+          { label: 'Correo', main: true, html: (s) => `${esc(s.email)}${sub(s.nombre)}` },
+          { label: 'Lista', html: (s) => esc(s.origen_nombre || s.origen) },
+          { label: 'Estado', html: (s) => chip(s.estado === 'activa' ? 'ok' : 'free', s.estado === 'activa' ? 'Activa' : 'Baja') },
+          { label: 'Desde', html: (s) => fch(s.created_at) },
+          { label: '', cls: 'text-end text-nowrap', html: (s) => (RO ? '' : `<button class="btn btn-sm btn-outline-secondary" data-est="${s.id}|${s.estado === 'activa' ? 'baja' : 'activa'}">${s.estado === 'activa' ? 'Dar de baja' : 'Reactivar'}</button> <button class="btn btn-sm btn-outline-danger" data-rm="${s.id}" aria-label="Borrar"><i class="bi bi-trash"></i></button>`) }], rows)
+          : `<div class="dw-card text-center text-body-secondary py-5"><i class="bi bi-envelope-check fs-2 d-block mb-2"></i>${origen || q || estado !== 'activa' ? 'Nadie con ese filtro.' : 'Aún no hay suscriptores.'}<br><span class="small">Activa el blog de tu sitio web: el cuadro de suscripción aparece solo.</span></div>`;
+      } catch (x) { toast(x.message, false); }
+    }
+    $('[data-o]', el).onchange = (e) => { origen = e.target.value; load(); };
+    $('[data-e]', el).onchange = (e) => { estado = e.target.value; load(); };
+    let tq; $('[data-q]', el).oninput = (e) => { clearTimeout(tq); tq = setTimeout(() => { q = e.target.value.trim(); load(); }, 300); };
+    el.addEventListener('click', async (e) => {
+      const st = e.target.closest('[data-est]'), rm = e.target.closest('[data-rm]');
+      try {
+        if (e.target.closest('[data-csv]')) {
+          const c = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+          const csv = ['Correo;Nombre;Lista;Estado;Desde', ...rows.map((s) => [s.email, s.nombre, s.origen_nombre || s.origen, s.estado, fch(s.created_at)].map(c).join(';'))].join('\r\n');
+          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })); a.download = 'suscriptores.csv'; a.click();
+        }
+        if (e.target.closest('[data-nuevo]')) {
+          const out = await C.form({ title: 'Agregar suscriptor', fields: [{ k: 'email', label: 'Correo', type: 'email', required: true }, { k: 'nombre', label: 'Nombre' }], base: B, values: {} });
+          if (out) { await api(`${B}/suscripciones`, { method: 'POST', body: out }); toast('Agregado al boletín'); load(); }
+        }
+        if (st) { const [id, v] = st.dataset.est.split('|'); await api(`${B}/suscripciones/${id}`, { method: 'PATCH', body: { estado: v } }); toast(v === 'baja' ? 'Dado de baja' : 'Reactivado'); load(); }
+        if (rm && await confirm('¿Borrar esta suscripción? El contacto sigue en Clientes y leads.')) { await api(`${B}/suscripciones/${rm.dataset.rm}`, { method: 'DELETE' }); toast('Borrada'); load(); }
+      } catch (x) { toast(x.message, false); }
+    });
+    load();
+  }
+
   async function difusion(el) {
     const puede = me.canManage && !RO;
     el.innerHTML = `<div class="d-flex flex-wrap gap-2 align-items-center mb-3"><span class="small text-body-secondary flex-grow-1">Envía un mensaje a un grupo de contactos: una plantilla de WhatsApp o un correo. Sale por las bandejas de Mensajes y cada envío queda en el chat de la persona.</span>${puede ? '<button class="btn btn-primary" data-new><i class="bi bi-plus-lg me-1"></i>Nueva difusión</button>' : ''}</div><div data-l><div class="dv-sk"></div></div>`;
@@ -268,6 +317,7 @@ DW.ready.then((me) => {
           <div class="col-sm-4"><label class="form-label small mb-1">Etiqueta</label><select class="form-select" name="tag"><option value="">Cualquiera</option>${op.etiquetas.map((x) => `<option>${esc(x)}</option>`).join('')}</select></div>
           <div class="col-sm-4"><label class="form-label small mb-1">Campaña</label><select class="form-select" name="campaign_id"><option value="">Cualquiera</option>${ks.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></div>
           <div class="col-sm-4"><label class="form-label small mb-1">Con oportunidad en</label><select class="form-select" name="pipe"><option value="">No filtrar</option>${pp.pipelines.map((p) => `<optgroup label="${esc(p.name)}"><option value="${p.id}|">Cualquier etapa abierta</option>${[...p.stages, ...pp.cierres].map((e) => `<option value="${p.id}|${esc(e.k)}">${esc(e.n)}</option>`).join('')}</optgroup>`).join('')}</select></div>
+          ${op.suscripciones?.length ? `<div class="col-sm-4"><label class="form-label small mb-1">Suscriptores de</label><select class="form-select" name="suscripcion"><option value="">No filtrar</option><option value="todas">Cualquier lista</option>${op.suscripciones.map((o) => `<option value="${esc(o.origen)}">${esc(o.nombre || o.origen)} (${o.activas})</option>`).join('')}</select></div>` : ''}
           <div class="col-sm-4"><label class="form-label small mb-1">Sin contacto hace más de</label><div class="input-group"><input class="form-control" name="dias" type="number" min="0" max="999" placeholder="—"><span class="input-group-text">días</span></div></div>
           <div class="col-12"><div class="alert alert-light border small mb-0" data-cuenta>Calculando…</div></div>
           <div class="col-12 small text-body-secondary" data-wa><i class="bi bi-info-circle me-1"></i>WhatsApp solo deja enviar plantillas aprobadas por Meta, cobra cada mensaje y exige que la persona haya aceptado recibirlos. Quien respondió STOP no lo recibe.</div>
@@ -275,7 +325,7 @@ DW.ready.then((me) => {
         <div class="modal-footer border-0 pt-0"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" data-ok disabled>Crear y enviar</button></div></form>`, { size: 'modal-lg' });
       const f = $('form', d);
       let tpls = [], total = 0, turno = 0;
-      const seg = () => { const [pid, etapa] = f.pipe.value.split('|'); return { stage: f.stage.value, source: f.source.value, tag: f.tag.value, campaign_id: Number(f.campaign_id.value) || null, pipeline_id: Number(pid) || null, etapa: etapa || null, sin_contacto_dias: Number(f.dias.value) || null }; };
+      const seg = () => { const [pid, etapa] = f.pipe.value.split('|'); return { stage: f.stage.value, source: f.source.value, tag: f.tag.value, campaign_id: Number(f.campaign_id.value) || null, pipeline_id: Number(pid) || null, etapa: etapa || null, sin_contacto_dias: Number(f.dias.value) || null, suscripcion: f.suscripcion?.value || null }; };
       const cuenta = async () => {
         const mio = ++turno, box = $('[data-cuenta]', d);
         try { const r = await api(`${B}/difusiones/vista`, { method: 'POST', body: { canal: f.canal.value, segmento: seg() } }); if (mio !== turno) return; total = r.total;

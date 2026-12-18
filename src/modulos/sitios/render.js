@@ -3,6 +3,7 @@
 import { CATALOGO as C } from './catalogo.js';
 import { tokensCss, fontsUrl, estiloDe } from './diseno.js';
 import { ANIMACIONES_CSS, ANIMACIONES_JS, TRATAMIENTOS_CSS } from './recursos.js';
+import { textos, idiomasDe, avisosHtml, AVISOS_CSS, AVISOS_JS, hayAvisos, seoHead, enlaceIdioma, configEn, paginaEn, ajustarRutas, IDIOMAS } from './extras.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Enlaces: https, http, relativos, #ancla, mailto: y tel:. Imágenes: https o relativas.
@@ -27,7 +28,10 @@ const btn = (fx, b, tipo = '') => (b && b.texto ? `<a class="btn ${tipo} ${fx.bt
 const head = (fx, titulo, intro) => (titulo ? `<header class="sec-h"${an(fx)}><h2>${esc(T(titulo, 120))}</h2>${intro ? `<p>${esc(T(intro, 400))}</p>` : ''}</header>` : '');
 const sec = (id, cls, inner) => `<section class="sec ${cls}" id="${id}"><div class="wrap">${inner}</div></section>`;
 const ic = (i) => (icono(i) ? `<i class="bi ${icono(i)} ico" aria-hidden="true"></i>` : '');
-const foto = (fx, src, alt, cls = '') => (img(src) ? `<figure class="foto ${fx.imgHover} ${cls}"><img class="z" src="${img(src)}" alt="${esc(T(alt, 140))}" loading="lazy"></figure>` : '');
+// Texto alternativo de la biblioteca de medios (img/<nombre> → alt); se fija al empezar cada página (render síncrono)
+let ALTS = {};
+const altDe = (src, alt = '') => ALTS[String(src || '').trim()] || alt || '';
+const foto = (fx, src, alt, cls = '') => (img(src) ? `<figure class="foto ${fx.imgHover} ${cls}"><img class="z" src="${img(src)}" alt="${esc(T(altDe(src, alt), 140))}" loading="lazy"></figure>` : '');
 
 // ───────── Secciones ─────────
 export const SECCIONES = {
@@ -56,9 +60,9 @@ export const SECCIONES = {
     const val = (dt.valores || []).slice(0, 8);
     return sec('quienes', 'dos', `<div class="dos-g"><div${an(fx)}>${head({ rev: '' }, dt.titulo, '')}<div class="txt">${T(dt.texto, 2500).split(/\n{2,}/).map((p) => `<p>${esc(p)}</p>`).join('')}</div>${val.length ? `<ul class="chips">${val.map((v) => `<li>${esc(T(v, 40))}</li>`).join('')}</ul>` : ''}</div>${foto(fx, dt.imagen, dt.titulo)}</div>`);
   },
-  _tarjetas(id, dt, { fx }, cols = '') {
+  _tarjetas(id, dt, { fx, t }, cols = '') {
     const it = lista(dt.items, 12);
-    return sec(id, 'tarjetas', head(fx, dt.titulo, dt.intro) + grid(fx, `grid ${cols}`, it, (x, i) => `<article class="card ${fx.card}"${an(fx, i)}${fx.tilt ? ' data-tilt' : ''}>${ic(x.icono)}${img(x.imagen) ? `<figure class="foto ${fx.imgHover}"><img class="z" src="${img(x.imagen)}" alt="" loading="lazy"></figure>` : ''}<h3>${esc(T(x.titulo, 100))}</h3><p>${esc(T(x.texto, 400))}</p>${x.href ? `<a class="mas ${fx.link}" href="${href(x.href)}">${esc(T(x.enlace, 40) || 'Ver más')} <span class="arr">→</span></a>` : ''}</article>`));
+    return sec(id, 'tarjetas', head(fx, dt.titulo, dt.intro) + grid(fx, `grid ${cols}`, it, (x, i) => `<article class="card ${fx.card}"${an(fx, i)}${fx.tilt ? ' data-tilt' : ''}>${ic(x.icono)}${img(x.imagen) ? `<figure class="foto ${fx.imgHover}"><img class="z" src="${img(x.imagen)}" alt="${esc(altDe(x.imagen))}" loading="lazy"></figure>` : ''}<h3>${esc(T(x.titulo, 100))}</h3><p>${esc(T(x.texto, 400))}</p>${x.href ? `<a class="mas ${fx.link}" href="${href(x.href)}">${esc(T(x.enlace, 40) || t.mas)} <span class="arr">→</span></a>` : ''}</article>`));
   },
   programas(dt, o) { return SECCIONES._tarjetas('programas', dt, o); },
   servicios(dt, o) { return SECCIONES._tarjetas('servicios', dt, o); },
@@ -69,7 +73,7 @@ export const SECCIONES = {
     return sec('pasos', 'pasos', head(fx, dt.titulo, dt.intro) + grid(fx, 'grid', lista(dt.items, 8), (x, i) => `<div class="paso"${an(fx, i)}><span class="n">${i + 1}</span><h3>${esc(T(x.titulo, 100))}</h3><p>${esc(T(x.texto, 300))}</p></div>`));
   },
   galeria(dt, { fx }) {
-    return sec('galeria', 'galeria', head(fx, dt.titulo, dt.intro) + grid(fx, 'gal', lista(dt.imagenes, 24).filter((x) => img(x.src)), (x, i) => `<figure class="foto ${fx.imgHover}"${an(fx, i % 4)}><img class="z" src="${img(x.src)}" alt="${esc(T(x.alt, 140))}" loading="lazy"></figure>`));
+    return sec('galeria', 'galeria', head(fx, dt.titulo, dt.intro) + grid(fx, 'gal', lista(dt.imagenes, 24).filter((x) => img(x.src)), (x, i) => `<figure class="foto ${fx.imgHover}"${an(fx, i % 4)}><img class="z" src="${img(x.src)}" alt="${esc(T(altDe(x.src, x.alt), 140))}" loading="lazy"></figure>`));
   },
   testimonios(dt, { fx }) {
     return sec('testimonios', 'testimonios', head(fx, dt.titulo, '') + grid(fx, 'grid', lista(dt.items, 9), (x, i) => `<figure class="card cita ${fx.card}"${an(fx, i)}><blockquote>${esc(T(x.texto, 500))}</blockquote><figcaption>${img(x.foto) ? `<img src="${img(x.foto)}" alt="" loading="lazy">` : ''}<span><b>${esc(T(x.nombre, 80))}</b>${x.cargo ? `<small>${esc(T(x.cargo, 80))}</small>` : ''}</span></figcaption></figure>`));
@@ -82,20 +86,20 @@ export const SECCIONES = {
     const it = lista(dt.items, 24).map((x) => `<a class="aliado" href="${href(x.href)}">${img(x.logo) ? `<img src="${img(x.logo)}" alt="${esc(T(x.nombre, 60))}" loading="lazy">` : esc(T(x.nombre, 60))}</a>`).join('');
     return sec('aliados', 'aliados', head(fx, dt.titulo, '') + (fx.marquee ? `<div class="mq"><div class="an-marquee">${it}${it}</div></div>` : `<div class="aliados-g">${it}</div>`));
   },
-  noticias(dt, { fx }) {
-    return sec('noticias', 'noticias', head(fx, dt.titulo, dt.intro) + grid(fx, 'grid', lista(dt.items, 9), (x, i) => `<article class="card ${fx.card}"${an(fx, i)}>${img(x.imagen) ? `<figure class="foto ${fx.imgHover}"><img class="z" src="${img(x.imagen)}" alt="" loading="lazy"></figure>` : ''}${x.fecha ? `<small>${esc(T(x.fecha, 30))}</small>` : ''}<h3>${esc(T(x.titulo, 140))}</h3><p>${esc(T(x.resumen, 300))}</p>${x.href ? `<a class="mas ${fx.link}" href="${href(x.href)}">Leer más <span class="arr">→</span></a>` : ''}</article>`));
+  noticias(dt, { fx, t }) {
+    return sec('noticias', 'noticias', head(fx, dt.titulo, dt.intro) + grid(fx, 'grid', lista(dt.items, 9), (x, i) => `<article class="card ${fx.card}"${an(fx, i)}>${img(x.imagen) ? `<figure class="foto ${fx.imgHover}"><img class="z" src="${img(x.imagen)}" alt="" loading="lazy"></figure>` : ''}${x.fecha ? `<small>${esc(T(x.fecha, 30))}</small>` : ''}<h3>${esc(T(x.titulo, 140))}</h3><p>${esc(T(x.resumen, 300))}</p>${x.href ? `<a class="mas ${fx.link}" href="${href(x.href)}">${esc(t.leer)} <span class="arr">→</span></a>` : ''}</article>`));
   },
-  eventos(dt, { fx }) {
-    return sec('eventos', 'eventos', head(fx, dt.titulo, dt.intro) + `<ul class="ev">${lista(dt.items, 12).map((x, i) => `<li${an(fx, i)}><time>${esc(T(x.fecha, 30))}</time><div><b>${esc(T(x.titulo, 120))}</b>${x.lugar ? `<small>${esc(T(x.lugar, 100))}</small>` : ''}</div>${x.href ? `<a class="mas" href="${href(x.href)}">Detalles</a>` : ''}</li>`).join('')}</ul>`);
+  eventos(dt, { fx, t }) {
+    return sec('eventos', 'eventos', head(fx, dt.titulo, dt.intro) + `<ul class="ev">${lista(dt.items, 12).map((x, i) => `<li${an(fx, i)}><time>${esc(T(x.fecha, 30))}</time><div><b>${esc(T(x.titulo, 120))}</b>${x.lugar ? `<small>${esc(T(x.lugar, 100))}</small>` : ''}</div>${x.href ? `<a class="mas" href="${href(x.href)}">${esc(t.detalles)}</a>` : ''}</li>`).join('')}</ul>`);
   },
-  buscador(dt, { fx }) {
-    return sec('buscador', 'buscador', head(fx, dt.titulo, dt.intro) + `<form class="busca" role="search" action="${dt.accion && /^https:\/\//.test(dt.accion) ? esc(dt.accion) : '#'}" method="get"><input type="search" name="q" placeholder="${esc(T(dt.placeholder, 80) || 'Buscar')}" aria-label="Buscar"><button class="btn" type="submit">Buscar</button></form>${grid(fx, 'accesos', lista(dt.accesos, 8), (x, i) => `<a class="acceso ${fx.card}" href="${href(x.href)}"${an(fx, i)}>${ic(x.icono)}${esc(T(x.titulo, 60))}</a>`)}`);
+  buscador(dt, { fx, t }) {
+    return sec('buscador', 'buscador', head(fx, dt.titulo, dt.intro) + `<form class="busca" role="search" action="${dt.accion && /^https:\/\//.test(dt.accion) ? esc(dt.accion) : '#'}" method="get"><input type="search" name="q" placeholder="${esc(T(dt.placeholder, 80) || t.buscar)}" aria-label="${esc(t.buscar)}"><button class="btn" type="submit">${esc(t.buscar)}</button></form>${grid(fx, 'accesos', lista(dt.accesos, 8), (x, i) => `<a class="acceso ${fx.card}" href="${href(x.href)}"${an(fx, i)}>${ic(x.icono)}${esc(T(x.titulo, 60))}</a>`)}`);
   },
   transparencia(dt, { fx }) {
     return sec('transparencia', 'transparencia', head(fx, dt.titulo, dt.intro) + `<ul class="docs">${lista(dt.items, 40).map((x, i) => `<li${an(fx, i % 5)}><i class="bi bi-file-earmark-text ico" aria-hidden="true"></i><a href="${href(x.href)}">${esc(T(x.titulo, 140))}</a>${x.anio ? `<small>${esc(T(x.anio, 12))}</small>` : ''}</li>`).join('')}</ul>`);
   },
-  precios(dt, { fx }) {
-    return sec('precios', 'precios', head(fx, dt.titulo, dt.intro) + grid(fx, 'grid', lista(dt.planes, 4), (x, i) => `<div class="card plan ${x.destacado ? 'dest' : ''} ${fx.card}"${an(fx, i)}><h3>${esc(T(x.nombre, 60))}</h3><p class="precio"><b>${esc(T(x.precio, 30))}</b>${x.periodo ? `<small>/${esc(T(x.periodo, 20))}</small>` : ''}</p><ul>${(x.items || []).slice(0, 12).map((t) => `<li>${esc(T(t, 100))}</li>`).join('')}</ul>${btn(fx, { texto: x.boton || 'Elegir', href: x.href }, x.destacado ? '' : 'alt')}</div>`));
+  precios(dt, { fx, t }) {
+    return sec('precios', 'precios', head(fx, dt.titulo, dt.intro) + grid(fx, 'grid', lista(dt.planes, 4), (x, i) => `<div class="card plan ${x.destacado ? 'dest' : ''} ${fx.card}"${an(fx, i)}><h3>${esc(T(x.nombre, 60))}</h3><p class="precio"><b>${esc(T(x.precio, 30))}</b>${x.periodo ? `<small>/${esc(T(x.periodo, 20))}</small>` : ''}</p><ul>${(x.items || []).slice(0, 12).map((t) => `<li>${esc(T(t, 100))}</li>`).join('')}</ul>${btn(fx, { texto: x.boton || t.elegir, href: x.href }, x.destacado ? '' : 'alt')}</div>`));
   },
   faq(dt, { fx }) {
     return sec('faq', 'faq', head(fx, dt.titulo, '') + `<div class="acordeon">${lista(dt.items, 16).map((x, i) => `<details${an(fx, i % 4)}><summary>${esc(T(x.pregunta, 200))}</summary><p>${esc(T(x.respuesta, 1200))}</p></details>`).join('')}</div>`);
@@ -103,15 +107,18 @@ export const SECCIONES = {
   donar(dt, { fx }) {
     return `<section class="sec donar" id="donar"><div class="wrap"><div class="donar-c"${an(fx)}><div><h2>${esc(T(dt.titulo, 120))}</h2><p>${esc(T(dt.texto, 400))}</p></div>${btn(fx, dt.boton, 'inv')}</div></div></section>`;
   },
-  mapa(dt, { fx }) {
+  mapa(dt, { fx, t }) {
     const e = dt.embed && MAPAS.test(dt.embed) ? esc(dt.embed) : '';
-    return sec('mapa', 'dos', `<div class="dos-g"><div${an(fx)}>${head({ rev: '' }, dt.titulo || 'Cómo llegar', '')}${dt.direccion ? `<p><b>Dirección:</b> ${esc(T(dt.direccion, 200))}</p>` : ''}${dt.horario ? `<p><b>Horario:</b> ${esc(T(dt.horario, 200))}</p>` : ''}</div>${e ? `<iframe class="mapa" src="${e}" title="Mapa" loading="lazy" referrerpolicy="no-referrer"></iframe>` : ''}</div>`);
+    return sec('mapa', 'dos', `<div class="dos-g"><div${an(fx)}>${head({ rev: '' }, dt.titulo || t.llegar, '')}${dt.direccion ? `<p><b>${esc(t.direccion)}:</b> ${esc(T(dt.direccion, 200))}</p>` : ''}${dt.horario ? `<p><b>${esc(t.horario)}:</b> ${esc(T(dt.horario, 200))}</p>` : ''}</div>${e ? `<iframe class="mapa" src="${e}" title="Mapa" loading="lazy" referrerpolicy="no-referrer"></iframe>` : ''}</div>`);
   },
-  contacto(dt, { fx, sitio, config }) {
+  contacto(dt, { fx, config, t, pagina, archivo }) {
     const k = { ...(config.contacto || {}), ...dt }, wa = String(k.whatsapp || '').replace(/\D/g, '').slice(0, 15);
-    const form = k.accion && /^https:\/\//.test(k.accion) ? `<form class="form" action="${esc(k.accion)}" method="post"><label>Nombre<input name="nombre" required></label><label>Correo<input type="email" name="correo" required></label><label>Mensaje<textarea name="mensaje" rows="4" required></textarea></label><button class="btn" type="submit">Enviar</button></form>` : '';
-    const via = [k.correo ? `<a class="btn alt" href="mailto:${esc(T(k.correo, 120))}">Escribir un correo</a>` : '', wa ? `<a class="btn" href="https://wa.me/${wa}">WhatsApp</a>` : '', k.telefono ? `<a class="btn line" href="tel:${esc(String(k.telefono).replace(/[^\d+]/g, '').slice(0, 20))}">${esc(T(k.telefono, 30))}</a>` : ''].join('');
-    return sec('contacto', 'dos', `<div class="dos-g"><div${an(fx)}>${head({ rev: '' }, dt.titulo || 'Contacto', '')}<p>${esc(T(dt.texto, 400))}</p>${k.direccion ? `<p><b>${esc(T(k.direccion, 200))}</b></p>` : ''}<div class="vias">${via}</div></div>${form}</div>`);
+    // Formulario: el del sitio (llega a «_f» → lead en Marketing) salvo que se apague o se dé una URL externa (accion)
+    const externo = k.accion && /^https:\/\//.test(k.accion) ? esc(k.accion) : '', propio = !externo && config.formulario?.activo !== false && dt.formulario !== false;
+    const form = externo || propio ? `<form class="form" action="${externo || '_f'}" method="post">${propio ? `<input type="hidden" name="pagina" value="${esc(archivo || urlPag(pagina?.slug || 'inicio'))}"><input class="hp" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">` : ''}
+<label>${esc(t.nombre)}<input name="nombre" required maxlength="120" autocomplete="name"></label><label>${esc(t.correo)}<input type="email" name="correo" required maxlength="254" autocomplete="email"></label>${propio ? `<label>${esc(t.telefono)}<input type="tel" name="telefono" maxlength="40" autocomplete="tel"></label>` : ''}<label>${esc(t.mensaje)}<textarea name="mensaje" rows="4" required maxlength="3000"></textarea></label>${propio && config.politica_url ? `<label class="chk"><input type="checkbox" name="acepto" value="1" required> <span>${esc(t.acepto)} <a href="${href(config.politica_url)}" target="_blank" rel="noopener">${esc(t.politica)}</a></span></label>` : ''}<button class="btn" type="submit">${esc(t.enviar)}</button></form>` : '';
+    const via = [k.correo ? `<a class="btn alt" href="mailto:${esc(T(k.correo, 120))}">${esc(t.escribir)}</a>` : '', wa ? `<a class="btn" href="https://wa.me/${wa}">WhatsApp</a>` : '', k.telefono ? `<a class="btn line" href="tel:${esc(String(k.telefono).replace(/[^\d+]/g, '').slice(0, 20))}">${esc(T(k.telefono, 30))}</a>` : ''].join('');
+    return sec('contacto', 'dos', `<div class="dos-g"><div${an(fx)}>${head({ rev: '' }, dt.titulo || t.contacto, '')}<p>${esc(T(dt.texto, 400))}</p>${k.direccion ? `<p><b>${esc(T(k.direccion, 200))}</b></p>` : ''}<div class="vias">${via}</div></div>${form}</div>`);
   },
 };
 // HTML propio: solo lo puede guardar la organización de Diwilo (api.js → seccionesOk); para sitios hechos a mano como diwilo.com
@@ -125,13 +132,14 @@ const menuDe = (sitio, paginas, config) => {
   if (config.blog?.activo && !out.some((x) => /^\/?blog\/?$/.test(x.href))) out.push({ texto: T(config.blog.titulo, 40) || 'Blog', href: 'blog' });
   return out;
 };
-function cabecera(sitio, paginas, config, fx, actual) {
-  const m = menuDe(sitio, paginas, config), logo = img(config.logo);
-  return `<header class="hdr"${fx.shrink ? ' data-shrink' : ''}><div class="wrap hdr-i"><a class="logo" href="index.html">${logo ? `<img src="${logo}" alt="${esc(sitio.name)}">` : ''}<span>${esc(sitio.name)}</span></a><input type="checkbox" id="mn" class="mn-t" aria-label="Abrir menú"><label for="mn" class="burger" aria-hidden="true"><i></i></label><nav class="nav">${m.map((x) => `<a class="${fx.under ? 'hv-underline' : ''}${x.href === urlPag(actual) ? ' act' : ''}" href="${x.href}">${esc(x.texto)}</a>`).join('')}${config.cta?.texto ? `<a class="btn" href="${href(config.cta.href)}">${esc(T(config.cta.texto, 30))}</a>` : ''}</nav></div></header>`;
+function cabecera(sitio, paginas, config, fx, actual, { t = textos('es'), idioma, archivo } = {}) {
+  const m = menuDe(sitio, paginas, config), logo = img(config.logo), I = idiomasDe(config), lang = idioma || I.principal;
+  const idi = I.otros.length ? `<span class="idi" aria-label="${esc(t.idioma)}">${[I.principal, ...I.otros].map((l) => (l === lang ? `<b lang="${l}">${l.toUpperCase()}</b>` : `<a lang="${l}" hreflang="${l}" href="${enlaceIdioma(lang, l, I.principal, archivo || urlPag(actual))}" title="${esc(IDIOMAS[l])}">${l.toUpperCase()}</a>`)).join('')}</span>` : '';
+  return `<header class="hdr"${fx.shrink ? ' data-shrink' : ''}><div class="wrap hdr-i"><a class="logo" href="index.html">${logo ? `<img src="${logo}" alt="${esc(sitio.name)}">` : ''}<span>${esc(sitio.name)}</span></a><input type="checkbox" id="mn" class="mn-t" aria-label="${esc(t.menu)}"><label for="mn" class="burger" aria-hidden="true"><i></i></label><nav class="nav">${m.map((x) => `<a class="${fx.under ? 'hv-underline' : ''}${x.href === urlPag(actual) ? ' act' : ''}" href="${x.href}">${esc(x.texto)}</a>`).join('')}${config.cta?.texto ? `<a class="btn" href="${href(config.cta.href)}">${esc(T(config.cta.texto, 30))}</a>` : ''}${idi}</nav></div></header>`;
 }
-function pie(sitio, paginas, config) {
+function pie(sitio, paginas, config, t = textos('es')) {
   const f = config.footer || {}, redes = lista(f.redes, 8).filter((x) => /^https:\/\//.test(x.href || ''));
-  return `<footer class="ftr"><div class="wrap ftr-g"><div><b class="logo-t">${esc(sitio.name)}</b>${f.texto ? `<p>${esc(T(f.texto, 300))}</p>` : sitio.frase ? `<p>${esc(sitio.frase)}</p>` : ''}</div><nav aria-label="Páginas">${paginas.slice(0, 8).map((p) => `<a href="${urlPag(p.slug)}">${esc(p.title)}</a>`).join('')}</nav><nav aria-label="Redes">${redes.map((x) => `<a href="${esc(x.href)}" rel="noopener">${esc(T(x.nombre, 30))}</a>`).join('')}</nav></div><div class="wrap ftr-l"><small>${esc(T(f.legal, 300) || `© ${new Date().getFullYear()} ${sitio.name}`)}</small>${config.politica_url ? `<small><a href="${href(config.politica_url)}">Política de tratamiento de datos</a></small>` : ''}</div></footer>`;
+  return `<footer class="ftr"><div class="wrap ftr-g"><div><b class="logo-t">${esc(sitio.name)}</b>${f.texto ? `<p>${esc(T(f.texto, 300))}</p>` : sitio.frase ? `<p>${esc(sitio.frase)}</p>` : ''}</div><nav aria-label="${esc(t.paginas)}">${paginas.slice(0, 8).map((p) => `<a href="${urlPag(p.slug)}">${esc(p.title)}</a>`).join('')}</nav><nav aria-label="${esc(t.redes)}">${redes.map((x) => `<a href="${esc(x.href)}" rel="noopener">${esc(T(x.nombre, 30))}</a>`).join('')}</nav></div><div class="wrap ftr-l"><small>${esc(T(f.legal, 300) || `© ${new Date().getFullYear()} ${sitio.name}`)}</small>${config.politica_url ? `<small><a href="${href(config.politica_url)}">${esc(t.politica)}</a></small>` : ''}</div></footer>`;
 }
 
 const PAGINA_CSS = `*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--fb);line-height:1.65;font-size:17px;-webkit-font-smoothing:antialiased}
@@ -166,39 +174,53 @@ body.tx-grid::before{background:linear-gradient(to right,color-mix(in srgb,var(-
 body.tx-dots::before{background:radial-gradient(color-mix(in srgb,var(--ink) 16%,transparent) 1.2px,transparent 1.7px) 0 0/18px 18px}
 body.tx-mesh::before{background:radial-gradient(40% 40% at 10% 6%,color-mix(in srgb,var(--p) 28%,transparent),transparent),radial-gradient(40% 40% at 92% 26%,color-mix(in srgb,var(--s) 26%,transparent),transparent),radial-gradient(50% 40% at 50% 100%,color-mix(in srgb,var(--p) 18%,transparent),transparent)}
 body.tx-lines::before{background:repeating-linear-gradient(45deg,transparent 0 11px,color-mix(in srgb,var(--ink) 5%,transparent) 11px 12px)}
-body.al-c .sec-h{margin-inline:auto;text-align:center}`;
+body.al-c .sec-h{margin-inline:auto;text-align:center}
+.hp{position:absolute!important;left:-9999px;width:1px;height:1px;opacity:0}.form .chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;font-size:.92rem}.form .chk input{margin-top:5px}
+.idi{display:flex;gap:8px;align-items:center;font-size:.82rem;letter-spacing:.04em}.idi a{color:var(--muted)!important;font-weight:700}.idi b{color:var(--p)}`;
 
 export const siteCss = (d) => `${tokensCss(d)}\n${PAGINA_CSS}`;
 
 // ───────── Una página completa ─────────
 // opciones.inline: pone el CSS/JS dentro (vista previa y publicación); si no, enlaza css/ y js/ (exportación)
-export function renderPagina(sitio, pagina, paginas, { inline = true, modo = '', analitica = false } = {}) {
-  const d = sitio.diseno, config = sitio.config || {}, fx = efectos(d), e = estiloDe(d);
+export function renderPagina(sitio, pagina, paginas, { inline = true, modo = '', analitica = false, idioma = '' } = {}) {
+  const d = sitio.diseno, config = sitio.config || {}, fx = efectos(d), e = estiloDe(d), I = idiomasDe(config), lang = idioma || I.principal, t = textos(lang);
+  const archivo = urlPag(pagina.slug), o = { d, fx, sitio, config, pagina, t, archivo: lang === I.principal ? archivo : `${lang}/${archivo}` };
+  ALTS = sitio.alts || {};
   const secciones = lista(pagina.secciones, 30);
+  // Avisos (barra, ventana, WhatsApp, cookies): no en el modo editar/calor de la pantalla, para no tapar lo que se edita
+  const avisos = !modo && hayAvisos(config) ? avisosHtml(config, { t, pagina: pagina.slug }) : '';
   if (config.marco?.head) {
-    const cuerpo = secciones.map((s, i) => { const h = SECCIONES[s.tipo] && !GLOBALES.includes(s.tipo) ? SECCIONES[s.tipo](s.datos || {}, { d, fx, sitio, config, pagina }) : ''; return modo ? `<div data-sec="${i}">${h}</div>` : h; }).join('\n');
+    const cuerpo = secciones.map((s, i) => { const h = SECCIONES[s.tipo] && !GLOBALES.includes(s.tipo) ? SECCIONES[s.tipo](s.datos || {}, o) : ''; return modo ? `<div data-sec="${i}">${h}</div>` : h; }).join('\n');
     const cls = config.marco.clases?.[pagina.slug];
-    return renderMarco(sitio, { titulo: pagina.seo_title || pagina.title, desc: pagina.seo_desc || sitio.frase || '', ruta: rutaLimpia(pagina.slug),
-      cuerpo: `<main id="main"${cls ? ` class="${esc(cls)}"` : ''}>\n${cuerpo}\n</main>`, extra: (analitica ? '<script src="/js/analitica.js" defer></script>' : '') + (modo ? `<script>${EDITOR_JS(modo)}</script>` : '') });
+    return renderMarco(sitio, { titulo: pagina.seo_title || pagina.title, desc: pagina.seo_desc || sitio.frase || '', ruta: rutaLimpia(pagina.slug), headExtra: avisos ? `<style>${AVISOS_CSS}</style>` : '',
+      cuerpo: `<main id="main"${cls ? ` class="${esc(cls)}"` : ''}>\n${cuerpo}\n</main>`, extra: (analitica ? '<script src="/js/analitica.js" defer></script>' : '') + (modo ? `<script>${EDITOR_JS(modo)}</script>` : '') + (avisos ? `${avisos}\n<script>${AVISOS_JS}</script>` : '') });
   }
   const usaIconos = /bi-[a-z]/.test(JSON.stringify(secciones));
   // Con modo (editar/calor) cada sección lleva su número para que la pantalla sepa cuál se tocó; el índice es el de la lista guardada
-  const cuerpo = secciones.map((s, i) => { const h = SECCIONES[s.tipo] && !GLOBALES.includes(s.tipo) ? SECCIONES[s.tipo](s.datos || {}, { d, fx, sitio, config, pagina }) : ''; return !modo ? h : /^\s*<section/.test(h) ? h.replace(/^\s*<section/, `<section data-sec="${i}"`) : `<div data-sec="${i}">${h}</div>`; }).join('\n');
+  const cuerpo = secciones.map((s, i) => { const h = SECCIONES[s.tipo] && !GLOBALES.includes(s.tipo) ? SECCIONES[s.tipo](s.datos || {}, o) : ''; return !modo ? h : /^\s*<section/.test(h) ? h.replace(/^\s*<section/, `<section data-sec="${i}"`) : `<div data-sec="${i}">${h}</div>`; }).join('\n');
   const titulo = pagina.seo_title || (pagina.slug === 'inicio' ? sitio.name : `${pagina.title} · ${sitio.name}`), desc = pagina.seo_desc || sitio.frase || '';
-  const css = inline ? `<style>${siteCss(d)}\n${ANIMACIONES_CSS}\n${TRATAMIENTOS_CSS}</style>` : `<link rel="stylesheet" href="css/sitio.css"><link rel="stylesheet" href="css/animaciones.css"><link rel="stylesheet" href="css/tratamientos.css">`;
-  const js = (inline ? `<script>${ANIMACIONES_JS}</script>` : '<script src="js/animaciones.js" defer></script>') + (analitica ? '<script src="js/analitica.js" defer></script>' : '') + (modo ? `<script>${EDITOR_JS(modo)}</script>` : '');
+  const css = inline ? `<style>${siteCss(d)}\n${ANIMACIONES_CSS}\n${TRATAMIENTOS_CSS}${avisos ? `\n${AVISOS_CSS}` : ''}</style>` : `<link rel="stylesheet" href="css/sitio.css"><link rel="stylesheet" href="css/animaciones.css"><link rel="stylesheet" href="css/tratamientos.css">${avisos ? '<link rel="stylesheet" href="css/avisos.css">' : ''}`;
+  const js = (inline ? `<script>${ANIMACIONES_JS}</script>` : '<script src="js/animaciones.js" defer></script>') + (avisos ? (inline ? `<script>${AVISOS_JS}</script>` : '<script src="js/avisos.js" defer></script>') : '') + (analitica ? '<script src="js/analitica.js" defer></script>' : '') + (modo ? `<script>${EDITOR_JS(modo)}</script>` : '');
   return `<!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(T(titulo, 120))}</title>${desc ? `<meta name="description" content="${esc(T(desc, 200))}">` : ''}<meta name="theme-color" content="${d.colores.p}">
+${seoHead(sitio, pagina, { idioma: lang, titulo, desc, archivo })}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${fontsUrl(d)}">${usaIconos || config.menu ? '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">' : ''}
 ${css}</head>
-<body class="tx-${e.tx}${e.al === 'center' ? ' al-c' : ''}">${fx.progress ? '<div class="an-progress"></div>' : ''}
-${cabecera(sitio, paginas, config, fx, pagina.slug)}
+<body class="tx-${e.tx}${e.al === 'center' ? ' al-c' : ''}">${fx.progress ? '<div class="an-progress"></div>' : ''}${avisos ? `\n${avisos}` : ''}
+${cabecera(sitio, paginas, config, fx, pagina.slug, { t, idioma: lang, archivo })}
 <main>
 ${cuerpo}
 </main>
-${pie(sitio, paginas, config)}
+${pie(sitio, paginas, config, t)}
 ${js}</body></html>`;
+}
+
+// Página en otro idioma (vista previa y publicación): config y textos traducidos; lo que falte queda en el idioma principal
+export function renderTraducida(sitio, pagina, paginas, idioma, opciones = {}) {
+  const sl = { ...sitio, frase: sitio.config?.traducciones?.[idioma]?.frase || sitio.frase, config: configEn(sitio.config || {}, idioma) };
+  const pl = paginas.map((p) => paginaEn(p, idioma));
+  return renderPagina(sl, pl.find((p) => p.slug === pagina.slug) || paginaEn(pagina, idioma), pl, { ...opciones, idioma });
 }
 
 // ───────── Marco propio (sitios hechos a mano, como diwilo.com) ─────────
@@ -215,7 +237,8 @@ export function renderMarco(sitio, { titulo, desc = '', ruta = '/', cuerpo = '',
 }
 
 export function archivosDe(sitio, paginas, { analitica = false } = {}) {
-  if (sitio.config?.marco?.head) {
+  const config = sitio.config || {}, avisos = hayAvisos(config);
+  if (config.marco?.head) {
     const out = {};
     for (const p of paginas) out[urlPag(p.slug)] = renderPagina(sitio, p, paginas, { analitica });
     if (analitica) out['js/analitica.js'] = ANALITICA_JS;
@@ -223,8 +246,11 @@ export function archivosDe(sitio, paginas, { analitica = false } = {}) {
   }
   const d = sitio.diseno, out = {};
   for (const p of paginas) out[urlPag(p.slug)] = renderPagina(sitio, p, paginas, { inline: false, analitica });
+  // Otros idiomas: carpeta por idioma (en/index.html…), con lo común (css, js, img, blog, formulario) un nivel arriba
+  for (const l of idiomasDe(config).otros) for (const p of paginas) out[`${l}/${urlPag(p.slug)}`] = ajustarRutas(renderTraducida(sitio, p, paginas, l, { inline: false, analitica }));
   if (analitica) out['js/analitica.js'] = ANALITICA_JS;
   out['css/sitio.css'] = siteCss(d); out['css/animaciones.css'] = ANIMACIONES_CSS; out['css/tratamientos.css'] = TRATAMIENTOS_CSS; out['js/animaciones.js'] = ANIMACIONES_JS;
+  if (avisos) { out['css/avisos.css'] = AVISOS_CSS; out['js/avisos.js'] = AVISOS_JS; }
   return out;
 }
 // Medidor de visitas del sitio PUBLICADO: sin cookies ni datos personales. Envía visita, clics (posición) y hasta dónde bajó a «_e» (junto a las páginas).

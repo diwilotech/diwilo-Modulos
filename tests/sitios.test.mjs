@@ -123,6 +123,58 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   check('Sitios: el personal no borra entradas (403)', (await staff.app(`${S}/${id}/entradas/${e2.data.id}`, { method: 'DELETE' })).status === 403);
   check('Sitios: el administrador borra una entrada', (await A.app(`${S}/${id}/entradas/${e2.data.id}`, { method: 'DELETE' })).status === 200);
 
+  // 1.2: SEO, avisos y cookies, redirecciones, formulario, idiomas, medios, mensajes, «me gusta» y copia .zip
+  check('Sitios 1.2: una redirección mal escrita se rechaza (400)', (await A.app(`${S}/${id}/config`, { method: 'PUT', body: { redirecciones: [{ de: 'con espacio /x', a: '/y' }] } })).status === 400
+    && (await A.app(`${S}/${id}/config`, { method: 'PUT', body: { redirecciones: [{ de: '/viejo', a: 'javascript:alert(1)' }] } })).status === 400);
+  const cf2 = await A.app(`${S}/${id}/config`, { method: 'PUT', body: { seo: { tipo: 'NGO', google: 'abcDEF123456' }, avisos: { barra: { activo: true, texto: 'Inscripciones abiertas' }, cookies: { activo: true } },
+    redirecciones: [{ de: '/quienes-somos', a: '/nosotros.html' }, { de: '/noticias/*', a: '/blog', tipo: 302 }], formulario: { gracias: '¡Gracias! Te escribimos pronto.', etiqueta: 'Sitio Club' }, idiomas: { principal: 'es', otros: ['en', 'xx'] } } });
+  const k2 = cf2.data?.config || {};
+  check('Sitios 1.2: guarda SEO, avisos, redirecciones, formulario e idiomas', cf2.status === 200 && k2.seo?.tipo === 'NGO' && k2.avisos?.barra?.activo === true && k2.redirecciones?.length === 2 && k2.redirecciones[1].tipo === 302
+    && k2.formulario?.etiqueta === 'sitio club' && JSON.stringify(k2.idiomas) === '{"principal":"es","otros":["en"]}' && k2.blog?.activo === true, JSON.stringify(k2).slice(0, 300));
+  check('Sitios 1.2: un idioma inventado se rechaza en la traducción', (await A.app(`${S}/${id}/paginas/inicio`, { method: 'PUT', body: { idioma: 'xx', titulo: 'Home', secciones: [] } })).status === 400);
+  const tr = await A.app(`${S}/${id}/paginas/inicio`, { method: 'PUT', body: { idioma: 'en', titulo: 'Home', secciones: [{ tipo: 'hero', datos: { titulo: 'Service above self' } }, { tipo: 'contacto', datos: { correo: 'club@ejemplo.co' } }] } });
+  check('Sitios 1.2: guarda la página traducida al inglés', tr.status === 200, JSON.stringify(tr.data).slice(0, 200));
+  const dt2 = (await A.app(`${S}/${id}/detalle`)).data;
+  check('Sitios 1.2: el detalle dice qué idiomas tiene cada página', dt2.paginas.find((x) => x.slug === 'inicio')?.idiomas?.includes('en'), JSON.stringify(dt2.paginas).slice(0, 300));
+  const ex2 = (await A.app(`${S}/${id}/exportar`)).data.archivos || {};
+  const hEn = ex2['en/index.html'] || '', hEs = ex2['index.html'] || '';
+  check('Sitios 1.2: la exportación trae la carpeta en/ con lang, rutas ../ y el formulario traducido', /<html lang="en"/.test(hEn) && hEn.includes('Service above self') && hEn.includes('href="../css/sitio.css"') && hEn.includes('action="../_f"') && hEn.includes('value="en/index.html"'), hEn.slice(0, 300));
+  check('Sitios 1.2: la página principal trae hreflang, barra, aviso de cookies y su CSS/JS', hEs.includes('hreflang="en"') && hEs.includes('Inscripciones abiertas') && hEs.includes('class="dwa-ck"') && ex2['css/avisos.css'] && ex2['js/avisos.js'], `hreflang ${hEs.includes('hreflang="en"')} barra ${hEs.includes('Inscripciones abiertas')} ck ${hEs.includes('class="dwa-ck"')} css ${!!ex2['css/avisos.css']}`);
+  check('Sitios 1.2: el formulario de contacto propio lleva la trampa para robots y no usa script en línea', hEs.includes('name="web"') && hEs.includes('action="_f"') && !/<script>(?!\s*$)/.test(hEs.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, '')));
+  const vEn = await A.app(`${S}/${id}/vista?pagina=inicio&idioma=en`);
+  check('Sitios 1.2: vista previa en inglés', vEn.status === 200 && (vEn.data.text || '').includes('Service above self'));
+  check('Sitios 1.2: quitar la traducción', (await A.app(`${S}/${id}/paginas/inicio/traducciones/en`, { method: 'DELETE' })).status === 200 && !(await A.app(`${S}/${id}/detalle`)).data.paginas.find((x) => x.slug === 'inicio')?.idiomas?.includes('en'));
+
+  const seo = (await A.app(`${S}/${id}/seo`)).data;
+  check('Sitios 1.2: la revisión de SEO da puntaje y problemas', typeof seo.puntaje === 'number' && seo.puntaje >= 0 && seo.puntaje <= 100 && Array.isArray(seo.problemas), JSON.stringify(seo).slice(0, 200));
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  check('Sitios 1.2: sube una foto con texto alternativo', (await A.app(`${S}/${id}/imagenes/logo.png`, { method: 'PUT', body: { dataUrl: PNG, alt: 'Logo del club' } })).status === 200);
+  const md = (await A.app(`${S}/${id}/medios`)).data;
+  check('Sitios 1.2: la biblioteca de medios lista fotos del sitio y del blog', md.sitio?.some((x) => x.nombre === 'logo.png' && x.alt === 'Logo del club') && md.blog?.length >= 1 && md.limite_sitio > 0, JSON.stringify(md).slice(0, 300));
+  const ma = await A.app(`${S}/${id}/medios/blog/${md.blog[0].id}`, { method: 'PUT', body: { alt: 'Jornada', nombre: 'jornada' } });
+  check('Sitios 1.2: edita el texto alternativo de una foto del blog', ma.status === 200 && (await A.app(`${S}/${id}/medios`)).data.blog.find((x) => x.id === md.blog[0].id)?.alt === 'Jornada', JSON.stringify(ma.data));
+  check('Sitios 1.2: otro negocio no ve la biblioteca', (await B.app(`${S}/${id}/medios`)).status === 404);
+  const ms = await A.app(`${S}/${id}/mensajes`);
+  check('Sitios 1.2: los mensajes del formulario empiezan vacíos', ms.status === 200 && Array.isArray(ms.data.rows) && ms.data.rows.length === 0, JSON.stringify(ms.data));
+  check('Sitios 1.2: el resumen del blog trae me gusta y suscriptores', (await A.app(`${S}/${id}/blog/resumen`)).data.me_gusta === 0);
+  check('Sitios 1.2: el listado del blog trae los me gusta', (await A.app(`${S}/${id}/entradas`)).data.rows.every((x) => 'likes' in x));
+  const cz = await A.app(`${S}/${id}/copia`);
+  check('Sitios 1.2: la copia de seguridad descarga un .zip', cz.status === 200 && /application\/zip/.test(cz.headers.get('content-type')) && /attachment; filename="sitio-club-demo-/.test(cz.headers.get('content-disposition')) && (cz.data.text || '').startsWith('PK')
+    && (cz.data.text || '').includes('sitio.json') && /"formato":\s*"diwilo-sitio"/.test(cz.data.text || '') && (cz.data.text || '').includes('blog/entradas/jornada-de-salud-2026.md'), `${cz.status} ${cz.headers.get('content-type')}`);
+  check('Sitios 1.2: el personal no descarga la copia (403)', (await staff.app(`${S}/${id}/copia`)).status === 403);
+
+  // Suscripciones (en Marketing)
+  check('Marketing: un correo mal escrito no se suscribe', (await A.app('/api/marketing/suscripciones', { method: 'POST', body: { email: 'no-es-correo' } })).status === 400);
+  const su = await A.app('/api/marketing/suscripciones', { method: 'POST', body: { email: 'lectora@ejemplo.co', nombre: 'Lectora' } });
+  check('Marketing: agrega un suscriptor al boletín y queda como contacto', su.status === 201 && su.data.contacto > 0, JSON.stringify(su.data));
+  const sl = (await A.app('/api/marketing/suscripciones')).data;
+  check('Marketing: lista los suscriptores con sus listas', sl.rows?.length === 1 && sl.rows[0].estado === 'activa' && sl.origenes?.[0]?.activas === 1, JSON.stringify(sl).slice(0, 200));
+  check('Marketing: la difusión puede ir a los suscriptores', (await A.app('/api/marketing/difusiones/opciones')).data.suscripciones?.length === 1
+    && (await A.app('/api/marketing/difusiones/vista', { method: 'POST', body: { canal: 'correo', segmento: { suscripcion: 'boletin:general' } } })).data.total === 1);
+  check('Marketing: dar de baja una suscripción', (await A.app(`/api/marketing/suscripciones/${sl.rows[0].id}`, { method: 'PATCH', body: { estado: 'baja' } })).status === 200
+    && (await A.app('/api/marketing/suscripciones?estado=activa')).data.rows.length === 0);
+  check('Marketing: otro negocio no ve los suscriptores', (await B.app('/api/marketing/suscripciones')).data.rows?.length === 0);
+
   // Dominio propio (sin token de Cloudflare queda guardado como pendiente)
   check('Sitios: un dominio mal escrito se rechaza', (await A.app(`${S}/${id}/dominio`, { method: 'PUT', body: { dominio: 'no es dominio' } })).status === 400);
   const dm = await A.app(`${S}/${id}/dominio`, { method: 'PUT', body: { dominio: 'https://www.ClubDemo.org/' } });

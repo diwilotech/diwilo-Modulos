@@ -3,6 +3,7 @@
 //   GET    /api/marketing/pipelines                     pipelines con sus etapas · POST { name, stages } · PATCH/DELETE /:id (propietario o administrador)
 //   GET    /api/marketing/pipelines/:id/informe?from=&to=  conversión entre etapas, días por etapa y motivos de pérdida
 //   /api/marketing/difusiones                           GET lista · POST crear { nombre, canal, bandeja_id, plantilla|asunto+mensaje, segmento } · POST /vista · POST /:id/enviar (por tandas) · DELETE
+//   /api/marketing/suscripciones                       suscriptores por correo (blog de los sitios, boletín): suscripciones.js
 //   GET    /api/marketing/seguimientos                  oportunidades abiertas con su próximo paso (vencidas primero)
 //   GET    /api/marketing/summary?from=&to=             leads, embudo, campañas (gasto, costo por lead, ROI, clics), tareas
 //   GET    /api/marketing/resumen                       widget del dashboard
@@ -25,6 +26,7 @@ import { orgUsa } from '../../lib/contexto.js';
 import { CARD_ENTITY, cardRoutes } from './tarjetas.js';
 import { llamar } from '../../lib/interno.js';
 import { siguiente as siguienteTarea } from '../tareas/api.js';
+import { rutasSuscripciones, filtroSuscripcion, origenesSuscripcion } from './suscripciones.js';
 
 const MOD = 'marketing';
 const B = '/api/marketing';
@@ -223,14 +225,18 @@ export async function registrarLead(env, app, negocio, d) {
   if (!name || (!email && !phone)) throw new HttpError(400, 'Escribe tu nombre y un teléfono o correo');
   const l = d.ref ? await one(env, 'SELECT id, campaign_id, platform, utm_source FROM mk_links WHERE slug = ? AND business_id = ?', String(d.ref).toLowerCase().slice(0, 80), biz) : null;
   const dup = await one(env, "SELECT id, link_id FROM mk_contacts WHERE business_id = ? AND ((? <> '' AND lower(email) = ?) OR (? <> '' AND phone = ?)) LIMIT 1", biz, email, email, phone, phone);
-  const t = now(), nota = String(d.note || '').slice(0, 300);
+  const t = now(), nota = String(d.note || '').slice(0, 3000);
+  // tags (opcional): etiqueta que se suma sin repetir (p. ej. «sitio-web», «suscriptor»)
+  const tag = String(d.tags || '').toLowerCase().replace(/[^a-z0-9áéíóúñ -]/g, '').trim().slice(0, 40);
   if (dup) {
     await env.DB.prepare('UPDATE mk_contacts SET link_id = COALESCE(link_id, ?), campaign_id = COALESCE(campaign_id, ?), notes = CASE WHEN ? <> \'\' THEN COALESCE(notes || char(10), \'\') || ? ELSE notes END, updated_at = ? WHERE id = ?')
       .bind(l?.id ?? null, l?.campaign_id ?? null, nota, nota, t, dup.id).run();
+    if (tag) await env.DB.prepare("UPDATE mk_contacts SET tags = CASE WHEN tags IS NULL OR tags = '' THEN ? WHEN (',' || REPLACE(LOWER(tags), ' ', '') || ',') LIKE ? THEN tags ELSE tags || ', ' || ? END WHERE id = ?")
+      .bind(tag, `%,${tag.replace(/\s/g, '')},%`, tag, dup.id).run();
     return { id: dup.id, nuevo: false };
   }
-  const res = await env.DB.prepare("INSERT INTO mk_contacts (business_id, name, email, phone, stage, source, campaign_id, link_id, notes, created_at, updated_at) VALUES (?, ?, ?, ?, 'lead', ?, ?, ?, ?, ?, ?)")
-    .bind(biz, name, email || null, phone || null, l ? `${l.utm_source || 'link'}` : 'matricula', l?.campaign_id ?? null, l?.id ?? null, nota || null, t, t).run();
+  const res = await env.DB.prepare("INSERT INTO mk_contacts (business_id, name, email, phone, stage, source, campaign_id, link_id, notes, tags, created_at, updated_at) VALUES (?, ?, ?, ?, 'lead', ?, ?, ?, ?, ?, ?, ?)")
+    .bind(biz, name, email || null, phone || null, l ? `${l.utm_source || 'link'}` : String(d.source || '').slice(0, 300) || 'matricula', l?.campaign_id ?? null, l?.id ?? null, nota || null, tag || null, t, t).run();
   await onNewContact(env, biz, { id: res.meta.last_row_id, name, email, phone, stage: 'lead', campaign_id: l?.campaign_id ?? null });
   return { id: res.meta.last_row_id, nuevo: true };
 }
@@ -366,6 +372,7 @@ async function segmentoContactos(c, seg, canal) {
   if (seg.source) { w.push('k.source = ?'); a.push(String(seg.source).slice(0, 300)); }
   if (seg.tag) { w.push("(',' || REPLACE(LOWER(COALESCE(k.tags, '')), ' ', '') || ',') LIKE ?"); a.push(`%,${String(seg.tag).toLowerCase().replace(/\s/g, '').slice(0, 60)},%`); }
   if (Number(seg.campaign_id) > 0) { w.push('k.campaign_id = ?'); a.push(Number(seg.campaign_id)); }
+  filtroSuscripcion(seg, w, a);
   if (Number(seg.sin_contacto_dias) > 0) { w.push("COALESCE(k.last_contact_at, '') < ?"); a.push(addDays(today(), -Number(seg.sin_contacto_dias))); }
   if (seg.etapa || Number(seg.pipeline_id) > 0) {
     const d = ['d.business_id = k.business_id', 'd.contact_id = k.id'];
@@ -382,7 +389,7 @@ function difusionRoutes(r) {
   const lista = (txt) => { try { const v = JSON.parse(txt); return Array.isArray(v) ? v : []; } catch { return []; } };
   r.get(`${B}/difusiones/opciones`, `tenant:${MOD}`, async (c) => {
     const [src, tags] = await Promise.all([all(c.env, "SELECT DISTINCT source k FROM mk_contacts WHERE business_id = ? AND source IS NOT NULL AND source <> '' ORDER BY source LIMIT 60", c.businessId), all(c.env, "SELECT tags FROM mk_contacts WHERE business_id = ? AND tags IS NOT NULL AND tags <> '' LIMIT 2000", c.businessId)]);
-    return json({ origenes: src.map((x) => x.k), etiquetas: [...new Set(tags.flatMap((x) => x.tags.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)))].sort().slice(0, 80), maximo: MAX_DIFUSION });
+    return json({ suscripciones: await origenesSuscripcion(c.env, c.businessId), origenes: src.map((x) => x.k), etiquetas: [...new Set(tags.flatMap((x) => x.tags.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)))].sort().slice(0, 80), maximo: MAX_DIFUSION });
   });
   r.post(`${B}/difusiones/vista`, `tenant:${MOD}`, async (c) => {
     const b = await readJson(c.req), rows = await segmentoContactos(c, b.segmento, b.canal === 'correo' ? 'correo' : 'whatsapp');
@@ -586,6 +593,7 @@ export async function marketingSummary(c, fromP, toP) {
 
 export function routes(r) {
   cardRoutes(r); // antes del CRUD: la lista de tarjetas crea la predeterminada
+  rutasSuscripciones(r);
   // Contactos que llegan de otro sistema (formulario del sitio, otro módulo de la app…): no se duplican por `ref`.
   //   POST /api/marketing/contacts/externo  { ref, name, email?, phone?, source?, utm_campaign?, notes?, stage?, fecha? } -> { id, nuevo }
   //   PATCH /api/marketing/contacts/externo { ref, stage }

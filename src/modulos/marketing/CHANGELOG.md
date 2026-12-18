@@ -1,5 +1,11 @@
 # Marketing — cambios
 
+## 1.12.0 — Suscriptores por correo
+- **Suscripciones** (`mk_suscripciones`, migración 0055; `suscripciones.js`): quien se suscribe al blog de un sitio (Sitios web) queda aquí con su origen (`blog:<id del sitio>`) y como contacto con la etiqueta «suscriptor» (sin duplicar por correo). Pantalla «Suscriptores»: lista, baja/reactivar, agregar a mano y exportar. Rutas `GET/POST /api/marketing/suscripciones`, `PATCH/DELETE /api/marketing/suscripciones/:id`.
+- **Aviso de entrada nueva**: al publicar una entrada del blog, Marketing deja lista en Difusión un correo a los suscriptores de ese blog (se envía desde allí por la bandeja de correo de Mensajes). Las difusiones pueden filtrar por «Suscriptores de…».
+- Los leads que llegan de otro módulo pueden traer su origen y una etiqueta (`registrarLead`: `source`, `tags`); el formulario de contacto de los sitios llega como lead con la etiqueta «sitio-web».
+- IA: `marketing.suscriptores`.
+
 ## 1.11.0 — Disparadores por etapa, motivo de pérdida, informe del pipeline y difusiones
 - **Disparadores por etapa** (`mk_pipelines.autos`, migración 0050): al entrar una oportunidad a una etapa (también Ganado y Perdido) se crea una tarea, se deja el próximo seguimiento o se envía una plantilla de WhatsApp al contacto por Mensajes. Se configuran con el rayo de cada etapa en «Pipelines y etapas». Si el WhatsApp no sale, queda una tarea avisando.
 - **Motivo de pérdida** (`mk_deals.lost_reason`): la ficha lo pide al marcar Perdida.

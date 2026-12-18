@@ -21,7 +21,7 @@ export const FORMATO = {
   faq: { titulo: '…', items: [{ pregunta: '…', respuesta: '…' }] },
   donar: { titulo: '…', texto: '…', boton: { texto: 'Donar', href: 'https://…' } },
   mapa: { titulo: 'Cómo llegar', direccion: '…', horario: '…', embed: 'https://www.google.com/maps/embed?pb=… (solo Google Maps u OpenStreetMap)' },
-  contacto: { titulo: '…', texto: '…', correo: '…', telefono: '…', whatsapp: '57300…', direccion: '…', accion: 'https://… (URL que recibe el formulario; si no la hay no se dibuja formulario)' },
+  contacto: { titulo: '…', texto: '…', correo: '…', telefono: '…', whatsapp: '57300…', direccion: '…', accion: 'https://… (opcional: URL externa que recibe el formulario; sin ella el formulario del sitio llega a Marketing como lead)', formulario: 'false para no mostrar formulario' },
 };
 
 

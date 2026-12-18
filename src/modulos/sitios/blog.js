@@ -9,18 +9,21 @@
 //   POST   /api/sitios/sitios/:id/blog/imagenes            { data, entrada_id? } → { id, url: '/blog/img/<id>' }
 //   GET    /api/sitios/sitios/:id/blog/img/:img            imagen (vista previa en el panel)
 // Público (lo llama servirSitio): blog, blog/<slug>, blog/<slug>.md, blog.md, blog/rss.xml, blog/sitemap.xml, blog/latest.json, blog/img/<id> y blog/img/portada-<id>.
+// POST blog/<slug>/me-gusta (suma o quita, sin datos personales), POST blog/suscribir y GET|POST blog/baja (suscripciones de Marketing).
 import { json, readJson, HttpError } from '../../lib/http.js';
 import { all, one, now } from '../../lib/crud.js';
 import { audit } from '../../lib/audit.js';
 import { renderMarkdown, plainText, slugify } from './md.js';
 import { esc, renderMarco, siteCss } from './render.js';
 import { fontsUrl, estiloDe } from './diseno.js';
+import { avisosHtml, AVISOS_CSS, AVISOS_JS, hayAvisos, textos, idiomasDe } from './extras.js';
+import { suscribir, darDeBaja, avisarSuscriptores, emailOk, cuantos } from '../marketing/suscripciones.js';
 
 const MOD = 'sitios', B = '/api/sitios';
 const T = (v, n = 200) => (v == null ? '' : String(v).trim().slice(0, n));
 const parse = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
 const DATA_IMG = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/;
-const LIST = `id, slug, title, excerpt, category, tags, author, status, featured, published_at, views, created_at, updated_at, cover_data IS NOT NULL AS has_cover`;
+const LIST = `id, slug, title, excerpt, category, tags, author, status, featured, published_at, views, likes, created_at, updated_at, cover_data IS NOT NULL AS has_cover`;
 const PUB = "status = 'publicada' AND published_at <= ?";
 const fmtDate = (ms) => new Date(ms - 5 * 3600000).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const iso = (ms) => new Date(ms).toISOString();
@@ -88,7 +91,14 @@ export async function guardarEntrada(c, id, b = {}) {
     nid = r.meta.last_row_id;
   }
   await audit(c, `${ex ? 'Editó' : 'Creó'} la entrada «${title}» del blog de «${s.name}»`, { modulo: MOD });
-  return { id: nid, slug, estado: st === 'publicada' ? (pub > t ? 'programada' : 'publicada') : 'borrador', url: `blog/${slug}` };
+  // Al salir publicada por primera vez: Marketing deja lista la difusión por correo para los suscriptores del blog (se envía desde Marketing → Difusión)
+  let aviso;
+  if (st === 'publicada' && pub <= t && ex?.status !== 'publicada' && cfg.blog?.avisar !== false && s.dominio) {
+    const url = `https://${s.dominio}/blog/${slug}`, nb = T(cfg.blog?.titulo, 80) || `Blog de ${s.name}`;
+    aviso = await avisarSuscriptores(c.env, c.businessId, { origen: `blog:${sid}`, nombre: `Blog: ${title}`.slice(0, 100), asunto: `${title} · ${nb}`.slice(0, 200), creado_por: c.session?.name || c.session?.email || 'Sitios web',
+      mensaje: `Hola {nombre}:\n\nPublicamos algo nuevo en ${nb}: «${title}».\n\n${T(b.excerpt ?? b.resumen, 400) || plainText(content).slice(0, 300)}\n\nLéelo aquí: ${url}\n\n—\nRecibes este correo porque te suscribiste al blog. Para no recibir más avisos: https://${s.dominio}/blog/baja` }).catch((e) => ({ creada: false, motivo: e.message }));
+  }
+  return { id: nid, slug, estado: st === 'publicada' ? (pub > t ? 'programada' : 'publicada') : 'borrador', url: `blog/${slug}`, ...(aviso ? { aviso_suscriptores: aviso } : {}) };
 }
 
 export async function borrarEntrada(c, id, eid) {
@@ -100,55 +110,58 @@ export async function borrarEntrada(c, id, eid) {
   return { ok: true };
 }
 
-export async function subirImagenBlog(c, id, { data, entrada_id } = {}) {
+export async function subirImagenBlog(c, id, { data, entrada_id, nombre, alt } = {}) {
   const s = await sitioDe(c, id);
   if (!DATA_IMG.test(data || '') || data.length > 1_400_000) throw new HttpError(400, 'La imagen debe ser JPG, PNG, WebP o GIF de máximo ~1 MB');
   const n = await one(c.env, 'SELECT COUNT(*) n FROM sw_blog_imagenes WHERE site_id = ?', s.id);
   if (n.n >= 2000) throw new HttpError(409, 'El blog llegó al máximo de imágenes');
-  const r = await c.env.DB.prepare('INSERT INTO sw_blog_imagenes (business_id, site_id, entrada_id, data_url, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(c.businessId, s.id, entrada_id ? idOf(entrada_id) : null, data, data.length, now()).run();
+  const r = await c.env.DB.prepare('INSERT INTO sw_blog_imagenes (business_id, site_id, entrada_id, data_url, bytes, nombre, alt, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(c.businessId, s.id, entrada_id ? idOf(entrada_id) : null, data, data.length, T(nombre, 120) || null, T(alt, 200) || null, now()).run();
   return { id: r.meta.last_row_id, url: `/blog/img/${r.meta.last_row_id}` };
 }
 
 export async function resumenBlog(c, id) {
   const s = await sitioDe(c, id), t = now();
-  const r = await one(c.env, `SELECT SUM(status = 'borrador') borradores, SUM(status = 'publicada' AND published_at <= ?) publicadas, SUM(status = 'publicada' AND published_at > ?) programadas, COALESCE(SUM(views), 0) lecturas FROM sw_entradas WHERE site_id = ? AND business_id = ?`, t, t, s.id, c.businessId);
+  const r = await one(c.env, `SELECT SUM(status = 'borrador') borradores, SUM(status = 'publicada' AND published_at <= ?) publicadas, SUM(status = 'publicada' AND published_at > ?) programadas, COALESCE(SUM(views), 0) lecturas, COALESCE(SUM(likes), 0) me_gusta FROM sw_entradas WHERE site_id = ? AND business_id = ?`, t, t, s.id, c.businessId);
   const top = await all(c.env, `SELECT id, title, slug, views FROM sw_entradas WHERE site_id = ? AND business_id = ? AND ${PUB} ORDER BY views DESC LIMIT 5`, s.id, c.businessId, t);
-  return { sitio: s.name, activo: !!parse(s.config, {}).blog?.activo, borradores: r.borradores || 0, publicadas: r.publicadas || 0, programadas: r.programadas || 0, lecturas: r.lecturas, mas_leidas: top };
+  const suscriptores = await cuantos(c.env, c.businessId, `blog:${s.id}`).catch(() => 0);
+  return { sitio: s.name, activo: !!parse(s.config, {}).blog?.activo, borradores: r.borradores || 0, publicadas: r.publicadas || 0, programadas: r.programadas || 0, lecturas: r.lecturas, me_gusta: r.me_gusta, suscriptores, mas_leidas: top };
 }
 
 // ───────── Público ─────────
 const BI = { 'arrow-right': 'arrow-right', 'arrow-left': 'arrow-left', 'magnifying-glass': 'search', 'caret-right': 'chevron-right', fire: 'fire', folders: 'folder2', 'list-bullets': 'list-ul', sparkle: 'stars',
-  'link-simple': 'link-45deg', 'whatsapp-logo': 'whatsapp', 'linkedin-logo': 'linkedin', 'x-logo': 'twitter-x', 'facebook-logo': 'facebook', notebook: 'journal', article: 'file-text', lightning: 'lightning' };
+  'link-simple': 'link-45deg', heart: 'heart-fill', 'envelope-simple': 'envelope', 'whatsapp-logo': 'whatsapp', 'linkedin-logo': 'linkedin', 'x-logo': 'twitter-x', 'facebook-logo': 'facebook', notebook: 'journal', article: 'file-text', lightning: 'lightning' };
 const CAT_ICON = { automatizacion: 'flow-arrow', datos: 'chart-line-up', ia: 'robot', 'agentes-de-ia': 'robot', apps: 'squares-four', casos: 'briefcase' };
 
-function ctxPub(env, s, { base = '/', host = '' }) {
+export function ctxPub(env, s, { base = '/', host = '' }) {
   const config = parse(s.config, {}), marco = !!config.marco?.head;
   const dom = host ? `https://${host}` : s.dominio ? `https://${s.dominio}` : '';
   const ic = (n) => (marco ? `<i class="ph-light ph-${n}"></i>` : `<i class="bi bi-${BI[n] || 'dot'}"></i>`);
   return { env, s, config, marco, base, dom, ic, b: config.blog || {}, url: (p = '') => `${base}blog${p}` };
 }
 
-function documento(X, { titulo, desc, ruta, cuerpo, headExtra = '', ogImg = '', ogType = 'website' }) {
-  const { s, config, marco, base } = X;
-  if (marco) return renderMarco({ ...s, config }, { titulo, desc, ruta, cuerpo, headExtra, ogImg, ogType });
+export function documento(X, { titulo, desc, ruta, cuerpo, headExtra = '', ogImg = '', ogType = 'website' }) {
+  const { s, config, marco, base } = X, I = idiomasDe(config), t = textos(I.principal);
+  const avisos = hayAvisos(config) ? avisosHtml(config, { t, pagina: 'blog' }) : '';
+  if (marco) return renderMarco({ ...s, config }, { titulo, desc, ruta, cuerpo, headExtra: `${headExtra}<style>${MARCO_CSS}${avisos ? AVISOS_CSS : ''}</style>`, ogImg, ogType,
+    extra: `<script src="${esc(base)}blog/blog.js" defer></script>${avisos ? `\n${avisos}\n<script>${AVISOS_JS}</script>` : ''}` });
   const d = parse(s.diseno, {}), e = (d.colores && estiloDe(d)) || { tx: 'none', al: 'left' };
   // Sitio del catálogo: misma cabecera y pie de sus páginas (enlaces relativos resueltos con <base>)
   return `<!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${esc(base)}">
+<html lang="${I.principal}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${esc(base)}">
 <title>${esc(titulo)}</title><meta name="description" content="${esc(T(desc, 300))}">${d.colores ? `<meta name="theme-color" content="${esc(d.colores.p)}">` : ''}
 <meta property="og:title" content="${esc(titulo)}"><meta property="og:type" content="${ogType}">${ogImg ? `<meta property="og:image" content="${esc(X.dom + ogImg)}">` : ''}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>${d.colores ? `<link rel="stylesheet" href="${fontsUrl(d)}">` : ''}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-<link rel="stylesheet" href="css/sitio.css"><link rel="stylesheet" href="blog/blog.css">${headExtra}</head>
-<body class="tx-${e.tx}${e.al === 'center' ? ' al-c' : ''}">
+<link rel="stylesheet" href="css/sitio.css"><link rel="stylesheet" href="blog/blog.css">${avisos ? '<link rel="stylesheet" href="css/avisos.css">' : ''}${headExtra}</head>
+<body class="tx-${e.tx}${e.al === 'center' ? ' al-c' : ''}">${avisos ? `\n${avisos}` : ''}
 ${X.cab || ''}
 ${cuerpo}
 ${X.pie || ''}
-<script src="blog/blog.js" defer></script></body></html>`;
+<script src="blog/blog.js" defer></script>${avisos ? '<script src="js/avisos.js" defer></script>' : ''}</body></html>`;
 }
 
-async function marcoCatalogo(X) {
+export async function marcoCatalogo(X) {
   if (X.marco) return;
   // Cabecera y pie salen de la página «inicio» publicada (así el blog se ve igual que el sitio)
   const v = await X.env.DB.prepare('SELECT archivos FROM sw_versiones WHERE site_id = ? AND version = (SELECT version FROM sw_sitios WHERE id = ?)').bind(X.s.id, X.s.id).first();
@@ -161,6 +174,13 @@ const portada = (X, p) => (p.has_cover ? `${X.url(`/img/portada-${p.id}`)}?v=${p
 const catIcon = (X, c) => X.ic(CAT_ICON[slugify(c)] || 'article');
 const coverHtml = (X, p, cls = '') => { const u = portada(X, p); return u ? `<img class="post-cover ${cls}" src="${esc(u)}" alt="" loading="lazy">` : `<div class="post-cover post-cover--ph ${cls}" aria-hidden="true">${catIcon(X, p.category)}</div>`; };
 const md = (X, text) => renderMarkdown(text || '', { host: X.s.dominio || '' });
+
+// «Me gusta» (sin datos personales: el navegador recuerda si ya lo marcó) y suscripción por correo (la guarda Marketing)
+const meGusta = (X, p) => `<button type="button" class="like-btn" data-like="${X.url(`/${esc(p.slug)}/me-gusta`)}" aria-pressed="false" aria-label="Me gusta">${X.ic('heart')}<span data-like-n>${Number(p.likes) || 0}</span></button>`;
+const suscripcion = (X) => (X.b.suscripcion === false ? '' : `<div class="side-card sub-card"><p class="side-title">${X.ic('envelope-simple')}${esc(T(X.b.suscripcion_titulo, 80) || 'Recibe lo nuevo por correo')}</p>
+    <form class="sub-form" method="post" action="${X.url('/suscribir')}"><input class="hp" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <input class="input" name="nombre" placeholder="Tu nombre" maxlength="120" autocomplete="name" aria-label="Tu nombre"><input class="input" type="email" name="correo" required placeholder="tu@correo.com" maxlength="254" autocomplete="email" aria-label="Tu correo">
+      <button class="btn btn--primary btn--sm btn--block" type="submit">Suscribirme</button><small class="muted">Solo te escribimos cuando publiquemos algo nuevo. Te das de baja cuando quieras.</small></form></div>`);
 
 function card(X, p, big = false) {
   const m = md(X, p.content);
@@ -238,7 +258,7 @@ async function indice(X, q0, comoMd) {
         ${pages > 1 ? `<nav class="blog-pager" aria-label="Páginas">${pg > 1 ? `<a class="btn btn--sm" href="${qs(pg - 1)}">${X.ic('arrow-left')}Anteriores</a>` : '<span></span>'}
           <span class="muted">Página ${pg} de ${pages}</span>${pg < pages ? `<a class="btn btn--sm" href="${qs(pg + 1)}">Siguientes${X.ic('arrow-right')}</a>` : '<span></span>'}</nav>` : ''}
       </div>
-      <aside class="blog-side" aria-label="Sugerencias">${miniList(X, side.popular, 'Más leídos', 'fire')}${categoriesBox(X, side.cats, cat)}${lateral(X)}</aside>
+      <aside class="blog-side" aria-label="Sugerencias">${miniList(X, side.popular, 'Más leídos', 'fire')}${suscripcion(X)}${categoriesBox(X, side.cats, cat)}${lateral(X)}</aside>
     </section>
   </main>`;
   return HTML(documento(X, { titulo: cat ? `${cat} · ${nombreBlog(X)}` : T(X.b.seo_title, 140) || nombreBlog(X), desc: T(X.b.seo_desc, 300) || T(X.b.intro, 300) || X.s.frase || '', ruta: X.url(), cuerpo,
@@ -274,7 +294,7 @@ async function articulo(X, slug, { comoMd, preview = false, ua = '', ctx } = {})
       <h1 class="post-title" data-split>${esc(p.title)}</h1>
       ${p.excerpt ? `<p class="post-lead hero-in" style="--d:450">${esc(p.excerpt)}</p>` : ''}
       <div class="post-byline hero-in" style="--d:550">${foto ? `<img src="${foto}" alt="" width="44" height="44">` : `<span class="byline-ph">${ini}</span>`}
-        <div><b>${esc(autor)}</b><span>${fmtDate(pub)} · ${m.minutes} min de lectura${p.views > 20 ? ` · ${p.views.toLocaleString('es-CO')} lecturas` : ''}</span></div>${shares}</div>
+        <div><b>${esc(autor)}</b><span>${fmtDate(pub)} · ${m.minutes} min de lectura${p.views > 20 ? ` · ${p.views.toLocaleString('es-CO')} lecturas` : ''}</span></div>${meGusta(X, p)}${shares}</div>
     </header>
     ${cov ? `<div class="container post-hero-img" data-reveal="scale"><img src="${esc(cov)}" alt="${esc(p.title)}"></div>` : ''}
     <div class="container blog-layout post-layout">
@@ -282,13 +302,13 @@ async function articulo(X, slug, { comoMd, preview = false, ua = '', ctx } = {})
         ${tags.length ? `<div class="post-tags">${tags.map((tg) => `<a class="tag" href="${X.url(`?q=${enc(tg)}`)}">#${esc(tg)}</a>`).join('')}</div>` : ''}
         <div class="post-end">
           <div class="author-box">${foto ? `<img src="${foto}" alt="" width="64" height="64">` : ''}<div><p class="side-title" style="margin:0 0 4px">Escrito por</p><b>${esc(autor)}</b><p>${esc(a?.bio || `Equipo de ${X.s.name}.`)}</p></div></div>
-          <div class="post-share"><span class="muted">¿Te sirvió? Compártelo</span>${shares}</div>
+          <div class="post-share"><span class="muted">¿Te gustó?</span>${meGusta(X, p)}<span class="muted">Compártelo</span>${shares}</div>
         </div>
       </article>
       <aside class="blog-side post-side" aria-label="Sugerencias">
         ${m.toc.length > 1 ? `<nav class="side-card toc" aria-label="En este artículo"><p class="side-title">${X.ic('list-bullets')}En este artículo</p>
           <ol>${m.toc.map((h) => `<li class="toc-l${h.level}"><a href="${aqui(h.id)}">${esc(h.text)}</a></li>`).join('')}</ol><div class="toc-progress"><i></i></div></nav>` : ''}
-        ${miniList(X, rel.slice(0, 4), 'Te puede interesar', 'sparkle')}${lateral(X)}${categoriesBox(X, side.cats, p.category)}
+        ${miniList(X, rel.slice(0, 4), 'Te puede interesar', 'sparkle')}${suscripcion(X)}${lateral(X)}${categoriesBox(X, side.cats, p.category)}
       </aside>
     </div>
     ${rel.length ? `<section class="container section"><div class="eyebrow-rule" data-reveal><span class="eyebrow">Sigue leyendo</span></div>
@@ -336,7 +356,17 @@ async function imagen(env, sid, rest) {
 }
 
 // JS y CSS del blog en sitios del catálogo (los sitios con marco traen los suyos)
-const BLOG_JS = `document.addEventListener('click',function(e){var b=e.target.closest('[data-copy-link]');if(!b)return;try{navigator.clipboard.writeText(b.dataset.copyLink);b.classList.add('ok');setTimeout(function(){b.classList.remove('ok')},1500)}catch(x){}});`;
+const BLOG_JS = `(function(){function g(k){try{return localStorage.getItem(k)}catch(x){return null}}
+document.addEventListener('click',function(e){var c=e.target.closest('[data-copy-link]');if(c&&!document.documentElement.dataset.dwCopia){try{navigator.clipboard.writeText(c.dataset.copyLink);c.classList.add('ok');setTimeout(function(){c.classList.remove('ok')},1500)}catch(x){}}
+var b=e.target.closest('[data-like]');if(!b||b.disabled)return;var u=b.getAttribute('data-like'),k='dwlike:'+u,on=!!g(k);b.disabled=true;
+fetch(u,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:on?'quitar=1':''}).then(function(r){return r.json()}).then(function(d){
+try{on?localStorage.removeItem(k):localStorage.setItem(k,'1')}catch(x){}document.querySelectorAll('[data-like="'+u+'"]').forEach(function(x){x.classList.toggle('on',!on);x.setAttribute('aria-pressed',String(!on));var n=x.querySelector('[data-like-n]');if(n)n.textContent=d.likes})}).catch(function(){}).then(function(){b.disabled=false})});
+document.querySelectorAll('[data-like]').forEach(function(b){if(g('dwlike:'+b.getAttribute('data-like'))){b.classList.add('on');b.setAttribute('aria-pressed','true')}})})();`;
+// Lo propio del blog que el marco (diwilo.com) no trae: «me gusta», suscripción y páginas de aviso
+const EXTRA_CSS = `.like-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;border-radius:99px;padding:6px 14px;cursor:pointer;font:inherit;font-weight:600;line-height:1}.like-btn.on{color:#e0245e;border-color:#e0245e}.like-btn.on i{animation:dwlk .35s}@keyframes dwlk{50%{transform:scale(1.35)}}
+.sub-form{display:grid;gap:8px}.sub-form .input{width:100%;padding:9px 12px;border-radius:10px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;font:inherit}.sub-form small{font-size:.78rem;opacity:.8}
+.hp{position:absolute!important;left:-9999px;width:1px;height:1px;opacity:0}.gracias{max-width:640px;margin:0 auto;padding:clamp(48px,8vw,110px) 20px;text-align:center}.gracias form{display:grid;gap:10px;max-width:360px;margin:18px auto 0}`;
+const MARCO_CSS = EXTRA_CSS;
 const BLOG_CSS = `.container{max-width:1180px;margin:0 auto;padding:0 clamp(18px,4vw,40px)}.blog{padding:clamp(32px,6vw,72px) 0}.eyebrow{text-transform:uppercase;letter-spacing:.12em;font-size:.78rem;font-weight:700;color:var(--p);margin:0 0 10px}.muted,.post-meta,.side-post-meta{color:var(--muted)}
 .blog-hero{margin-bottom:32px}.blog-hero .lead{font-size:1.15rem;color:var(--muted);max-width:60ch}.blog-search{display:flex;align-items:center;gap:10px;max-width:520px;margin:18px 0;padding:10px 16px;border:var(--bw) solid color-mix(in srgb,var(--ink) 18%,transparent);border-radius:var(--r-btn);background:var(--bg)}.blog-search input{border:0;outline:0;flex:1;font:inherit;background:transparent;color:var(--ink)}
 .blog-cats{display:flex;flex-wrap:wrap;gap:8px}.pill{padding:6px 14px;border-radius:99px;background:var(--surface);color:var(--ink);text-decoration:none;font-weight:600;font-size:.9rem}.pill.is-active{background:var(--p);color:var(--on-p)}
@@ -353,20 +383,61 @@ const BLOG_CSS = `.container{max-width:1180px;margin:0 auto;padding:0 clamp(18px
 .post-hero-img img{width:100%;border-radius:var(--r);margin:12px 0 32px;max-height:560px;object-fit:cover}.prose{font-size:1.08rem;max-width:72ch}.prose h2{font-size:1.7rem;margin-top:1.6em}.prose h3{margin-top:1.3em}.prose img{border-radius:var(--r);margin:1em 0}.prose figure{margin:1.4em 0}.prose figcaption{color:var(--muted);font-size:.88rem}
 .prose blockquote{border-left:4px solid var(--s);margin:1.2em 0;padding:.4em 1.2em;color:var(--muted)}.prose table{border-collapse:collapse;width:100%}.prose td,.prose th{border:1px solid color-mix(in srgb,var(--ink) 15%,transparent);padding:8px 10px}.prose code{background:var(--surface);padding:2px 6px;border-radius:6px}.prose pre{background:var(--surface);padding:16px;border-radius:var(--r);overflow:auto}
 .post-tags{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0}.post-end{border-top:1px solid color-mix(in srgb,var(--ink) 12%,transparent);padding-top:24px;display:grid;gap:18px}.author-box{display:flex;gap:14px;align-items:center}.author-box img{border-radius:50%}.post-share{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.toc li a{color:var(--ink);text-decoration:none;font-size:.9rem}.toc-l3{padding-left:14px}.toc-progress{display:none}.section{padding:var(--sp) 0}.center{text-align:center}.preview-bar{background:#fff3cd;color:#664d03;text-align:center;padding:8px;font-weight:600}
+.toc li a{color:var(--ink);text-decoration:none;font-size:.9rem}${EXTRA_CSS}
+.toc-l3{padding-left:14px}.toc-progress{display:none}.section{padding:var(--sp) 0}.center{text-align:center}.preview-bar{background:#fff3cd;color:#664d03;text-align:center;padding:8px;font-weight:600}
 @media(max-width:900px){.blog-layout{grid-template-columns:1fr}.share{margin-left:0}}`;
 
+// Página corta con el diseño del sitio (gracias, baja, errores del formulario): la usan el blog y el formulario de contacto
+export async function paginaSimple(env, s, { base = '/', host = '' } = {}, titulo, html, status = 200) {
+  const X = ctxPub(env, s, { base, host });
+  await marcoCatalogo(X);
+  const r = HTML(documento(X, { titulo: `${titulo} · ${s.name}`, desc: '', ruta: X.url(), cuerpo: `<main id="main" class="blog"><section class="container gracias">${html}</section></main>`, headExtra: '<meta name="robots" content="noindex">' }), { 'cache-control': 'no-store' });
+  return { ...r, status };
+}
+const form = (body) => new URLSearchParams(String(body || '').slice(0, 20000));
+const JSONR = (o, status = 200) => ({ status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }, body: JSON.stringify(o) });
+
 // Entrada pública: devuelve { status, headers, body } o null si la ruta no es del blog / no existe
-export async function blogPublico(env, s, ruta, { base = '/', host = '', query = '', accept = '', ua = '', ctx = null, method = 'GET' } = {}) {
+export async function blogPublico(env, s, ruta, { base = '/', host = '', query = '', accept = '', ua = '', ctx = null, method = 'GET', body = '' } = {}) {
   const config = parse(s.config, {});
-  if (!config.blog?.activo || !/^blog(\.md|\/.*)?$/.test(ruta) || method !== 'GET') return null;
-  const X = ctxPub(env, s, { base, host }), q = new URLSearchParams(query), quiereMd = /(^|,)\s*text\/markdown/i.test(accept);
+  if (!/^blog(\.md|\/.*)?$/.test(ruta)) return null;
+  // CSS y JS del blog (también los usan las páginas de gracias del formulario, aunque el blog esté apagado)
+  if (ruta === 'blog/blog.js') return { status: 200, headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=3600' }, body: BLOG_JS };
+  if (ruta === 'blog/blog.css') return { status: 200, headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=3600' }, body: BLOG_CSS };
+  if (!config.blog?.activo) return null;
+  const X = ctxPub(env, s, { base, host }), q = new URLSearchParams(query), quiereMd = /(^|,)\s*text\/markdown/i.test(accept), r = ruta.slice(5);
+  const op = { base, host }, nb = nombreBlog(X);
+  // Suscripción por correo (Marketing) y baja
+  if (r === 'suscribir' && method === 'POST') {
+    const f = form(body);
+    if (f.get('web')) return paginaSimple(env, s, op, '¡Listo!', `<h1 class="h2">¡Listo!</h1><p>Te avisaremos cuando publiquemos algo nuevo.</p><p><a class="btn" href="${X.url()}">Volver al blog</a></p>`);
+    try {
+      await suscribir(env, s.business_id, { email: f.get('correo'), nombre: f.get('nombre'), origen: `blog:${s.id}`, origen_nombre: nb });
+      return paginaSimple(env, s, op, '¡Listo!', `<h1 class="h2">¡Listo, ya estás suscrito!</h1><p>Te escribiremos cuando publiquemos algo nuevo en ${esc(nb)}.</p><p><a class="btn" href="${X.url()}">Volver al blog</a></p>`);
+    } catch (e) { return paginaSimple(env, s, op, 'Revisa tu correo', `<h1 class="h2">No pudimos suscribirte</h1><p>${esc(e.message)}</p><p><a class="btn" href="${X.url()}">Volver al blog</a></p>`, e.status || 400); }
+  }
+  if (r === 'baja') {
+    if (method === 'POST') {
+      const f = form(body), e = emailOk(f.get('correo'));
+      if (e && !f.get('web')) await darDeBaja(env, s.business_id, { email: e, origen: `blog:${s.id}` }).catch(() => null);
+      return paginaSimple(env, s, op, 'Listo', `<h1 class="h2">Listo</h1><p>${e ? 'Ya no recibirás más avisos de este blog.' : 'Escribe un correo válido.'}</p><p><a class="btn" href="${X.url()}">Volver al blog</a></p>`, e ? 200 : 400);
+    }
+    return paginaSimple(env, s, op, 'Dejar de recibir avisos', `<h1 class="h2">Dejar de recibir avisos</h1><p>Escribe el correo con el que te suscribiste a ${esc(nb)}.</p>
+      <form method="post" action="${X.url('/baja')}"><input class="hp" name="web" tabindex="-1" autocomplete="off" aria-hidden="true"><input class="input" type="email" name="correo" required value="${esc(emailOk(q.get('c')))}" placeholder="tu@correo.com" aria-label="Tu correo"><button class="btn" type="submit">Darme de baja</button></form>`);
+  }
+  // «Me gusta»: suma o quita uno (el navegador recuerda si ya lo marcó)
+  const lk = r.match(/^([a-z0-9-]+)\/me-gusta$/);
+  if (lk) {
+    if (method !== 'POST') return null;
+    const quitar = form(body).get('quitar') === '1', t = now();
+    await env.DB.prepare(`UPDATE sw_entradas SET likes = ${quitar ? 'MAX(0, likes - 1)' : 'likes + 1'} WHERE site_id = ? AND slug = ? AND ${PUB}`).bind(s.id, lk[1], t).run();
+    const p = await env.DB.prepare(`SELECT likes FROM sw_entradas WHERE site_id = ? AND slug = ? AND ${PUB}`).bind(s.id, lk[1], t).first();
+    return p ? JSONR({ likes: p.likes }) : JSONR({ error: 'No existe' }, 404);
+  }
+  if (method !== 'GET') return null;
   if (ruta === 'blog' || ruta === 'blog/' || ruta === 'blog.md') { await marcoCatalogo(X); return indice(X, q, ruta === 'blog.md' || quiereMd); }
-  const r = ruta.slice(5);
   if (r === 'rss.xml') return rss(X);
   if (r === 'sitemap.xml') return sitemap(X);
-  if (r === 'blog.js') return { status: 200, headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=3600' }, body: BLOG_JS };
-  if (r === 'blog.css') return { status: 200, headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=3600' }, body: BLOG_CSS };
   if (r === 'latest.json') {
     const t = now();
     const [lat, sl] = await env.DB.batch([env.DB.prepare(`SELECT ${LIST}, content FROM sw_entradas WHERE site_id = ? AND ${PUB} ORDER BY published_at DESC LIMIT 3`).bind(s.id, t),
@@ -407,6 +478,11 @@ export function rutasBlog(r) {
   r.delete(`${B}/sitios/:id/entradas/:eid`, `manager:${MOD}`, async (c) => json(await borrarEntrada(c, c.params.id, c.params.eid)));
   r.get(`${B}/sitios/:id/entradas/:eid/vista`, `tenant:${MOD}`, async (c) => new Response(await vistaEntrada(c, c.params.id, c.params.eid), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } }));
   r.post(`${B}/sitios/:id/blog/imagenes`, `tenant:${MOD}`, async (c) => json(await subirImagenBlog(c, c.params.id, await readJson(c.req))));
+  r.delete(`${B}/sitios/:id/blog/imagenes/:img`, `manager:${MOD}`, async (c) => {
+    const s = await sitioDe(c, c.params.id), x = await c.env.DB.prepare('DELETE FROM sw_blog_imagenes WHERE id = ? AND site_id = ? AND business_id = ?').bind(idOf(c.params.img), s.id, c.businessId).run();
+    if (!x.meta.changes) throw new HttpError(404, 'Esa imagen no existe');
+    return json({ ok: true });
+  });
   r.get(`${B}/sitios/:id/blog/resumen`, `tenant:${MOD}`, async (c) => json(await resumenBlog(c, c.params.id)));
   r.get(`${B}/sitios/:id/blog/img/:img`, `tenant:${MOD}`, async (c) => {
     const s = await sitioDe(c, c.params.id), im = await imagen(c.env, s.id, c.params.img);

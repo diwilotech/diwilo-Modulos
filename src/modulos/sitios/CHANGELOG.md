@@ -1,5 +1,16 @@
 # Sitios web — cambios
 
+## 1.2.0 — Formulario, SEO, redirecciones, idiomas, avisos, medios, «me gusta», suscripciones y copia de seguridad
+- **Formulario de contacto propio** (`formulario.js`, `sw_mensajes`): la sección «contacto» envía a `_f` (campo trampa, tope por hora, aceptación de la política si hay enlace). Se guarda el mensaje y, si el negocio usa Marketing, llega como lead (origen «Sitio web · …», etiqueta `sitio-web` o la de `config.formulario.etiqueta`). `GET /sitios/:id/mensajes`.
+- **SEO por sitio** (`config.seo`, `extras.js`): canónica, Open Graph y tarjeta de X, ícono, verificación de Google, `noindex`, datos estructurados (Organization/LocalBusiness…) en el inicio, `robots.txt` y `sitemap.xml` vivos (con el blog). `GET /sitios/:id/seo` = revisión con puntaje.
+- **Redirecciones 301/302** (`config.redirecciones`, hasta 200, comodín `/viejo/*`).
+- **Varios idiomas** (`config.idiomas`, `config.traducciones`, `sw_paginas.traducciones`): cada página se traduce con `PUT …/paginas/:slug` + `idioma`; se publica en `<sitio>/en/…` con selector de idioma y `hreflang`. Los textos de las secciones (botones, formulario, avisos) salen en el idioma.
+- **Avisos** (`config.avisos`): barra superior, ventana emergente (retraso, frecuencia, solo inicio), botón flotante de WhatsApp y **aviso de cookies activo en todos los sitios** (se apaga con `cookies.activo: false`).
+- **Blog**: «me gusta» por entrada (`sw_entradas.likes`, `POST blog/<slug>/me-gusta`, sin datos personales) y **suscripción por correo** que guarda Marketing (`blog/suscribir`, `blog/baja`); al publicar una entrada Marketing deja lista la difusión a los suscriptores.
+- **Biblioteca de medios**: texto alternativo de cada foto (`sw_imagenes.alt`, `sw_blog_imagenes.alt/nombre`) que se usa solo en el sitio, dónde se usa cada una; hasta 60 fotos por sitio. `GET /sitios/:id/medios`, `PUT …/medios/:tipo/:clave`, `DELETE …/blog/imagenes/:img`.
+- **Copia de seguridad** (`copia.js`): `GET /sitios/:id/copia` descarga un .zip con el sitio listo para abrir, `sitio.json` (todo lo editable), el blog en Markdown con sus fotos y los mensajes en CSV. La pantalla restaura un .zip como sitio nuevo en borrador.
+- IA: `sitios.revisar_seo`, `sitios.medios`, `sitios.mensajes`; `configurar_sitio` con seo, avisos, redirecciones, formulario, idiomas y traducciones; `guardar_pagina` con `idioma`.
+
 ## 1.1.0 — Blog y dominio propio
 - El **blog** pasa a ser una función de cada sitio (como en WordPress): entradas en Markdown con portada, fotos, categorías, etiquetas, destacadas, programadas y lecturas (`sw_entradas`, `sw_blog_imagenes`). Se activa en la configuración (`config.blog`) y se sirve VIVO en `<sitio>/blog` (índice con buscador y categorías, artículo con índice de contenido, compartir y relacionados, `.md`, RSS, sitemap y `latest.json`) con la cabecera y el pie del sitio.
 - **Dominio propio** con Cloudflare (`dominios.js`): dominios de la cuenta de Diwilo como Custom Domain del Worker `diwilo`; dominios externos con Cloudflare for SaaS (CNAME a `sitios.diwilo.com`). Estado con los registros DNS que faltan. Solo Diwilo: preparar el destino y manejar el DNS de las zonas de la cuenta.

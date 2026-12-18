@@ -1,6 +1,9 @@
 // Herramientas de IA del módulo Sitios web (MCP, IA Diwilo, agentes y chat de administrador). Mismas reglas de la API: negocio, validaciones y bitácora.
 // Así se crean los sitios: la persona (o Claude) elige el diseño del catálogo, escribe el contenido por secciones y publica.
-import { api, sitioCompleto, cambiarDiseno, cambiarConfig, guardarPagina, borrarPagina, vista, exportar, publicar, despublicar, resumen, listarImagenes, analitica } from './api.js';
+import { api, sitioCompleto, cambiarDiseno, cambiarConfig, guardarPagina, borrarPagina, vista, exportar, publicar, despublicar, resumen, listarImagenes, analitica, medios } from './api.js';
+import { revisarSeo, IDIOMAS } from './extras.js';
+import { listarMensajes } from './formulario.js';
+import { all } from '../../lib/crud.js';
 import { catalogoPublico, normalizarDiseno } from './diseno.js';
 import { SECCION_TIPOS } from './render.js';
 import { FORMATO, TONOS, TRATOS } from './formato.js';
@@ -50,12 +53,16 @@ export default [
     description: 'Nombre, frase y configuración común: logo, menú (si no, sale de las páginas), botón del menú, pie (texto, redes, aviso legal), contacto y enlace a la política de tratamiento de datos.',
     inputSchema: S({ id: num(), nombre: str(), frase: str(), logo: str('URL https o ruta de la imagen'), menu: arr('Enlaces del menú', { type: 'object', properties: { texto: str(), href: str() } }), cta: obj('{ texto, href } botón al final del menú'),
       footer: obj('{ texto, legal, redes: [{ nombre, href }] }'), contacto: obj('{ correo, telefono, whatsapp, direccion, accion }'), politica_url: str('Enlace a la política de datos'),
-      brief: obj(`Lo que pidió la persona: { contenido, paginas, referencias, notas, tono: ${TONOS.map((t) => t[0]).join('|')}, trato: ${TRATOS.map((t) => t[0]).join('|')} } (solo cambia lo que pases)`) }, ['id']),
-    run: async (c, a) => ({ id: a.id, config: await cambiarConfig(c, Number(a.id), limpiar({ logo: a.logo, menu: a.menu, cta: a.cta, footer: a.footer, contacto: a.contacto, politica_url: a.politica_url, brief: a.brief }), { nombre: a.nombre, frase: a.frase }) }) },
+      brief: obj(`Lo que pidió la persona: { contenido, paginas, referencias, notas, tono: ${TONOS.map((t) => t[0]).join('|')}, trato: ${TRATOS.map((t) => t[0]).join('|')} } (solo cambia lo que pases)`),
+      seo: obj('{ indexar, imagen (para redes), favicon, google (código de verificación), tipo: Organization|LocalBusiness|NGO|… }'),
+      avisos: obj('{ barra: {activo, texto, enlace, enlace_texto}, emergente: {activo, titulo, texto, imagen, boton_texto, boton_href, retraso, frecuencia: sesion|dia|semana|una|siempre, paginas: todas|inicio}, whatsapp: {activo, numero, mensaje}, cookies: {activo, texto} }'),
+      redirecciones: arr('Reemplaza la lista: [{ de: "/viejo", a: "/nuevo" o https://…, tipo: 301|302 }]', { type: 'object' }), formulario: obj('{ activo, gracias, etiqueta } del formulario de contacto (llega a Marketing)'),
+      idiomas: obj(`{ principal, otros: [${Object.keys(IDIOMAS).join('|')}] }`), traducciones: obj('{ en: { frase, menu, cta, footer: {texto, legal}, avisos } } textos comunes traducidos') }, ['id']),
+    run: async (c, a) => ({ id: a.id, config: await cambiarConfig(c, Number(a.id), limpiar({ logo: a.logo, menu: a.menu, cta: a.cta, footer: a.footer, contacto: a.contacto, politica_url: a.politica_url, brief: a.brief, seo: a.seo, avisos: a.avisos, redirecciones: a.redirecciones, formulario: a.formulario, idiomas: a.idiomas, traducciones: a.traducciones }), { nombre: a.nombre, frase: a.frase }) }) },
   { name: 'sitios.guardar_pagina', modulo: 'sitios', rol: 'staff', tipo: 'escritura',
     description: 'Crea o REEMPLAZA una página («inicio» = portada) con sus secciones { tipo, datos } (formato en formato_secciones). Solo contenido real del cliente.',
-    inputSchema: S({ id: num(), slug: str('minúsculas y guiones; «inicio» es la principal'), titulo: str('Título de la página (sale en el menú)'), secciones: arr('Secciones en orden', { type: 'object', properties: { tipo: { type: 'string', enum: SECCION_TIPOS }, datos: { type: 'object' } }, required: ['tipo'] }), seo_title: str(), seo_desc: str('Descripción para buscadores, ≤160 caracteres'), orden: num('Posición en el menú') }, ['id', 'slug', 'secciones']),
-    run: async (c, a) => ({ ...(await guardarPagina(c, Number(a.id), a.slug, { titulo: a.titulo, secciones: a.secciones, seo_title: a.seo_title, seo_desc: a.seo_desc, orden: Number.isInteger(a.orden) ? a.orden : undefined })), vista_previa: pagUrl(c, Number(a.id), a.slug) }) },
+    inputSchema: S({ id: num(), slug: str('minúsculas y guiones; «inicio» es la principal'), titulo: str('Título de la página (sale en el menú)'), secciones: arr('Secciones en orden', { type: 'object', properties: { tipo: { type: 'string', enum: SECCION_TIPOS }, datos: { type: 'object' } }, required: ['tipo'] }), seo_title: str(), seo_desc: str('Descripción para buscadores, ≤160 caracteres'), orden: num('Posición en el menú'), idioma: str('Solo para guardar la TRADUCCIÓN (en, pt, fr…) de una página que ya existe; mismas secciones traducidas') }, ['id', 'slug', 'secciones']),
+    run: async (c, a) => ({ ...(await guardarPagina(c, Number(a.id), a.slug, { titulo: a.titulo, secciones: a.secciones, seo_title: a.seo_title, seo_desc: a.seo_desc, orden: Number.isInteger(a.orden) ? a.orden : undefined, idioma: a.idioma || undefined })), vista_previa: `${pagUrl(c, Number(a.id), a.slug)}${a.idioma ? `&idioma=${a.idioma}` : ''}` }) },
   { name: 'sitios.borrar_pagina', modulo: 'sitios', rol: 'admin', tipo: 'escritura', description: 'Borra una página del sitio (no se puede deshacer, pero lo ya publicado no cambia hasta volver a publicar). Pide confirmación a la persona antes.',
     inputSchema: S({ id: num(), slug: str() }, ['id', 'slug']), run: async (c, a) => borrarPagina(c, Number(a.id), a.slug) },
   { name: 'sitios.vista_previa', modulo: 'sitios', rol: 'staff', tipo: 'lectura', description: 'Enlace para ver una página del borrador en el navegador (con sesión) y, si pides `incluir_html`, su HTML completo para revisarlo.',
@@ -73,11 +80,11 @@ export default [
   { name: 'sitios.despublicar', modulo: 'sitios', rol: 'admin', tipo: 'escritura', description: 'Quita el sitio de línea (vuelve a borrador; no se borra nada).', inputSchema: S({ id: num() }, ['id']), run: (c, a) => despublicar(c, Number(a.id)) },
   // Blog y dominio (descripciones cortas: el prompt de IA Diwilo junta todos los módulos y el modelo gratis tiene tope de tokens)
   { name: 'sitios.blog_configurar', modulo: 'sitios', rol: 'admin', tipo: 'escritura', description: 'Activa/apaga el blog del sitio (sale «Blog» en el menú, en <sitio>/blog) y su nombre, intro y autor.',
-    inputSchema: S({ id: num(), activo: { type: 'boolean' }, titulo: str(), intro: str(), autor: obj('{ nombre, foto, bio }') }, ['id', 'activo']),
-    run: async (c, a) => { const s = await sitioCompleto(c, Number(a.id)); return { id: a.id, blog: (await cambiarConfig(c, Number(a.id), { blog: limpiar({ ...(s.config.blog || {}), activo: a.activo, titulo: a.titulo, intro: a.intro, autor: a.autor }) })).blog }; } },
+    inputSchema: S({ id: num(), activo: { type: 'boolean' }, titulo: str(), intro: str(), autor: obj('{ nombre, foto, bio }'), suscripcion: { type: 'boolean', description: 'Cuadro para suscribirse por correo (Marketing)' } }, ['id', 'activo']),
+    run: async (c, a) => { const s = await sitioCompleto(c, Number(a.id)); return { id: a.id, blog: (await cambiarConfig(c, Number(a.id), { blog: limpiar({ ...(s.config.blog || {}), activo: a.activo, titulo: a.titulo, intro: a.intro, autor: a.autor, suscripcion: a.suscripcion }) })).blog }; } },
   { name: 'sitios.blog_listar', modulo: 'sitios', rol: 'staff', tipo: 'lectura', description: 'Entradas del blog de un sitio (estado y lecturas) y sus totales.',
     inputSchema: S({ id: num(), texto: str(), estado: { type: 'string', enum: ['borrador', 'programada', 'publicada'] } }, ['id']),
-    run: async (c, a) => ({ ...(await resumenBlog(c, Number(a.id))), entradas: (await listarEntradas(c, Number(a.id), { texto: a.texto || '', estado: a.estado || '' })).map((p) => ({ id: p.id, titulo: p.title, categoria: p.category, estado: p.estado, lecturas: p.views })) }) },
+    run: async (c, a) => ({ ...(await resumenBlog(c, Number(a.id))), entradas: (await listarEntradas(c, Number(a.id), { texto: a.texto || '', estado: a.estado || '' })).map((p) => ({ id: p.id, titulo: p.title, categoria: p.category, estado: p.estado, lecturas: p.views, me_gusta: p.likes })) }) },
   { name: 'sitios.blog_ver_entrada', modulo: 'sitios', rol: 'staff', tipo: 'lectura', description: 'Una entrada del blog completa (Markdown).',
     inputSchema: S({ id: num(), entrada: num() }, ['id', 'entrada']), run: (c, a) => verEntrada(c, Number(a.id), Number(a.entrada)) },
   { name: 'sitios.blog_guardar_entrada', modulo: 'sitios', rol: 'staff', tipo: 'escritura', description: 'Crea o edita (con `entrada`) una entrada en Markdown. Queda en borrador salvo estado «publicada» (fecha futura = programada).',
@@ -85,6 +92,13 @@ export default [
     run: async (c, a) => { const pr = a.entrada ? await verEntrada(c, Number(a.id), Number(a.entrada)) : {};
       return guardarEntrada(c, Number(a.id), limpiar({ id: a.entrada, title: a.titulo, content: a.contenido ?? pr.content, excerpt: a.resumen ?? pr.excerpt, category: a.categoria ?? pr.category, tags: a.etiquetas ?? pr.tags, author: pr.author,
         status: a.estado || pr.status || 'borrador', published_at: a.fecha ? Date.parse(a.fecha.length <= 16 ? `${a.fecha}:00-05:00` : a.fecha) : pr.published_at, featured: !!pr.featured, slug: pr.slug, seo_title: pr.seo_title, seo_desc: pr.seo_desc })); } },
+  { name: 'sitios.revisar_seo', modulo: 'sitios', rol: 'staff', tipo: 'lectura', description: 'Revisión SEO del sitio: puntaje y lo que falta (títulos, descripciones, fotos sin alt, traducciones).',
+    inputSchema: S({ id: num() }, ['id']),
+    run: async (c, a) => { const s = await sitioCompleto(c, Number(a.id)); return revisarSeo(s, await all(c.env, 'SELECT title, excerpt, seo_desc, status, cover_data IS NOT NULL has_cover FROM sw_entradas WHERE site_id = ? AND business_id = ?', s.id, c.businessId)); } },
+  { name: 'sitios.medios', modulo: 'sitios', rol: 'staff', tipo: 'lectura', description: 'Biblioteca de medios: fotos del sitio y del blog con su texto alternativo y dónde se usan.',
+    inputSchema: S({ id: num() }, ['id']), run: (c, a) => medios(c, Number(a.id)) },
+  { name: 'sitios.mensajes', modulo: 'sitios', rol: 'staff', tipo: 'lectura', description: 'Mensajes que llegaron por el formulario de contacto del sitio.',
+    inputSchema: S({ id: num() }, ['id']), run: async (c, a) => { const r = await listarMensajes(c, Number(a.id), 50); return { mensajes: r.rows, llegan_a_marketing: r.marketing }; } },
   { name: 'sitios.dominio_estado', modulo: 'sitios', rol: 'staff', tipo: 'lectura', description: 'Dominio propio del sitio: si ya está activo y qué registros DNS faltan.',
     inputSchema: S({ id: num() }, ['id']), run: (c, a) => estadoDominio(c, Number(a.id)) },
   { name: 'sitios.dominio_conectar', modulo: 'sitios', rol: 'admin', tipo: 'escritura', description: 'Conecta un dominio propio (miclub.org) al sitio con Cloudflare.',

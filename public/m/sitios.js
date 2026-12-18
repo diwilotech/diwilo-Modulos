@@ -26,7 +26,8 @@ DW.ready.then((me) => {
 
   // ───────── Lista ─────────
   async function lista() {
-    acciones.innerHTML = RO ? '' : '<button class="btn btn-primary" data-nuevo><i class="bi bi-plus-lg"></i> Nuevo sitio</button>';
+    acciones.innerHTML = RO ? '' : `${ADMIN ? '<label class="btn btn-outline-secondary mb-0 me-2" title="Crea un sitio nuevo en borrador a partir de una copia (.zip)"><i class="bi bi-upload"></i> Restaurar copia<input type="file" accept=".zip,application/zip" hidden data-restaurar></label>' : ''}<button class="btn btn-primary" data-nuevo><i class="bi bi-plus-lg"></i> Nuevo sitio</button>`;
+    const rz = $('[data-restaurar]', acciones); if (rz) rz.onchange = () => { const f = rz.files[0]; rz.value = ''; if (f) restaurarCopia(f); };
     let rows; try { rows = (await api(`${B}/sitios?limit=200`)).rows; } catch (x) { root.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
     if (!rows.length) {
       root.innerHTML = `<div class="text-center text-body-secondary py-5"><i class="bi bi-window-stack display-5"></i><h2 class="h5 mt-3">Aún no hay sitios</h2>
@@ -45,8 +46,9 @@ DW.ready.then((me) => {
   }
 
   // ───────── Editor ─────────
-  const PESTANAS = [['datos', 'bi-card-text', 'Datos'], ['marca', 'bi-image', 'Logo y fotos'], ['look', 'bi-palette', 'Colores y letra'], ['estilo', 'bi-grid-1x2', 'Estilo'],
-    ['voz', 'bi-chat-quote', 'Tono y secciones'], ['ver', 'bi-eye', 'Ver y editar'], ['blog', 'bi-journal-text', 'Blog'], ['visitas', 'bi-graph-up', 'Visitas'], ['dominio', 'bi-globe2', 'Dominio'], ['publicar', 'bi-globe', 'Publicar']];
+  const PESTANAS = [['datos', 'bi-card-text', 'Datos'], ['marca', 'bi-images', 'Medios'], ['look', 'bi-palette', 'Colores y letra'], ['estilo', 'bi-grid-1x2', 'Estilo'],
+    ['voz', 'bi-chat-quote', 'Tono y secciones'], ['ver', 'bi-eye', 'Ver y editar'], ['blog', 'bi-journal-text', 'Blog'], ['seo', 'bi-search', 'SEO'], ['avisos', 'bi-megaphone', 'Avisos y formulario'],
+    ['idiomas', 'bi-translate', 'Idiomas'], ['visitas', 'bi-graph-up', 'Visitas'], ['dominio', 'bi-globe2', 'Dominio'], ['publicar', 'bi-globe', 'Publicar y copia']];
 
   async function editor(id, pestana = 'datos') {
     acciones.innerHTML = '';
@@ -71,7 +73,10 @@ DW.ready.then((me) => {
     const recargar = async (k) => { s = await api(`${B}/sitios/${s.id}`); ir(k); };
     const PANELES = {
       datos: (el) => panelDatos(el, s, C, async (nuevoId) => (nuevo ? editor(nuevoId, 'marca') : recargar('datos'))),
-      marca: (el) => panelMarca(el, s, () => recargar('marca')),
+      marca: (el) => panelMedios(el, s, () => recargar('marca')),
+      seo: (el) => panelSeo(el, s, () => recargar('seo')),
+      avisos: (el) => panelAvisos(el, s, () => recargar('avisos')),
+      idiomas: (el) => panelIdiomas(el, s, () => recargar('idiomas')),
       look: (el) => panelLook(el, s, C, () => recargar('look')),
       estilo: (el) => panelEstilo(el, s, C, () => recargar('estilo')),
       voz: (el) => panelVoz(el, s, C, () => recargar('voz')),
@@ -130,30 +135,182 @@ DW.ready.then((me) => {
     }
     throw new Error(`«${f.name}» es muy pesada; usa una más pequeña`);
   }
-  async function panelMarca(el, s, listo) {
-    let imgs = []; try { imgs = (await api(`${B}/sitios/${s.id}/imagenes`)).rows; } catch (x) { toast(x.message, false); }
-    const logo = s.config?.logo || '';
-    el.innerHTML = `${ia('Sube el logo y fotos reales (portada, equipo, lugar, eventos). La IA las ubica en el sitio; luego puedes cambiar cualquiera. Se reducen solas si pesan mucho.')}
-      ${RO ? '' : `<label class="btn btn-outline-primary mb-3"><i class="bi bi-upload"></i> Subir imágenes<input type="file" accept="image/*" multiple hidden data-subir></label>`}
-      ${imgs.length ? `<div class="row g-3">${imgs.map((i) => `<div class="col-6 col-md-3 col-xl-2"><div class="card h-100${logo === `img/${i.nombre}` ? ' border-primary' : ''}">
-        <img src="${B}/sitios/${s.id}/img/${encodeURIComponent(i.nombre)}" class="card-img-top object-fit-contain bg-body-tertiary" style="height:110px" alt="${esc(i.nombre)}">
-        <div class="card-body p-2 small"><div class="text-truncate" title="${esc(i.nombre)}">${esc(i.nombre)}</div><div class="text-body-secondary">${Math.round(i.bytes / 1024)} KB</div>
-        ${RO ? '' : `<div class="d-flex gap-1 mt-1">${logo === `img/${i.nombre}` ? '<span class="badge text-bg-primary">Logo</span>' : `<button class="btn btn-sm btn-link p-0" data-logo="${esc(i.nombre)}">Usar como logo</button>`}
-          ${ADMIN ? `<button class="btn btn-sm btn-link text-danger p-0 ms-auto" data-borrar="${esc(i.nombre)}" aria-label="Borrar"><i class="bi bi-trash"></i></button>` : ''}</div>`}
-        </div></div></div>`).join('')}</div>` : '<p class="text-body-secondary">Aún no hay imágenes.</p>'}`;
+  // Biblioteca de medios: fotos del sitio (img/…) y del blog, con su texto alternativo (se usa solo en el sitio) y dónde se usan
+  async function panelMedios(el, s, listo) {
+    let m; try { m = await api(`${B}/sitios/${s.id}/medios`); } catch (x) { el.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
+    const logo = s.config?.logo || '', kb = (b) => `${Math.round((b || 0) / 1024)} KB`, usos = (u) => (u.length ? `<div class="text-body-secondary text-truncate" title="${esc(u.join(', '))}"><i class="bi bi-link-45deg"></i> ${esc(u.join(', '))}</div>` : '<div class="text-body-secondary">Sin usar</div>');
+    el.innerHTML = `${ia('Todas las fotos del sitio en un solo lugar. Escribe a cada una una descripción corta (texto alternativo): la leen los lectores de pantalla y Google, y el sitio la usa sola. Se reducen solas si pesan mucho. Para usar una foto copia su ruta y pégala donde la necesites (o pídeselo a la IA).')}
+      <div class="d-flex flex-wrap gap-2 align-items-center mb-2"><h3 class="h6 mb-0 me-auto">Fotos del sitio <span class="text-body-secondary small fw-normal">${m.sitio.length} de ${m.limite_sitio}</span></h3>
+        ${RO ? '' : '<label class="btn btn-sm btn-outline-primary mb-0"><i class="bi bi-upload"></i> Subir fotos<input type="file" accept="image/*" multiple hidden data-subir></label>'}</div>
+      ${m.sitio.length ? `<div class="row g-3 mb-4">${m.sitio.map((i) => `<div class="col-6 col-md-4 col-xl-3"><div class="card h-100${logo === i.ruta ? ' border-primary' : ''}">
+        <img src="${B}/sitios/${s.id}/img/${encodeURIComponent(i.nombre)}" class="card-img-top object-fit-contain bg-body-tertiary" style="height:120px" alt="${esc(i.alt || i.nombre)}" loading="lazy">
+        <div class="card-body p-2 small d-flex flex-column gap-1"><div class="d-flex gap-1"><span class="text-truncate fw-semibold me-auto" title="${esc(i.nombre)}">${esc(i.nombre)}</span><span class="text-body-secondary">${kb(i.bytes)}</span></div>
+          <input class="form-control form-control-sm" data-alt-s="${esc(i.nombre)}" value="${esc(i.alt || '')}" maxlength="200" placeholder="Describe la foto" aria-label="Texto alternativo"${RO ? ' disabled' : ''}>
+          ${usos(i.usos)}
+          ${RO ? '' : `<div class="d-flex gap-2 mt-auto">${logo === i.ruta ? '<span class="badge text-bg-primary">Logo</span>' : `<button class="btn btn-sm btn-link p-0" data-logo="${esc(i.nombre)}">Usar como logo</button>`}
+            <button class="btn btn-sm btn-link p-0" data-copiar="${esc(i.ruta)}" title="Copiar la ruta">Copiar ruta</button>
+            ${ADMIN ? `<button class="btn btn-sm btn-link text-danger p-0 ms-auto" data-borrar="${esc(i.nombre)}" data-usos="${i.usos.length}" aria-label="Borrar"><i class="bi bi-trash"></i></button>` : ''}</div>`}
+        </div></div></div>`).join('')}</div>` : '<p class="text-body-secondary mb-4">Aún no hay fotos. Sube el logo y fotos reales (portada, equipo, lugar, eventos).</p>'}
+      <h3 class="h6">Fotos del blog <span class="text-body-secondary small fw-normal">${m.blog.length}</span></h3>
+      ${m.blog.length ? `<div class="row g-3">${m.blog.map((i) => `<div class="col-6 col-md-4 col-xl-3"><div class="card h-100">
+        <img src="${B}/sitios/${s.id}/blog/img/${i.id}" class="card-img-top object-fit-cover" style="height:120px" alt="${esc(i.alt || '')}" loading="lazy">
+        <div class="card-body p-2 small d-flex flex-column gap-1"><div class="d-flex gap-1"><span class="text-truncate fw-semibold me-auto">${esc(i.nombre || `Foto ${i.id}`)}</span><span class="text-body-secondary">${kb(i.bytes * 0.75)}</span></div>
+          <input class="form-control form-control-sm" data-alt-b="${i.id}" value="${esc(i.alt || '')}" maxlength="200" placeholder="Describe la foto" aria-label="Texto alternativo"${RO ? ' disabled' : ''}>
+          ${usos(i.usos)}
+          ${RO ? '' : `<div class="d-flex gap-2 mt-auto"><button class="btn btn-sm btn-link p-0" data-copiar="![${esc(i.alt || i.nombre || 'foto')}](${esc(i.ruta)})" title="Copiar para pegar en una entrada">Copiar para el blog</button>
+            ${ADMIN ? `<button class="btn btn-sm btn-link text-danger p-0 ms-auto" data-borrar-b="${i.id}" data-usos="${i.usos.length}" aria-label="Borrar"><i class="bi bi-trash"></i></button>` : ''}</div>`}
+        </div></div></div>`).join('')}</div>` : '<p class="small text-body-secondary">Las fotos que insertes en las entradas del blog aparecen aquí.</p>'}`;
     const inp = $('[data-subir]', el);
     if (inp) inp.onchange = async () => {
       for (const f of inp.files) {
         try { const { url, ext } = await reducir(f); await api(`${B}/sitios/${s.id}/imagenes/${nombreArchivo(f.name)}.${ext}`, { method: 'PUT', body: { dataUrl: url } }); }
         catch (x) { toast(x.message, false); }
       }
-      toast('Imágenes subidas'); listo();
+      toast('Fotos subidas'); listo();
+    };
+    el.onchange = async (e) => {
+      const a = e.target.closest('[data-alt-s],[data-alt-b]'); if (!a) return;
+      try { await api(`${B}/sitios/${s.id}/medios/${a.dataset.altS ? 'sitio' : 'blog'}/${encodeURIComponent(a.dataset.altS || a.dataset.altB)}`, { method: 'PUT', body: { alt: a.value.trim() } }); toast('Descripción guardada'); } catch (x) { toast(x.message, false); }
     };
     el.onclick = async (e) => {
-      const l = e.target.closest('[data-logo]'), d = e.target.closest('[data-borrar]');
+      const l = e.target.closest('[data-logo]'), d = e.target.closest('[data-borrar]'), db = e.target.closest('[data-borrar-b]'), cp = e.target.closest('[data-copiar]');
       try {
+        if (cp) { await navigator.clipboard.writeText(cp.dataset.copiar); toast('Copiado'); }
         if (l) { await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: { logo: `img/${l.dataset.logo}` } }); toast('Logo listo'); listo(); }
-        if (d && await confirm(`¿Borrar «${d.dataset.borrar}»?`)) { await api(`${B}/sitios/${s.id}/imagenes/${encodeURIComponent(d.dataset.borrar)}`, { method: 'DELETE' }); listo(); }
+        const aviso = (x) => (+x.dataset.usos ? ' Se está usando: donde aparece quedará sin foto.' : '');
+        if (d && await confirm(`¿Borrar «${d.dataset.borrar}»?${aviso(d)}`)) { await api(`${B}/sitios/${s.id}/imagenes/${encodeURIComponent(d.dataset.borrar)}`, { method: 'DELETE' }); listo(); }
+        if (db && await confirm(`¿Borrar esta foto del blog?${aviso(db)}`)) { await api(`${B}/sitios/${s.id}/blog/imagenes/${db.dataset.borrarB}`, { method: 'DELETE' }); listo(); }
+      } catch (x) { toast(x.message, false); }
+    };
+  }
+
+  // SEO: revisión, buscadores y redes, título y descripción de cada página, redirecciones 301
+  const TIPOS_ORG = [['Organization', 'Empresa u organización'], ['LocalBusiness', 'Negocio local'], ['NGO', 'Fundación u ONG'], ['EducationalOrganization', 'Educación'], ['ProfessionalService', 'Servicios profesionales'],
+    ['Restaurant', 'Restaurante'], ['Store', 'Tienda'], ['MedicalBusiness', 'Salud'], ['SportsClub', 'Club deportivo'], ['LodgingBusiness', 'Hospedaje']];
+  const filaRed = (r = {}) => `<div class="row g-2 mb-2" data-fila><div class="col-md-5"><input class="form-control form-control-sm" data-de value="${esc(r.de || '')}" placeholder="/direccion-vieja"></div>
+    <div class="col-md-5"><input class="form-control form-control-sm" data-a value="${esc(r.a || '')}" placeholder="/nueva.html o https://…"></div>
+    <div class="col-8 col-md-1"><select class="form-select form-select-sm" data-tipo>${opt('301', '301', String(r.tipo || 301))}${opt('302', '302', String(r.tipo || 301))}</select></div>
+    <div class="col-4 col-md-1">${RO ? '' : '<button class="btn btn-sm btn-link text-danger" data-quitar-red aria-label="Quitar"><i class="bi bi-trash"></i></button>'}</div></div>`;
+  async function imagenesOpc(s) { try { return (await api(`${B}/sitios/${s.id}/imagenes`)).rows; } catch (_) { return []; } }
+  const opcImg = (imgs, v) => `<option value="">— Ninguna —</option>${imgs.map((i) => opt(`img/${i.nombre}`, i.nombre, v)).join('')}${v && !v.startsWith('img/') ? opt(v, v, v) : ''}`;
+  async function panelSeo(el, s, listo) {
+    const seo = s.config.seo || {}, red = s.config.redirecciones || [];
+    const [rev, imgs] = await Promise.all([api(`${B}/sitios/${s.id}/seo`).catch(() => null), imagenesOpc(s)]);
+    const color = (n) => (n >= 80 ? 'success' : n >= 50 ? 'warning' : 'danger');
+    el.innerHTML = `${ia('Cómo te encuentran en Google y cómo se ve el sitio al compartirlo por WhatsApp o redes. Los cambios de las páginas se ven al volver a publicar; las redirecciones y el blog, de una vez. La IA puede revisarlo y arreglarlo.')}
+      <div class="row g-3">
+        <div class="col-lg-6"><div class="card h-100"><div class="card-body">
+          <h3 class="h6 d-flex align-items-center gap-2">Revisión ${rev ? `<span class="badge text-bg-${color(rev.puntaje)}">${rev.puntaje}/100</span>` : ''}</h3>
+          ${rev?.problemas?.length ? `<ul class="list-unstyled small mb-0" style="max-height:260px;overflow:auto">${rev.problemas.slice(0, 40).map((x) => `<li class="mb-1"><i class="bi ${x.nivel === 'error' ? 'bi-x-circle text-danger' : 'bi-exclamation-circle text-warning'}"></i> <b>${esc(x.donde)}:</b> ${esc(x.texto)}</li>`).join('')}</ul>` : '<p class="small text-success mb-0"><i class="bi bi-check-circle"></i> Todo en orden.</p>'}
+          ${RO ? '' : '<button class="btn btn-sm btn-outline-primary mt-2" data-ia-seo><i class="bi bi-stars"></i> Que la IA lo arregle</button>'}
+        </div></div></div>
+        <div class="col-lg-6"><div class="card h-100"><div class="card-body" data-buscadores><h3 class="h6">Buscadores y redes</h3>
+          <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="sIdx" name="indexar"${seo.indexar !== false ? ' checked' : ''}><label class="form-check-label" for="sIdx">Que Google y los buscadores lo muestren</label></div>
+          <div class="row g-2">
+            ${campo('Imagen al compartir', `<select class="form-select" name="imagen">${opcImg(imgs, seo.imagen || '')}</select>`, 'col-md-6', 'Ideal 1200×630. Si no hay, la portada o el logo.')}
+            ${campo('Ícono de la pestaña', `<select class="form-select" name="favicon">${opcImg(imgs, seo.favicon || '')}</select>`, 'col-md-6', 'Si no hay, el logo.')}
+            ${campo('Tipo de organización', `<select class="form-select" name="tipo">${TIPOS_ORG.map(([v, t]) => opt(v, t, seo.tipo || 'Organization')).join('')}</select>`, 'col-md-6', 'Para los datos que lee Google.')}
+            ${campo('Verificación de Google', `<input class="form-control" name="google" value="${esc(seo.google || '')}" placeholder="código de Search Console">`, 'col-md-6', 'Solo el código de la etiqueta meta.')}
+          </div>${guardarBtn()}</div></div></div>
+      </div>
+      <div class="card mt-3"><div class="card-body"><h3 class="h6">Título y descripción de cada página en Google</h3>
+        <div class="table-responsive"><table class="table table-sm align-middle mb-2"><thead><tr><th>Página</th><th>Título <span class="text-body-secondary small fw-normal">≤ 60</span></th><th>Descripción <span class="text-body-secondary small fw-normal">70-160</span></th></tr></thead><tbody>
+        ${s.paginas.map((x) => `<tr data-p="${esc(x.slug)}"><td class="small fw-semibold">${esc(x.title)}</td><td style="min-width:200px"><input class="form-control form-control-sm" data-st value="${esc(x.seo_title || '')}" maxlength="120" placeholder="${esc(x.title)}"${RO ? ' disabled' : ''}></td>
+          <td style="min-width:260px"><textarea class="form-control form-control-sm" data-sd rows="2" maxlength="200"${RO ? ' disabled' : ''}>${esc(x.seo_desc || '')}</textarea><div class="form-text" data-n>${(x.seo_desc || '').length} letras</div></td></tr>`).join('') || '<tr><td colspan="3" class="text-body-secondary small">Aún no hay páginas.</td></tr>'}
+        </tbody></table></div>${RO || !s.paginas.length ? '' : '<button class="btn btn-sm btn-primary" data-guardar-pags><i class="bi bi-check2"></i> Guardar títulos y descripciones</button>'}</div></div>
+      <div class="card mt-3"><div class="card-body"><h3 class="h6">Redirecciones 301</h3>
+        <p class="small text-body-secondary">Si cambias la dirección de una página o vienes de otro sitio, quien entre por la dirección vieja llega a la nueva y Google no pierde la posición. <code>/viejo/*</code> lleva una carpeta entera.</p>
+        <div data-red>${red.map(filaRed).join('')}</div>
+        ${RO ? '' : '<button class="btn btn-sm btn-outline-secondary" data-mas-red><i class="bi bi-plus"></i> Agregar</button> <button class="btn btn-sm btn-primary" data-guardar-red><i class="bi bi-check2"></i> Guardar redirecciones</button>'}</div></div>`;
+    const bus = $('[data-buscadores]', el);
+    alGuardar(bus, async () => { const v = leer(bus); await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: { seo: v } }); listo(); });
+    el.oninput = (e) => { if (e.target.matches('[data-sd]')) e.target.nextElementSibling.textContent = `${e.target.value.length} letras`; };
+    el.onclick = async (e) => {
+      try {
+        if (e.target.closest('[data-ia-seo]')) { const q = `Revisa el SEO del sitio «${s.name}» (id ${s.id}) con sitios.revisar_seo y arréglalo: títulos y descripciones de cada página (sitios.guardar_pagina con las mismas secciones), imagen para compartir y lo que falte en sitios.configurar_sitio. Usa solo datos reales; dime qué cambiaste.`; if (window.DwIA?.ask) return window.DwIA.ask(q); await navigator.clipboard.writeText(q); return toast('Pedido copiado: pégalo en Claude'); }
+        if (e.target.closest('[data-mas-red]')) return $('[data-red]', el).insertAdjacentHTML('beforeend', filaRed());
+        const q = e.target.closest('[data-quitar-red]'); if (q) return q.closest('[data-fila]').remove();
+        if (e.target.closest('[data-guardar-red]')) {
+          const lista = $$('[data-fila]', el).map((f) => ({ de: $('[data-de]', f).value.trim(), a: $('[data-a]', f).value.trim(), tipo: +$('[data-tipo]', f).value })).filter((x) => x.de || x.a);
+          await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: { redirecciones: lista } }); toast('Redirecciones guardadas'); return listo();
+        }
+        const g = e.target.closest('[data-guardar-pags]');
+        if (g) {
+          g.disabled = true; let n = 0;
+          for (const tr of $$('[data-p]', el)) {
+            const pg = s.paginas.find((x) => x.slug === tr.dataset.p), st = $('[data-st]', tr).value.trim(), sd = $('[data-sd]', tr).value.trim();
+            if (!pg || (st === (pg.seo_title || '') && sd === (pg.seo_desc || ''))) continue;
+            await api(`${B}/sitios/${s.id}/paginas/${encodeURIComponent(pg.slug)}`, { method: 'PUT', body: { titulo: pg.title, secciones: pg.secciones, seo_title: st, seo_desc: sd, orden: pg.orden } }); n++;
+          }
+          toast(n ? `${n} ${n === 1 ? 'página actualizada' : 'páginas actualizadas'}` : 'No había cambios'); return listo();
+        }
+      } catch (x) { toast(x.message, false); $$('[data-guardar-pags]', el).forEach((b) => { b.disabled = false; }); }
+    };
+  }
+
+  // Avisos (barra, ventana emergente, WhatsApp, cookies) y formulario de contacto con sus mensajes
+  async function panelAvisos(el, s, listo) {
+    const a = s.config.avisos || {}, b = a.barra || {}, e = a.emergente || {}, w = a.whatsapp || {}, k = a.cookies || {}, f = s.config.formulario || {}, imgs = await imagenesOpc(s);
+    const sw = (n, t, on) => `<div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="av_${n}" name="${n}"${on ? ' checked' : ''}${RO ? ' disabled' : ''}><label class="form-check-label fw-semibold" for="av_${n}">${t}</label></div>`;
+    const tarjeta = (titulo, ico, html) => `<div class="col-lg-6"><div class="card h-100"><div class="card-body"><h3 class="h6"><i class="bi ${ico}"></i> ${titulo}</h3>${html}</div></div></div>`;
+    el.innerHTML = `${ia('Avisos que se ven encima del sitio. El aviso de cookies viene activo en todos los sitios. Se ven al volver a publicar el sitio (en el blog, de una vez).')}
+      <div class="row g-3" data-form-av>
+        ${tarjeta('Barra de aviso arriba', 'bi-layout-text-window', `${sw('b_activo', 'Mostrar', b.activo)}<div class="row g-2">${campo('Texto', `<input class="form-control" name="b_texto" maxlength="200" value="${esc(b.texto || '')}" placeholder="Inscripciones abiertas hasta el 30 de enero">`, 'col-12')}
+          ${campo('Enlace', `<input class="form-control" name="b_enlace" value="${esc(b.enlace || '')}" placeholder="contacto.html o https://…">`)}${campo('Texto del enlace', `<input class="form-control" name="b_enlace_texto" maxlength="40" value="${esc(b.enlace_texto || '')}" placeholder="Ver más">`)}</div>`)}
+        ${tarjeta('Ventana emergente', 'bi-window-stack', `${sw('e_activo', 'Mostrar', e.activo)}<div class="row g-2">${campo('Título', `<input class="form-control" name="e_titulo" maxlength="100" value="${esc(e.titulo || '')}">`)}${campo('Foto', `<select class="form-select" name="e_imagen">${opcImg(imgs, e.imagen || '')}</select>`)}
+          ${campo('Texto', `<textarea class="form-control" name="e_texto" rows="2" maxlength="400">${esc(e.texto || '')}</textarea>`, 'col-12')}
+          ${campo('Botón', `<input class="form-control" name="e_boton_texto" maxlength="40" value="${esc(e.boton_texto || '')}" placeholder="Inscribirme">`)}${campo('Enlace del botón', `<input class="form-control" name="e_boton_href" value="${esc(e.boton_href || '')}">`)}
+          ${campo('Aparece después de', `<div class="input-group"><input class="form-control" type="number" min="0" max="120" name="e_retraso" value="${esc(e.retraso ?? 3)}"><span class="input-group-text">segundos</span></div>`, 'col-md-4')}
+          ${campo('Cada cuánto', `<select class="form-select" name="e_frecuencia">${[['sesion', 'Una vez por visita'], ['dia', 'Una vez al día'], ['semana', 'Una vez a la semana'], ['una', 'Solo la primera vez'], ['siempre', 'Siempre']].map(([v, t]) => opt(v, t, e.frecuencia || 'dia')).join('')}</select>`, 'col-md-4')}
+          ${campo('Dónde', `<select class="form-select" name="e_paginas">${opt('todas', 'Todas las páginas', e.paginas || 'todas')}${opt('inicio', 'Solo el inicio', e.paginas || 'todas')}</select>`, 'col-md-4')}</div>`)}
+        ${tarjeta('Botón de WhatsApp', 'bi-whatsapp', `${sw('w_activo', 'Mostrar el botón flotante', w.activo)}<div class="row g-2">${campo('Número', `<input class="form-control" name="w_numero" value="${esc(w.numero || '')}" placeholder="${esc(s.config.contacto?.whatsapp || '573001234567')}">`, 'col-md-5', 'Si lo dejas vacío, el de Datos.')}
+          ${campo('Mensaje que llega escrito', `<input class="form-control" name="w_mensaje" maxlength="300" value="${esc(w.mensaje || '')}" placeholder="Hola, vengo del sitio web">`, 'col-md-7')}</div>`)}
+        ${tarjeta('Aviso de cookies', 'bi-cookie', `${sw('k_activo', 'Mostrar (recomendado)', k.activo !== false)}${campo('Texto', `<textarea class="form-control" name="k_texto" rows="2" maxlength="400" placeholder="Usamos solo lo necesario para que el sitio funcione y para contar visitas sin datos personales. Al seguir navegando lo aceptas.">${esc(k.texto || '')}</textarea>`, 'col-12', s.config.politica_url ? 'Lleva el enlace a tu política de datos.' : 'Pon el enlace a tu política de datos en «Datos» para que salga aquí.')}`)}
+        ${tarjeta('Formulario de contacto', 'bi-envelope-paper', `${sw('f_activo', 'Formulario en la sección «Contacto»', f.activo !== false)}<p class="small text-body-secondary">Lo que escriban llega abajo y a <b>Marketing</b> como lead (si el negocio usa Marketing), con la etiqueta que pongas.</p>
+          <div class="row g-2">${campo('Mensaje de gracias', `<input class="form-control" name="f_gracias" maxlength="300" value="${esc(f.gracias || '')}" placeholder="¡Gracias! Recibimos tu mensaje y te responderemos pronto.">`, 'col-md-8')}${campo('Etiqueta en Marketing', `<input class="form-control" name="f_etiqueta" maxlength="40" value="${esc(f.etiqueta || '')}" placeholder="sitio-web">`, 'col-md-4')}</div>`)}
+      </div>${guardarBtn('Guardar avisos y formulario')}
+      <div class="card mt-3"><div class="card-body"><h3 class="h6">Mensajes del formulario</h3><div data-msgs><p class="small text-body-secondary mb-0">Cargando…</p></div></div></div>`;
+    alGuardar(el, async () => {
+      const v = leer($('[data-form-av]', el));
+      await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: {
+        avisos: { barra: { activo: v.b_activo, texto: v.b_texto, enlace: v.b_enlace, enlace_texto: v.b_enlace_texto },
+          emergente: { activo: v.e_activo, titulo: v.e_titulo, texto: v.e_texto, imagen: v.e_imagen, boton_texto: v.e_boton_texto, boton_href: v.e_boton_href, retraso: +v.e_retraso || 0, frecuencia: v.e_frecuencia, paginas: v.e_paginas },
+          whatsapp: { activo: v.w_activo, numero: v.w_numero, mensaje: v.w_mensaje }, cookies: { activo: v.k_activo, texto: v.k_texto } },
+        formulario: { activo: v.f_activo, gracias: v.f_gracias, etiqueta: v.f_etiqueta } } });
+      listo();
+    });
+    const box = $('[data-msgs]', el);
+    try {
+      const r = await api(`${B}/sitios/${s.id}/mensajes`);
+      box.innerHTML = r.rows.length ? `${r.marketing ? '<p class="small text-body-secondary">También están en Marketing → Clientes y leads.</p>' : ''}<div class="table-responsive"><table class="table table-sm align-middle small"><thead><tr><th>Fecha</th><th>Nombre</th><th>Contacto</th><th>Mensaje</th><th>Página</th></tr></thead><tbody>
+        ${r.rows.map((x) => `<tr><td class="text-nowrap">${fecha(x.created_at)}</td><td class="fw-semibold">${esc(x.nombre)}</td><td>${x.correo ? `<a href="mailto:${esc(x.correo)}">${esc(x.correo)}</a>` : ''}${x.telefono ? `<div>${esc(x.telefono)}</div>` : ''}</td><td style="white-space:pre-wrap;max-width:420px">${esc(x.mensaje || '')}</td><td>${esc(x.pagina || '')}</td></tr>`).join('')}</tbody></table></div>`
+        : `<p class="small text-body-secondary mb-0">Aún no han llegado mensajes.${r.marketing ? ' Cuando lleguen, también aparecen en Marketing como leads.' : ''}</p>`;
+    } catch (x) { box.innerHTML = `<p class="text-danger small">${esc(x.message)}</p>`; }
+  }
+
+  // Idiomas: el sitio en otros idiomas (carpeta /en/, /pt/…) con selector arriba. La IA traduce; aquí se eligen y se revisan.
+  const NOMBRES_IDIOMA = { es: 'Español', en: 'English', pt: 'Português', fr: 'Français', it: 'Italiano', de: 'Deutsch' };
+  function panelIdiomas(el, s, listo) {
+    if (s.config.marco?.head) { el.innerHTML = ia('Este sitio usa un marco propio (como diwilo.com): por ahora los idiomas son para los sitios hechos con el catálogo de diseño.'); return; }
+    const I = s.config.idiomas || {}, principal = I.principal || 'es', otros = (I.otros || []).filter((l) => l !== principal);
+    const pedido = () => `Traduce el sitio «${s.name}» (id ${s.id}) del módulo Sitios web a: ${otros.map((l) => NOMBRES_IDIOMA[l]).join(', ')}. Lee sitios.ver_sitio; para cada página que falte guarda su traducción con sitios.guardar_pagina (mismo slug, las mismas secciones con los textos traducidos e «idioma»: ${otros.map((l) => `"${l}"`).join(' o ')}), y los textos comunes (frase, menú, botón, pie y avisos) con sitios.configurar_sitio → traducciones. No cambies las páginas en ${NOMBRES_IDIOMA[principal]}.`;
+    el.innerHTML = `${ia('Publica el sitio en otros idiomas: cada página tiene su traducción y se ve en <b>/en/</b>, <b>/pt/</b>… con un selector de idioma en el menú (y Google sabe cuál mostrar a cada quien). Lo más rápido: que la IA traduzca. Lo que no esté traducido sale en el idioma principal.')}
+      <div class="card mb-3"><div class="card-body" data-form-idi><div class="row g-2 align-items-end">
+        ${campo('Idioma principal', `<select class="form-select" name="principal"${RO ? ' disabled' : ''}>${Object.entries(NOMBRES_IDIOMA).map(([k, v]) => opt(k, v, principal)).join('')}</select>`, 'col-md-4')}
+        <div class="col-md-8"><label class="form-label small fw-semibold mb-1">Otros idiomas</label><div>${Object.entries(NOMBRES_IDIOMA).map(([k, v]) => `<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" data-lang="${k}"${otros.includes(k) ? ' checked' : ''}${RO ? ' disabled' : ''}> ${v}</label>`).join('')}</div></div>
+      </div>${guardarBtn('Guardar idiomas')}</div></div>
+      ${otros.length ? `<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Página</th><th>${NOMBRES_IDIOMA[principal]}</th>${otros.map((l) => `<th>${NOMBRES_IDIOMA[l]}</th>`).join('')}</tr></thead><tbody>
+        ${s.paginas.map((x) => `<tr><td class="fw-semibold small">${esc(x.title)}</td><td class="small"><a href="${B}/sitios/${s.id}/vista?pagina=${encodeURIComponent(x.slug)}" target="_blank" rel="noopener">Ver</a></td>${otros.map((l) => { const t = x.traducciones?.[l]; return `<td class="small">${t ? `<span class="badge text-bg-success">Traducida</span> <a href="${B}/sitios/${s.id}/vista?pagina=${encodeURIComponent(x.slug)}&idioma=${l}" target="_blank" rel="noopener">Ver</a>${ADMIN ? ` <button class="btn btn-sm btn-link text-danger p-0" data-qt="${esc(x.slug)}|${l}" aria-label="Quitar traducción"><i class="bi bi-trash"></i></button>` : ''}` : '<span class="badge text-bg-light">Falta</span>'}</td>`; }).join('')}</tr>`).join('')}
+      </tbody></table></div>${RO ? '' : '<button class="btn btn-primary" data-ia-tr><i class="bi bi-stars"></i> Que la IA traduzca lo que falta</button>'}` : '<p class="text-body-secondary small">Marca uno o más idiomas para ver qué falta traducir.</p>'}`;
+    alGuardar(el, async () => {
+      const v = leer($('[data-form-idi]', el)), o = $$('[data-lang]', el).filter((i) => i.checked).map((i) => i.dataset.lang).filter((l) => l !== v.principal);
+      await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: { idiomas: { principal: v.principal, otros: o } } }); listo();
+    });
+    el.onclick = async (e) => {
+      try {
+        if (e.target.closest('[data-ia-tr]')) { const q = pedido(); if (window.DwIA?.ask) return window.DwIA.ask(q); await navigator.clipboard.writeText(q); return toast('Pedido copiado: pégalo en Claude'); }
+        const q = e.target.closest('[data-qt]');
+        if (q) { const [sl, l] = q.dataset.qt.split('|'); if (!await confirm(`¿Quitar la traducción al ${NOMBRES_IDIOMA[l]} de esta página?`)) return; await api(`${B}/sitios/${s.id}/paginas/${encodeURIComponent(sl)}/traducciones/${l}`, { method: 'DELETE' }); toast('Traducción quitada'); listo(); }
       } catch (x) { toast(x.message, false); }
     };
   }
@@ -329,20 +486,23 @@ DW.ready.then((me) => {
         ${campo('Autor por defecto', `<input class="form-control" name="autor_nombre" value="${esc(a.nombre || '')}">`, 'col-md-4')}
         ${campo('Foto del autor (https o /ruta)', `<input class="form-control" name="autor_foto" value="${esc(a.foto || '')}">`, 'col-md-4')}
         ${campo('Bio corta', `<input class="form-control" name="autor_bio" value="${esc(a.bio || '')}">`, 'col-md-4')}
-      </div>${guardarBtn('Guardar blog')}</div></div>
+        <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="bSub" name="suscripcion"${b.suscripcion !== false ? ' checked' : ''}${RO ? ' disabled' : ''}><label class="form-check-label" for="bSub">Cuadro «Recibe lo nuevo por correo» (los suscriptores quedan en Marketing)</label></div></div>
+        <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="bAvi" name="avisar"${b.avisar !== false ? ' checked' : ''}${RO ? ' disabled' : ''}><label class="form-check-label" for="bAvi">Al publicar, dejar lista en Marketing la difusión por correo a los suscriptores</label></div></div>
+      </div>${guardarBtn('Guardar blog')}<div class="small text-body-secondary mt-2" data-blog-cifras></div></div></div>
       <div class="d-flex flex-wrap gap-2 align-items-center mb-2"><h3 class="h6 mb-0 me-auto">Entradas</h3>
         <select class="form-select form-select-sm w-auto" data-fest><option value="">Todas</option><option value="publicada">Publicadas</option><option value="programada">Programadas</option><option value="borrador">Borradores</option></select>
         <input class="form-control form-control-sm w-auto" type="search" placeholder="Buscar…" data-fq>
         ${RO ? '' : '<button class="btn btn-sm btn-primary" data-nueva-e><i class="bi bi-plus-lg"></i> Nueva entrada</button>'}</div>
       <div data-lista-e><p class="text-body-secondary">Cargando…</p></div>`;
-    alGuardar(el, async () => { const v = leer(el); await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: { blog: { ...b, activo: v.activo, titulo: v.titulo, intro: v.intro, autor: { nombre: v.autor_nombre, foto: v.autor_foto, bio: v.autor_bio } } } }); listo(); });
+    alGuardar(el, async () => { const v = leer(el); await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: { blog: { ...b, activo: v.activo, titulo: v.titulo, intro: v.intro, suscripcion: v.suscripcion, avisar: v.avisar, autor: { nombre: v.autor_nombre, foto: v.autor_foto, bio: v.autor_bio } } } }); listo(); });
+    api(`${B}/sitios/${s.id}/blog/resumen`).then((r) => { const c = $('[data-blog-cifras]', el); if (c) c.innerHTML = `<i class="bi bi-book"></i> ${r.lecturas} lecturas · <i class="bi bi-heart"></i> ${r.me_gusta} me gusta · <i class="bi bi-envelope"></i> ${r.suscriptores} ${r.suscriptores === 1 ? 'suscriptor' : 'suscriptores'} (Marketing → Suscriptores)`; }).catch(() => {});
     const EST = { publicada: ['ok', 'Publicada'], programada: ['soon', 'Programada'], borrador: ['free', 'Borrador'] };
     const pintar = async () => {
       const box = $('[data-lista-e]', el), qs = new URLSearchParams({ estado: $('[data-fest]', el).value, q: $('[data-fq]', el).value.trim() });
       let rows; try { rows = (await api(`${B}/sitios/${s.id}/entradas?${qs}`)).rows; } catch (x) { box.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
-      box.innerHTML = rows.length ? `<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th></th><th>Título</th><th>Estado</th><th>Categoría</th><th>Fecha</th><th class="text-end">Lecturas</th></tr></thead><tbody>
+      box.innerHTML = rows.length ? `<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th></th><th>Título</th><th>Estado</th><th>Categoría</th><th>Fecha</th><th class="text-end">Lecturas</th><th class="text-end"><i class="bi bi-heart" title="Me gusta"></i></th></tr></thead><tbody>
         ${rows.map((p) => `<tr role="button" data-e="${p.id}"><td style="width:64px">${p.cover_url ? `<img src="${esc(p.cover_url)}" alt="" class="rounded" style="width:56px;height:36px;object-fit:cover">` : '<i class="bi bi-journal-text text-body-secondary fs-4"></i>'}</td>
-          <td class="fw-semibold">${esc(p.title)}${p.featured ? ' <i class="bi bi-star-fill text-warning small"></i>' : ''}</td><td>${chip(...(EST[p.estado] || ['free', p.estado]))}</td><td class="small">${esc(p.category || '')}</td><td class="small">${fecha(p.published_at || p.updated_at)}</td><td class="text-end">${p.views}</td></tr>`).join('')}</tbody></table></div>`
+          <td class="fw-semibold">${esc(p.title)}${p.featured ? ' <i class="bi bi-star-fill text-warning small"></i>' : ''}</td><td>${chip(...(EST[p.estado] || ['free', p.estado]))}</td><td class="small">${esc(p.category || '')}</td><td class="small">${fecha(p.published_at || p.updated_at)}</td><td class="text-end">${p.views}</td><td class="text-end">${p.likes || 0}</td></tr>`).join('')}</tbody></table></div>`
         : `<div class="text-center text-body-secondary py-4"><i class="bi bi-journal-text fs-2"></i><p class="mb-0">${b.activo ? 'Aún no hay entradas.' : 'Activa el blog y escribe la primera entrada (o pídesela a la IA).'}</p></div>`;
     };
     el.onclick = (e) => { if (e.target.closest('[data-nueva-e]')) return editorEntrada(el, s, null, () => panelBlog(el, s, listo)); const r = e.target.closest('[data-e]'); if (r) editorEntrada(el, s, +r.dataset.e, () => panelBlog(el, s, listo)); };
@@ -409,6 +569,7 @@ DW.ready.then((me) => {
           g.disabled = true;
           const r = await api(`${B}/sitios/${s.id}/entradas`, { method: 'POST', body: { ...v, id: eid || undefined, content: ta.value, featured: v.featured, published_at: v.published_at ? Date.parse(v.published_at) : null, ...(cover !== undefined ? { cover } : {}) } });
           toast(r.estado === 'publicada' ? 'Publicada' : r.estado === 'programada' ? 'Programada' : 'Borrador guardado');
+          if (r.aviso_suscriptores?.creada) toast(`Quedó lista en Marketing → Difusión el aviso a ${r.aviso_suscriptores.total} ${r.aviso_suscriptores.total === 1 ? 'suscriptor' : 'suscriptores'}`);
           return editorEntrada(el, s, r.id, volver);
         }
       } catch (x) { toast(x.message, false); $$('[data-guardar-e]', el).forEach((b) => { b.disabled = false; }); }
@@ -513,9 +674,13 @@ DW.ready.then((me) => {
       </div></div>
       <h3 class="h6">Versiones</h3>
       ${d.versiones.length ? `<ul class="list-group mb-3">${d.versiones.map((v) => `<li class="list-group-item small d-flex gap-2"><b>v${v.version}</b><span>${fecha(v.created_at)}</span><span class="text-body-secondary">${esc(v.nota || '')}</span></li>`).join('')}</ul>` : '<p class="small text-body-secondary">Aún no se ha publicado.</p>'}
-      ${ADMIN ? '<button class="btn btn-sm btn-outline-danger" data-del><i class="bi bi-trash"></i> Borrar sitio</button>' : ''}`;
+      ${ADMIN ? `<div class="card mb-3"><div class="card-body"><h3 class="h6"><i class="bi bi-file-earmark-zip"></i> Copia de seguridad</h3>
+        <p class="small text-body-secondary mb-2">Descarga un .zip a tu computador con el sitio listo para abrir (<code>sitio/index.html</code>) o subir a cualquier hosting, todo lo editable (<code>sitio.json</code>: diseño, páginas, idiomas y blog), las entradas en Markdown con sus fotos y los mensajes del formulario. Con ese .zip lo restauras en «Sitios web → Restaurar copia» (crea un sitio nuevo en borrador; no toca este).</p>
+        <button class="btn btn-outline-primary" data-copia><i class="bi bi-download"></i> Descargar copia (.zip)</button></div></div>
+      <button class="btn btn-sm btn-outline-danger" data-del><i class="bi bi-trash"></i> Borrar sitio</button>` : ''}`;
     el.onclick = async (e) => {
-      const p = e.target.closest('[data-pub]');
+      const p = e.target.closest('[data-pub]'), cz = e.target.closest('[data-copia]');
+      if (cz) return descargarCopia(s, cz);
       try {
         if (p) {
           const pub = p.dataset.pub === '1';
@@ -527,6 +692,86 @@ DW.ready.then((me) => {
         }
       } catch (x) { toast(x.message, false); }
     };
+  }
+
+  // ───────── Copia de seguridad (.zip) ─────────
+  async function descargarCopia(s, btn) {
+    btn.disabled = true; const t0 = btn.innerHTML; btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Preparando…';
+    try {
+      const r = await fetch(`${B}/sitios/${s.id}/copia`, { credentials: 'same-origin' });
+      if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || `Error ${r.status}`); }
+      const nombre = (r.headers.get('content-disposition') || '').match(/filename="([^"]+)"/)?.[1] || `sitio-${s.slug}.zip`, url = URL.createObjectURL(await r.blob());
+      const a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast('Copia descargada: guárdala en tu computador');
+    } catch (x) { toast(x.message, false); } finally { btn.disabled = false; btn.innerHTML = t0; }
+  }
+  // Lee un .zip en el navegador (el de la copia va sin comprimir; si lo volvieron a comprimir, se descomprime con DecompressionStream)
+  async function leerZip(file) {
+    const buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer), dec = new TextDecoder();
+    let fin = -1; for (let i = buf.length - 22; i >= Math.max(0, buf.length - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { fin = i; break; }
+    if (fin < 0) throw new Error('Ese archivo no es un .zip');
+    const n = dv.getUint16(fin + 10, true), ent = {}; let p = dv.getUint32(fin + 16, true);
+    for (let k = 0; k < n; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('El .zip está dañado');
+      const metodo = dv.getUint16(p + 10, true), tam = dv.getUint32(p + 20, true), ln = dv.getUint16(p + 28, true), lx = dv.getUint16(p + 30, true), lc = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+      const nombre = dec.decode(buf.subarray(p + 46, p + 46 + ln)); p += 46 + ln + lx + lc;
+      const ini = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
+      ent[nombre] = { metodo, datos: buf.subarray(ini, ini + tam) };
+    }
+    const raiz = (Object.keys(ent).find((k) => /(^|\/)sitio\.json$/.test(k)) || '').replace(/sitio\.json$/, '');
+    const bytes = async (n) => { const e = ent[raiz + n]; if (!e) return null; if (e.metodo === 0) return e.datos; if (e.metodo !== 8) throw new Error('El .zip usa una compresión que no se puede leer');
+      return new Uint8Array(await new Response(new Blob([e.datos]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); };
+    return { hay: !!(raiz + 'sitio.json' in ent), texto: async (n) => { const b = await bytes(n); return b ? dec.decode(b) : null; }, bytes };
+  }
+  const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', avif: 'image/avif' };
+  const aUrl = (u, nombre) => new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = mal; r.readAsDataURL(new Blob([u], { type: MIME[(nombre.split('.').pop() || '').toLowerCase()] || 'application/octet-stream' })); });
+  // Restaurar: crea un sitio NUEVO en borrador con las mismas rutas de la API (diseño, configuración, fotos, páginas, idiomas, blog)
+  async function restaurarCopia(file) {
+    let z, d;
+    try { z = await leerZip(file); d = JSON.parse(await z.texto('sitio.json') || 'null'); } catch (x) { return toast(x.message, false); }
+    if (!d || d.formato !== 'diwilo-sitio') return toast('Ese .zip no es una copia de un sitio de Diwilo (falta sitio.json)', false);
+    const x = d.sitio || {};
+    if (!await confirm(`¿Restaurar «${x.nombre}» como un sitio NUEVO en borrador? (${(d.paginas || []).length} páginas, ${(d.entradas || []).length} entradas del blog). No cambia ningún sitio actual.`)) return;
+    const avance = (t) => { root.innerHTML = `<div class="text-center py-5"><div class="spinner-border text-primary"></div><p class="mt-3 mb-0">${esc(t)}</p><p class="small text-body-secondary">No cierres esta pantalla.</p></div>`; };
+    const errores = [];
+    try {
+      avance('Creando el sitio…');
+      let nuevo = null, cfg = x.config || {};
+      for (let i = 0; i < 6 && !nuevo; i++) {
+        const slug = `${x.direccion || 'sitio'}-copia${i ? `-${i + 1}` : ''}`.slice(0, 40);
+        try { nuevo = await api(`${B}/sitios`, { method: 'POST', body: { name: `${x.nombre || 'Sitio'} (copia)`.slice(0, 120), slug, tipo: x.tipo, frase: x.frase || '', config: cfg } }); }
+        catch (e) { if (e.status === 409) continue; if (e.status === 403 && cfg.marco) { cfg = { ...cfg }; delete cfg.marco; i--; continue; } throw e; }
+      }
+      if (!nuevo) throw new Error('No encontré una dirección libre para la copia');
+      const id = nuevo.id, S = `${B}/sitios/${id}`;
+      if (x.diseno) await api(`${S}/diseno`, { method: 'PUT', body: x.diseno }).catch((e) => errores.push(`Diseño: ${e.message}`));
+      for (const [i, im] of (d.imagenes || []).entries()) {
+        avance(`Fotos del sitio ${i + 1} de ${d.imagenes.length}…`);
+        try { const b = await z.bytes(im.archivo); if (b) await api(`${S}/imagenes/${encodeURIComponent(im.nombre)}`, { method: 'PUT', body: { dataUrl: await aUrl(b, im.nombre), alt: im.alt || undefined } }); } catch (e) { errores.push(`${im.nombre}: ${e.message}`); }
+      }
+      for (const [i, p] of (d.paginas || []).entries()) {
+        avance(`Páginas ${i + 1} de ${d.paginas.length}…`);
+        try {
+          await api(`${S}/paginas/${encodeURIComponent(p.slug)}`, { method: 'PUT', body: { titulo: p.titulo, secciones: p.secciones, seo_title: p.seo_title || undefined, seo_desc: p.seo_desc || undefined, orden: p.orden } });
+          for (const [l, t] of Object.entries(p.traducciones || {})) await api(`${S}/paginas/${encodeURIComponent(p.slug)}`, { method: 'PUT', body: { idioma: l, titulo: t.titulo, secciones: t.secciones, seo_title: t.seo_title || undefined, seo_desc: t.seo_desc || undefined } }).catch((e) => errores.push(`${p.titulo} (${l}): ${e.message}`));
+        } catch (e) { errores.push(`${p.titulo}: ${e.message}`); }
+      }
+      const mapa = {};
+      for (const [i, im] of (d.blog_imagenes || []).entries()) {
+        avance(`Fotos del blog ${i + 1} de ${d.blog_imagenes.length}…`);
+        try { const b = await z.bytes(im.archivo); if (b) mapa[im.id] = (await api(`${S}/blog/imagenes`, { method: 'POST', body: { data: await aUrl(b, im.archivo), nombre: im.nombre || undefined, alt: im.alt || undefined } })).id; } catch (e) { errores.push(`Foto del blog ${im.id}: ${e.message}`); }
+      }
+      for (const [i, e] of (d.entradas || []).entries()) {
+        avance(`Entradas del blog ${i + 1} de ${d.entradas.length}…`);
+        try {
+          const b = e.portada ? await z.bytes(e.portada) : null, content = String(e.contenido || '').replace(/\/blog\/img\/(\d+)(?!\d)/g, (m0, n) => (mapa[n] ? `/blog/img/${mapa[n]}` : m0));
+          await api(`${S}/entradas`, { method: 'POST', body: { title: e.titulo, slug: e.slug, excerpt: e.resumen || '', content, category: e.categoria || '', tags: e.etiquetas || '', author: e.autor || '', status: e.estado, featured: !!e.destacada, published_at: e.publicada || null, seo_title: e.seo_title || '', seo_desc: e.seo_desc || '', ...(b ? { cover: await aUrl(b, e.portada) } : {}) } });
+        } catch (x2) { errores.push(`Entrada «${e.titulo}»: ${x2.message}`); }
+      }
+      toast(errores.length ? `Restaurado con ${errores.length} aviso(s)` : 'Copia restaurada en borrador');
+      if (errores.length) console.warn('Restaurar copia:', errores);
+      editor(id, 'datos');
+    } catch (x2) { toast(x2.message, false); lista(); }
   }
 
   document.addEventListener('click', (e) => {
