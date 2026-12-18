@@ -80,7 +80,8 @@ export function flotantesOk(x) {
 export function idiomasBotonOk(x) {
   if (!x || typeof x !== 'object') return undefined;
   const idiomas = (Array.isArray(x.idiomas) ? x.idiomas : []).filter((l) => /^[a-z]{2}(-[A-Z]{2})?$/.test(l)).slice(0, 20);
-  return { activo: !!x.activo && idiomas.length > 0, principal: /^[a-z]{2}$/.test(x.principal || '') ? x.principal : 'es', idiomas };
+  const color = (c) => (/^#[0-9a-fA-F]{6}$/.test(c || '') ? c : undefined);
+  return { activo: !!x.activo && idiomas.length > 0, principal: /^[a-z]{2}$/.test(x.principal || '') ? x.principal : 'es', idiomas, fondo: color(x.fondo), texto: color(x.texto), resalte: color(x.resalte) };
 }
 
 const escA = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -92,18 +93,25 @@ export function flotantesHtml(config = {}) {
       const nom = i.texto || NOMBRE[i.tipo], ext = /^https:/.test(url) ? ' target="_blank" rel="noopener"' : '';
       return `<a class="${CLASE[i.tipo]}" href="${escA(url)}"${ext} aria-label="${escA(nom)}"><svg class="ic f" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${ICONOS[i.tipo]}"/></svg><span>${escA(nom)}</span></a>`;
     });
-    out.push(`<nav class="float dw-flot dw-flot--${f.lado}" aria-label="Contacto rápido">\n${items.join('\n')}\n</nav>`);
+    // Si el CSS del sitio ya les da forma (.float o .dw-flot), no va el estilo base de Diwilo (dw-flot--auto)
+    const css = config.partes?.css || '', propio = /\.(float|dw-flot)\b/.test(css);
+    out.push(`<nav class="${/\.float\b/.test(css) ? 'float ' : ''}dw-flot dw-flot--${f.lado}${propio ? '' : ' dw-flot--auto'}" aria-label="Contacto rápido">\n${items.join('\n')}\n</nav>`);
   }
   const g = a.idiomas_boton;
   if (g?.activo) {
     const ajustes = { default_language: g.principal, languages: [...new Set([g.principal, ...g.idiomas])], url_structure: 'none', flag_style: '2d', flag_size: 32, wrapper_selector: '.dw-idioma .gtranslate_wrapper', alt_flags: { en: 'usa', es: 'colombia' }, switcher_open_direction: 'top', switcher_horizontal_position: 'inline' };
-    out.push(`<div class="dw-idioma"><div class="gtranslate_wrapper"></div></div>\n<script>window.gtranslateSettings=${JSON.stringify(ajustes)};</script>\n<script src="https://cdn.gtranslate.net/widgets/latest/dwf.js" defer></script>`);
+    if (g.fondo) Object.assign(ajustes, { switcher_border_color: g.fondo, switcher_background_color: g.fondo, switcher_background_shadow_color: g.fondo, switcher_background_hover_color: g.fondo, dropdown_background_color: g.fondo });
+    if (g.texto) Object.assign(ajustes, { switcher_text_color: g.texto, switcher_arrow_color: g.texto, dropdown_text_color: g.texto });
+    if (g.resalte) ajustes.dropdown_hover_color = g.resalte;
+    const auto = /\.dw-idioma\b/.test(config.partes?.css || '') ? '' : ' dw-idioma--auto';
+    out.push(`<div class="dw-idioma${auto}"><div class="gtranslate_wrapper"></div></div>\n<script>window.gtranslateSettings=${JSON.stringify(ajustes)};</script>\n<script src="https://cdn.gtranslate.net/widgets/latest/dwf.js" defer></script>`);
   }
   return out.join('\n');
 }
 // Estilo base con :where() (sin peso): el CSS del sitio lo cambia sin pelear
-export const FLOT_CSS = `:where(.dw-flot){position:fixed;bottom:18px;right:16px;z-index:150;display:grid;gap:10px}:where(.dw-flot--izquierda){right:auto;left:16px}
-:where(.dw-flot) a{display:grid;place-items:center;width:50px;height:50px;border-radius:50%;color:#fff;background:#1f2937;box-shadow:0 6px 18px rgba(0,0,0,.25);text-decoration:none}
-:where(.dw-flot) svg{width:24px;height:24px}:where(.dw-flot) span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-:where(.dw-flot .b-wa){background:#25d366}:where(.dw-flot .b-ig){background:#d62976}:where(.dw-flot .b-fb){background:#1877f2}:where(.dw-flot .b-waze){background:#33ccff}:where(.dw-flot .b-maps){background:#ea4335}
-:where(.dw-idioma){position:fixed;bottom:18px;left:16px;z-index:149}`;
+export const FLOT_CSS = `:where(.dw-flot--auto){position:fixed;bottom:18px;right:16px;z-index:150;display:grid;gap:10px}:where(.dw-flot--auto.dw-flot--izquierda){right:auto;left:16px}
+:where(.dw-flot--auto) a{position:relative;display:grid;place-items:center;width:50px;height:50px;border-radius:50%;color:#fff;background:#1f2937;box-shadow:0 6px 18px rgba(0,0,0,.25);text-decoration:none;transition:transform .2s}:where(.dw-flot--auto) a:hover{transform:scale(1.08)}
+:where(.dw-flot--auto) svg{width:24px;height:24px}:where(.dw-flot--auto) span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:where(.dw-flot--auto .b-wa){background:#25d366}:where(.dw-flot--auto .b-ig){background:linear-gradient(45deg,#f9a03b,#e1306c 55%,#8a3ab9)}:where(.dw-flot--auto .b-fb){background:#1877f2}:where(.dw-flot--auto .b-tt){background:#111}:where(.dw-flot--auto .b-waze){background:#33ccff}:where(.dw-flot--auto .b-maps){background:#fff;color:#ea4335}
+:where(.dw-idioma--auto){position:fixed;bottom:18px;left:16px;z-index:149}
+@media (max-width:700px){:where(.dw-flot--auto){bottom:84px;gap:8px}:where(.dw-flot--auto) a{width:44px;height:44px}}`;

@@ -234,7 +234,9 @@ export function renderMarco(sitio, { titulo, desc = '', ruta = '/', cuerpo = '',
   const head = String(m.head).replaceAll('__TITLE__', esc(T(titulo, 140))).replaceAll('__DESC__', esc(T(desc, 300))).replaceAll('__ROUTE__', ruta.replace(/^\//, ''))
     .replace('__OGIMG__', ogImg ? `${dom}${ogImg}` : `${dom}/assets/img/og.png`).replace('__OGTYPE__', ogType).replace('__HEADEXTRA__', headExtra).replace('href="/.md"', 'href="/index.md"');
   const sec = ruta === '/' ? '/' : `/${ruta.split('/')[1]}`;
-  const cab = String(m.cabecera || '').replace(/ aria-current="page"/g, '').replace(`class="nav__link" href="${sec}"`, `class="nav__link" href="${sec}" aria-current="page"`);
+  let cab = String(m.cabecera || '').replace(/ aria-current="page"/g, '').replace(`class="nav__link" href="${sec}"`, `class="nav__link" href="${sec}" aria-current="page"`);
+  // Sitio por partes: el enlace del menú a la página actual (href="__BASE__<página>") queda marcado
+  if (sitio.config.partes) cab = cab.replaceAll(`href="__BASE__${sec.slice(1)}"`, `href="__BASE__${sec.slice(1)}" aria-current="page"`);
   const pie = String(m.pie || '');
   return head + cab + cuerpo + (extra ? pie.replace('</body>', `${extra}\n</body>`) : pie);
 }
