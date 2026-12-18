@@ -166,6 +166,13 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   const hEn = ex2['en/index.html'] || '', hEs = ex2['index.html'] || '';
   check('Sitios 1.2: la exportación trae la carpeta en/ con lang, rutas ../ y el formulario traducido', /<html lang="en"/.test(hEn) && hEn.includes('Service above self') && hEn.includes('href="../css/sitio.css"') && hEn.includes('action="../_f"') && hEn.includes('value="en/index.html"'), hEn.slice(0, 300));
   check('Sitios 1.2: la página principal trae hreflang, barra, aviso de cookies y su CSS/JS', hEs.includes('hreflang="en"') && hEs.includes('Inscripciones abiertas') && hEs.includes('class="dwa-ck"') && ex2['css/avisos.css'] && ex2['js/avisos.js'], `hreflang ${hEs.includes('hreflang="en"')} barra ${hEs.includes('Inscripciones abiertas')} ck ${hEs.includes('class="dwa-ck"')} css ${!!ex2['css/avisos.css']}`);
+  // 1.6: asistente de IA (chat del módulo IA) en los avisos; el WhatsApp sube para no taparlo; un script ajeno no entra
+  const chq = await A.app(`${S}/${id}/config`, { method: 'PUT', body: { avisos: { chat: { activo: true, slug: 'club-chat', src: 'https://club.ejemplo.co/chat/club-chat/widget.js' }, whatsapp: { activo: true, numero: '573001112233' } } } });
+  const exc = (await A.app(`${S}/${id}/exportar`)).data.archivos?.['index.html'] || '';
+  check('Sitios 1.6: el asistente de IA va en el sitio y el WhatsApp sube para no taparlo', chq.status === 200 && exc.includes('src="https://club.ejemplo.co/chat/club-chat/widget.js"') && exc.includes('dwa-wa dwa-alto'), JSON.stringify(chq.data?.config?.avisos || chq.data).slice(0, 300));
+  const chm = await A.app(`${S}/${id}/config`, { method: 'PUT', body: { avisos: { chat: { activo: true, slug: 'club-chat', src: 'https://malo.co/otra/cosa.js' } } } });
+  check('Sitios 1.6: el asistente solo acepta la burbuja de un chat de Diwilo', chm.status === 200 && chm.data.config.avisos.chat.src === '');
+  await A.app(`${S}/${id}/config`, { method: 'PUT', body: { avisos: { chat: { activo: false, slug: 'club-chat' }, whatsapp: { activo: false } } } });
   check('Sitios 1.2: el formulario de contacto propio lleva la trampa para robots y no usa script en línea', hEs.includes('name="web"') && hEs.includes('action="_f"') && !/<script>(?!\s*$)/.test(hEs.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, '')));
   const vEn = await A.app(`${S}/${id}/vista?pagina=inicio&idioma=en`);
   check('Sitios 1.2: vista previa en inglés', vEn.status === 200 && (vEn.data.text || '').includes('Service above self'));

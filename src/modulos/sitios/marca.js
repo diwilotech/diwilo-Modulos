@@ -15,25 +15,29 @@ export async function marcaParaSitio(env, businessId) {
   const b = await brandOf(env, businessId), t = TEMAS[b.color_efectivo] || TEMAS.violeta;
   const lg = await env.DB.prepare("SELECT (SELECT 1 FROM mc_logos WHERE business_id = ?1 AND tipo = 'horizontal') h, (SELECT logo IS NOT NULL FROM mc_marca WHERE business_id = ?1) a").bind(businessId).first();
   const [tono, trato] = TONO[b.tono] || TONO.cercano;
+  // El contacto sale de la tarjeta de presentación del negocio (Marketing), si existe
+  const card = await env.DB.prepare('SELECT phone, whatsapp, email FROM mk_cards WHERE business_id = ? ORDER BY predeterminada DESC, id LIMIT 1').bind(businessId).first().catch(() => null);
+  const contacto = card ? Object.fromEntries([['telefono', card.phone], ['whatsapp', String(card.whatsapp || '').replace(/\D/g, '')], ['correo', card.email]].filter(([, v]) => v)) : null;
   // Paleta y letras: las que se eligieron en Marca → Color y letra; si no, del color de la app y la tipografía
   const w = b.web || {}, base = GOOGLE[b.tipografia] || 'Inter';
   return { color: b.color_efectivo, color_nombre: t.nombre, p: w.p || t.ui, s: w.s || t.card[0], bg: w.bg || null, ink: w.ink || null, sf: w.sf || null, mu: w.mu || null,
     fuente: w.b || base, fuente_h: w.h || w.b || base, tipografia: b.tipografia, propia: !!b.web,
-    tono, trato, tono_marca: b.tono, lema: b.lema, descripcion: b.descripcion, logo: !!(lg?.h || lg?.a) };
+    tono, trato, tono_marca: b.tono, lema: b.lema, descripcion: b.descripcion, logo: !!(lg?.h || lg?.a), contacto };
 }
 
 // El sitio con su marca. Respeta la forma de entrada: diseno/config como texto (fila de la BD) o como objeto (sitioCompleto).
 export async function conMarca(env, s) {
   if (!s) return s;
   const texto = typeof s.diseno === 'string', d = obj(s.diseno), c = obj(s.config);
-  // La marca es OBLIGATORIA (todo negocio tiene Marca): solo los sitios con marco propio (diwilo.com) traen su propio look
-  if (c.marco?.head) return s;
+  // La marca es OBLIGATORIA (todo negocio tiene Marca). Los sitios con marco propio (diwilo.com) dibujan su cabecera y su pie,
+  // pero igual toman de Marca el logo, el tono y el contacto (su frase queda la suya: es la descripción de sus páginas en Google)
+  const marco = !!c.marco?.head;
   const m = await marcaParaSitio(env, s.business_id).catch(() => null);
   if (!m) return s;
   const col = Object.fromEntries(['p', 's', 'bg', 'ink', 'sf', 'mu'].filter((k) => m[k]).map((k) => [k, m[k]]));
   const diseno = { ...d, usa_marca: true, colores: { ...(d.colores || {}), ...col }, fuentes: { ...(d.fuentes || {}), h: m.fuente_h, b: m.fuente, hw: m.fuente_h === 'Lora' ? 600 : 700 } };
-  const config = { ...c, ...(m.logo ? { logo: LOGO_MARCA } : {}), brief: { ...(c.brief || {}), tono: m.tono, trato: m.trato } };
-  return { ...s, frase: m.lema || s.frase || '', diseno: texto ? JSON.stringify(diseno) : diseno, config: texto ? JSON.stringify(config) : config, marca: m };
+  const config = { ...c, ...(m.logo ? { logo: LOGO_MARCA } : {}), brief: { ...(c.brief || {}), tono: m.tono, trato: m.trato }, ...(m.contacto ? { contacto: { ...(c.contacto || {}), ...m.contacto } } : {}) };
+  return { ...s, frase: (marco ? s.frase || m.lema : m.lema || s.frase) || '', diseno: texto ? JSON.stringify(diseno) : diseno, config: texto ? JSON.stringify(config) : config, marca: m };
 }
 
 // La imagen del logo de Marca ({ mime, data_url } o null)

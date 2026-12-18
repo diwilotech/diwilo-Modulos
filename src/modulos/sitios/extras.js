@@ -106,8 +106,13 @@ export function avisosOk(x) {
     retraso: Math.min(120, Math.max(0, Math.round(Number(e.retraso) || 0))), frecuencia: FREC.includes(e.frecuencia) ? e.frecuencia : 'dia', paginas: e.paginas === 'inicio' ? 'inicio' : 'todas' }; }
   if (x.whatsapp) o.whatsapp = { activo: !!x.whatsapp.activo, numero: String(x.whatsapp.numero || '').replace(/\D/g, '').slice(0, 15), mensaje: T(x.whatsapp.mensaje, 300) };
   if (x.cookies) o.cookies = { activo: x.cookies.activo !== false, texto: T(x.cookies.texto, 400) };
+  // Asistente de IA: la burbuja de un chat del módulo IA (<origen de la app>/chat/<slug>/widget.js)
+  if (x.chat) { const sl = /^[a-z0-9-]{1,60}$/.test(x.chat.slug || '') ? x.chat.slug : '', src = String(x.chat.src || '');
+    o.chat = { activo: !!x.chat.activo && !!sl, slug: sl, src: sl && new RegExp(`^https?://[a-z0-9.-]+(:\\d+)?/chat/${sl}/widget\\.js$`, 'i').test(src) ? src : '' }; }
   return o;
 }
+// Origen del chat de IA (para la CSP del sitio publicado) o null
+export const chatOrigen = (config = {}) => { const c = config.avisos?.chat; if (!c?.activo || !c.src) return null; try { return new URL(c.src).origin; } catch { return null; } };
 export function avisosHtml(config, { t = TX.es, pagina = 'inicio' } = {}) {
   const a = config.avisos || {}, out = [];
   const b = a.barra;
@@ -118,7 +123,9 @@ export function avisosHtml(config, { t = TX.es, pagina = 'inicio' } = {}) {
 <button type="button" class="dwa-x" data-dwa-cerrar aria-label="${esc(t.cerrar)}">×</button>${img(e.imagen) ? `<img src="${img(e.imagen)}" alt="">` : ''}${e.titulo ? `<h2>${esc(T(e.titulo, 100))}</h2>` : ''}${e.texto ? `<p>${esc(T(e.texto, 400))}</p>` : ''}${e.boton_texto && e.boton_href ? `<a class="btn" href="${href(e.boton_href)}" data-dwa-cerrar>${esc(T(e.boton_texto, 40))}</a>` : ''}</div></div>`);
   }
   const w = a.whatsapp, num = String(w?.numero || config.contacto?.whatsapp || '').replace(/\D/g, '').slice(0, 15);
-  if (w?.activo && num.length >= 8) out.push(`<a class="dwa-wa" href="https://wa.me/${num}${w.mensaje ? `?text=${encodeURIComponent(T(w.mensaje, 300))}` : ''}" target="_blank" rel="noopener" aria-label="${esc(t.wa)}" title="${esc(t.wa)}">${WA_SVG}</a>`);
+  const ch = a.chat;
+  if (ch?.activo && ch.src) out.push(`<script src="${esc(ch.src)}" defer></script>`);
+  if (w?.activo && num.length >= 8) out.push(`<a class="dwa-wa${ch?.activo && ch.src ? ' dwa-alto' : ''}" href="https://wa.me/${num}${w.mensaje ? `?text=${encodeURIComponent(T(w.mensaje, 300))}` : ''}" target="_blank" rel="noopener" aria-label="${esc(t.wa)}" title="${esc(t.wa)}">${WA_SVG}</a>`);
   const k = a.cookies || {};
   if (k.activo !== false) out.push(`<div class="dwa-ck" data-dwa="c${hash(k.texto || '')}" data-dwa-frec="una" role="region" aria-label="Cookies" hidden><p>${esc(T(k.texto, 400) || t.cookies)}${config.politica_url ? ` <a href="${href(config.politica_url)}">${esc(t.politica)}</a>` : ''}</p><button type="button" class="btn" data-dwa-cerrar>${esc(t.aceptar)}</button></div>`);
   return out.join('\n');
@@ -130,7 +137,7 @@ export const AVISOS_CSS = `.dwa-barra,.dwa-pop,.dwa-ck,.dwa-wa{--dwa-p:var(--p,v
 .dwa-pop{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:20px}
 .dwa-pop-c{position:relative;background:var(--dwa-bg);color:var(--dwa-ink);border-radius:var(--dwa-r);max-width:460px;width:100%;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.35);text-align:center;overflow:hidden}
 .dwa-pop-c img{width:calc(100% + 56px);max-width:none;margin:-28px -28px 18px;max-height:240px;object-fit:cover;display:block}.dwa-pop-c h2{margin:0 0 .4em}.dwa-pop-c .btn{margin-top:6px}
-.dwa-wa{position:fixed;right:18px;bottom:18px;z-index:150;width:56px;height:56px;border-radius:50%;background:#25d366;color:#fff;display:grid;place-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.dwa-wa{position:fixed;right:18px;bottom:18px;z-index:150;width:56px;height:56px;border-radius:50%;background:#25d366;color:#fff;display:grid;place-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}.dwa-wa.dwa-alto{bottom:88px}
 .dwa-ck{position:fixed;left:18px;bottom:18px;z-index:160;max-width:440px;background:var(--dwa-bg);color:var(--dwa-ink);border:1px solid rgba(127,127,127,.25);border-radius:var(--dwa-r);box-shadow:0 10px 30px rgba(0,0,0,.2);padding:14px 16px;display:flex;gap:14px;align-items:center;font-size:.88rem;line-height:1.45}.dwa-ck p{margin:0}.dwa-ck a{color:inherit;text-decoration:underline}.dwa-ck .btn{white-space:nowrap}
 @media(max-width:600px){.dwa-ck{left:10px;right:10px;bottom:84px;max-width:none}}`;
 export const AVISOS_JS = `(function(){function g(s,k){try{return s.getItem(k)}catch(e){return null}}function p(s,k,v){try{s.setItem(k,v)}catch(e){}}var D={dia:864e5,semana:6048e5};
@@ -139,7 +146,7 @@ if(f!=='siempre'&&v&&(!D[f]||Date.now()-(+v)<D[f]))return;
 setTimeout(function(){el.hidden=false},(+(el.getAttribute('data-dwa-ret')||0))*1000);
 el.addEventListener('click',function(e){if(e.target.closest('[data-dwa-cerrar]')||e.target===el){el.hidden=true;p(ses?sessionStorage:localStorage,k,ses?'1':String(Date.now()))}})});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')document.querySelectorAll('.dwa-pop:not([hidden]) [data-dwa-cerrar]').forEach(function(b){b.click()})})})();`;
-export const hayAvisos = (config = {}) => { const a = config.avisos || {}; return !!(a.barra?.activo || a.emergente?.activo || a.whatsapp?.activo || a.cookies?.activo !== false); };
+export const hayAvisos = (config = {}) => { const a = config.avisos || {}; return !!(a.barra?.activo || a.emergente?.activo || a.whatsapp?.activo || a.chat?.activo || a.cookies?.activo !== false); };
 
 // ───────── SEO ─────────
 const TIPOS_SCHEMA = ['Organization', 'LocalBusiness', 'NGO', 'EducationalOrganization', 'ProfessionalService', 'Restaurant', 'Store', 'MedicalBusiness', 'SportsClub', 'LodgingBusiness'];

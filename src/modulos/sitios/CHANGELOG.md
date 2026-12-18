@@ -1,5 +1,10 @@
 # Sitios web — cambios
 
+## 1.6.0 — 2026-12-18
+- Sitio web como integración, sin repetir: el contacto (teléfono, WhatsApp, correo) sale de la tarjeta de presentación del negocio (Marketing) y en Datos solo queda la dirección física; los mensajes del formulario, con Marketing activo, se ven allí como leads (aquí solo cuántos y el enlace).
+- Asistente de IA en «Avisos y formulario»: la burbuja de un chat del módulo IA (`config.avisos.chat` = { activo, slug, src }; solo `…/chat/<slug>/widget.js`); la CSP del sitio publicado permite ese origen y el botón de WhatsApp sube para no taparla.
+- diwilo.com (marco propio) también toma de Marca el logo, el tono y el contacto; en Avisos se ve que ya trae su WhatsApp y su asistente de IA.
+
 ## 1.5.0 — 2026-12-18
 - La marca es OBLIGATORIA: `conMarca` la aplica siempre (salvo sitios con marco propio, como diwilo.com) y `diseno.usa_marca` queda siempre en true; el lema de Marca manda sobre la frase del sitio. Sin «Usar la marca» ni colores propios en la pantalla.
 - Datos y estilo más simple: sin «Frase corta» ni «Tipo de sitio»; espacio, botones, menú y animaciones van en «Más ajustes».

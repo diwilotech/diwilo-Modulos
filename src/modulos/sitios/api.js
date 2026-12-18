@@ -28,7 +28,7 @@ import { normalizarDiseno, catalogoPublico } from './diseno.js';
 import { renderPagina, renderTraducida, archivosDe, SECCION_TIPOS, urlPag, href, img } from './render.js';
 import { FORMATO, TONOS, TRATOS } from './formato.js';
 import { rutasBlog, blogPublico } from './blog.js';
-import { seoOk, avisosOk, redireccionesOk, formularioOk, idiomasOk, traduccionesOk, redireccion, robotsTxt, sitemapXml, revisarSeo, idiomasDe, IDIOMAS } from './extras.js';
+import { seoOk, avisosOk, redireccionesOk, formularioOk, idiomasOk, traduccionesOk, redireccion, robotsTxt, sitemapXml, revisarSeo, idiomasDe, IDIOMAS, chatOrigen } from './extras.js';
 import { recibirFormulario, rutasFormulario } from './formulario.js';
 import { copiaSitio } from './copia.js';
 import { rutasDominios, quitarDominio } from './dominios.js';
@@ -334,7 +334,8 @@ const cabImg = (mime) => ({ 'content-type': mime, 'x-content-type-options': 'nos
 
 // Servicio público (RPC Modulos.sitio): la app reenvía /s/<slug>/… y aquí se entrega la última versión PUBLICADA (nunca el borrador)
 const TIPOS = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8' };
-const CSP = "default-src 'none'; img-src https: data:; media-src https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net; script-src 'self'; connect-src 'self'; frame-src https://www.google.com https://www.openstreetmap.org; form-action https:; base-uri 'none'; frame-ancestors 'none'";
+// CSP de los sitios publicados; con el asistente de IA activo se permite su burbuja (script) y su ventana (iframe) desde el origen de la app
+const CSP = (config) => { const ch = chatOrigen(config) || ''; return `default-src 'none'; img-src https: data:; media-src https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net; script-src 'self'${ch ? ` ${ch}` : ''}; connect-src 'self'; frame-src https://www.google.com https://www.openstreetmap.org${ch ? ` ${ch}` : ''}; form-action https:; base-uri 'none'; frame-ancestors 'none'`; };
 export async function servirSitio(env, app, slug, ruta = '', opciones = {}) {
   if (!/^[a-z][a-z0-9]{1,30}$/.test(app || '') || !SLUG.test(slug || '')) return noEncontrado();
   const s = await env.DB.prepare("SELECT id, business_id, name, slug, dominio, frase, diseno, config, version FROM sw_sitios WHERE app = ? AND slug = ? AND status = 'publicado'").bind(app, slug).first();
@@ -381,7 +382,7 @@ async function entregar(env, s0, ruta, { method = 'GET', body = '', query = '', 
   if (cuerpo == null) return noEncontrado();
   const ext = (r.match(/\.([a-z]+)$/) || [, 'html'])[1], marco = !!config.marco?.head;
   // Con marco propio (sitios de Diwilo, HTML de confianza) no se aplica la CSP estricta: trae sus propios scripts (chat, analítica)
-  return { status: 200, headers: { 'content-type': TIPOS[ext] || TIPOS.html, 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff', ...(marco ? {} : { 'content-security-policy': CSP }), 'referrer-policy': 'strict-origin-when-cross-origin' }, body: cuerpo };
+  return { status: 200, headers: { 'content-type': TIPOS[ext] || TIPOS.html, 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff', ...(marco ? {} : { 'content-security-policy': CSP(config) }), 'referrer-policy': 'strict-origin-when-cross-origin' }, body: cuerpo };
 }
 
 export async function resumen(c) {

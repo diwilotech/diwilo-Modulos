@@ -160,15 +160,17 @@ DW.ready.then((me) => {
         ${campo('Dirección', `<div class="input-group"><span class="input-group-text">/s/</span><input class="form-control" name="slug" maxlength="40" value="${esc(s?.slug || '')}" placeholder="sale del nombre"></div>`)}
         ${campo('Contenido real', `<textarea class="form-control" name="contenido" rows="6" maxlength="4000" placeholder="Quiénes son, qué ofrecen, cifras, historia, equipo, precios…">${esc(b.contenido || '')}</textarea>`, 'col-12')}
         ${campo('Sitios de referencia o notas', `<textarea class="form-control" name="referencias" rows="2" maxlength="4000" placeholder="Enlaces que le gustan, qué evitar">${esc(b.referencias || '')}</textarea>`, 'col-12')}
-        ${campo('Correo', `<input class="form-control" name="correo" type="email" value="${esc(k.correo || '')}">`, 'col-md-3')}
+        ${s?.marca?.contacto ? `<div class="col-md-9"><label class="form-label small fw-semibold mb-1">Contacto</label><div class="form-control-plaintext small py-1">${[k.telefono, k.whatsapp && `WhatsApp ${k.whatsapp}`, k.correo].filter(Boolean).map(esc).join(' · ') || '—'}
+          <span class="text-body-secondary">· de tu tarjeta de presentación${usa('marketing') ? ' (pestaña Tarjetas)' : ''}</span></div></div>`
+          : `${campo('Correo', `<input class="form-control" name="correo" type="email" value="${esc(k.correo || '')}">`, 'col-md-3')}
         ${campo('Teléfono', `<input class="form-control" name="telefono" value="${esc(k.telefono || '')}">`, 'col-md-3')}
-        ${campo('WhatsApp', `<input class="form-control" name="whatsapp" value="${esc(k.whatsapp || '')}" placeholder="57300…">`, 'col-md-3')}
+        ${campo('WhatsApp', `<input class="form-control" name="whatsapp" value="${esc(k.whatsapp || '')}" placeholder="57300…">`, 'col-md-3')}`}
         ${campo('Dirección física', `<input class="form-control" name="direccion" value="${esc(k.direccion || '')}">`, 'col-md-3')}
       </div>${guardarBtn(s ? 'Guardar' : 'Crear y seguir')}`;
     alGuardar(el, async () => {
       const v = leer(el);
       if (!v.name) throw new Error('Falta el nombre del sitio');
-      const config = { brief: { contenido: v.contenido, referencias: v.referencias }, contacto: { correo: v.correo, telefono: v.telefono, whatsapp: v.whatsapp, direccion: v.direccion } };
+      const config = { brief: { contenido: v.contenido, referencias: v.referencias }, contacto: s?.marca?.contacto ? { direccion: v.direccion } : { correo: v.correo, telefono: v.telefono, whatsapp: v.whatsapp, direccion: v.direccion } };
       if (!s) { const r = await api(`${B}/sitios`, { method: 'POST', body: { name: v.name, slug: v.slug || undefined, config } }); return listo(r.id); }
       await api(`${B}/sitios/${s.id}`, { method: 'PATCH', body: { name: v.name, ...(v.slug && v.slug !== s.slug ? { slug: v.slug } : {}) } });
       await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: config });
@@ -306,10 +308,13 @@ DW.ready.then((me) => {
 
   // Avisos (barra, ventana emergente, WhatsApp, cookies) y formulario de contacto con sus mensajes
   async function panelAvisos(el, s, listo) {
-    const a = s.config.avisos || {}, b = a.barra || {}, e = a.emergente || {}, w = a.whatsapp || {}, k = a.cookies || {}, f = s.config.formulario || {}, imgs = await imagenesOpc(s);
+    const a = s.config.avisos || {}, b = a.barra || {}, e = a.emergente || {}, w = a.whatsapp || {}, k = a.cookies || {}, ch = a.chat || {}, f = s.config.formulario || {}, imgs = await imagenesOpc(s);
+    const marco = !!s.config.marco?.head;
+    // Chats del módulo IA (el asistente que va en el sitio); solo desde la app del negocio, que conoce su dirección pública
+    const chats = marco || EN_ADMIN ? [] : await api('/api/ai/chats?limit=50').then((r) => r.rows || []).catch(() => []);
     const sw = (n, t, on) => `<div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="av_${n}" name="${n}"${on ? ' checked' : ''}${RO ? ' disabled' : ''}><label class="form-check-label fw-semibold" for="av_${n}">${t}</label></div>`;
     const tarjeta = (titulo, ico, html) => `<div class="col-lg-6"><div class="card h-100"><div class="card-body"><h3 class="h6"><i class="bi ${ico}"></i> ${titulo}</h3>${html}</div></div></div>`;
-    el.innerHTML = `${ia('Avisos que se ven encima del sitio. El aviso de cookies viene activo en todos los sitios. Se ven al volver a publicar el sitio (en el blog, de una vez).')}
+    el.innerHTML = `${ia('Lo que se ve encima del sitio: barra, ventana, WhatsApp, asistente de IA y cookies (activo en todos). Se ve al volver a publicar (en el blog, de una vez).')}
       <div class="row g-3" data-form-av>
         ${tarjeta('Barra de aviso arriba', 'bi-layout-text-window', `${sw('b_activo', 'Mostrar', b.activo)}<div class="row g-2">${campo('Texto', `<input class="form-control" name="b_texto" maxlength="200" value="${esc(b.texto || '')}" placeholder="Inscripciones abiertas hasta el 30 de enero">`, 'col-12')}
           ${campo('Enlace', `<input class="form-control" name="b_enlace" value="${esc(b.enlace || '')}" placeholder="contacto.html o https://…">`)}${campo('Texto del enlace', `<input class="form-control" name="b_enlace_texto" maxlength="40" value="${esc(b.enlace_texto || '')}" placeholder="Ver más">`)}</div>`)}
@@ -319,28 +324,35 @@ DW.ready.then((me) => {
           ${campo('Aparece después de', `<div class="input-group"><input class="form-control" type="number" min="0" max="120" name="e_retraso" value="${esc(e.retraso ?? 3)}"><span class="input-group-text">segundos</span></div>`, 'col-md-4')}
           ${campo('Cada cuánto', `<select class="form-select" name="e_frecuencia">${[['sesion', 'Una vez por visita'], ['dia', 'Una vez al día'], ['semana', 'Una vez a la semana'], ['una', 'Solo la primera vez'], ['siempre', 'Siempre']].map(([v, t]) => opt(v, t, e.frecuencia || 'dia')).join('')}</select>`, 'col-md-4')}
           ${campo('Dónde', `<select class="form-select" name="e_paginas">${opt('todas', 'Todas las páginas', e.paginas || 'todas')}${opt('inicio', 'Solo el inicio', e.paginas || 'todas')}</select>`, 'col-md-4')}</div>`)}
-        ${tarjeta('Botón de WhatsApp', 'bi-whatsapp', `${sw('w_activo', 'Mostrar el botón flotante', w.activo)}<div class="row g-2">${campo('Número', `<input class="form-control" name="w_numero" value="${esc(w.numero || '')}" placeholder="${esc(s.config.contacto?.whatsapp || '573001234567')}">`, 'col-md-5', 'Si lo dejas vacío, el de Datos.')}
+        ${marco ? tarjeta('WhatsApp y asistente de IA', 'bi-whatsapp', `<p class="small mb-1"><span class="badge text-bg-success">Activos</span> Este sitio ya trae su botón flotante de WhatsApp y su asistente de IA (con el paso a WhatsApp y el resumen de la conversación).</p><p class="small text-body-secondary mb-0">Vienen en su marco propio; sus conversaciones llegan a Mensajes.</p>`)
+        : `${tarjeta('Botón de WhatsApp', 'bi-whatsapp', `${sw('w_activo', 'Mostrar el botón flotante', w.activo)}<div class="row g-2">${campo('Número', `<input class="form-control" name="w_numero" value="${esc(w.numero || '')}" placeholder="${esc(s.config.contacto?.whatsapp || '573001234567')}">`, 'col-md-5', 'Si lo dejas vacío, el de tu tarjeta de presentación.')}
           ${campo('Mensaje que llega escrito', `<input class="form-control" name="w_mensaje" maxlength="300" value="${esc(w.mensaje || '')}" placeholder="Hola, vengo del sitio web">`, 'col-md-7')}</div>`)}
+        ${tarjeta('Asistente de IA', 'bi-robot', EN_ADMIN ? '<p class="small text-body-secondary mb-0">Se elige desde la app del negocio (Sitio web → Avisos y formulario).</p>'
+          : chats.length ? `${sw('c_activo', 'Mostrar la burbuja del chat', ch.activo)}${campo('Chat', `<select class="form-select" name="c_slug">${chats.map((x) => opt(x.slug, x.nombre || x.slug, ch.slug || chats[0].slug)).join('')}</select>`, 'col-12', 'Responde con el tono de tu marca; las conversaciones quedan en IA y en Mensajes.')}`
+          : '<p class="small text-body-secondary mb-0">Crea un chat en <b>IA → Chats</b> y aquí lo pones en el sitio con un clic.</p>')}`}
         ${tarjeta('Aviso de cookies', 'bi-cookie', `${sw('k_activo', 'Mostrar (recomendado)', k.activo !== false)}${campo('Texto', `<textarea class="form-control" name="k_texto" rows="2" maxlength="400" placeholder="Usamos solo lo necesario para que el sitio funcione y para contar visitas sin datos personales. Al seguir navegando lo aceptas.">${esc(k.texto || '')}</textarea>`, 'col-12', s.config.politica_url ? 'Lleva el enlace a tu política de datos.' : 'Pon el enlace a tu política de datos en «Datos» para que salga aquí.')}`)}
         ${tarjeta('Formulario de contacto', 'bi-envelope-paper', `${sw('f_activo', 'Formulario en la sección «Contacto»', f.activo !== false)}<p class="small text-body-secondary">Lo que escriban llega abajo y a <b>Marketing</b> como lead (si el negocio usa Marketing), con la etiqueta que pongas.</p>
           <div class="row g-2">${campo('Mensaje de gracias', `<input class="form-control" name="f_gracias" maxlength="300" value="${esc(f.gracias || '')}" placeholder="¡Gracias! Recibimos tu mensaje y te responderemos pronto.">`, 'col-md-8')}${campo('Etiqueta en Marketing', `<input class="form-control" name="f_etiqueta" maxlength="40" value="${esc(f.etiqueta || '')}" placeholder="sitio-web">`, 'col-md-4')}</div>`)}
       </div>${guardarBtn('Guardar avisos y formulario')}
-      <div class="card mt-3"><div class="card-body"><h3 class="h6">Mensajes del formulario</h3><div data-msgs><p class="small text-body-secondary mb-0">Cargando…</p></div></div></div>`;
+      <div class="card mt-3"><div class="card-body py-2" data-msgs><p class="small text-body-secondary mb-0">Cargando…</p></div></div>`;
     alGuardar(el, async () => {
       const v = leer($('[data-form-av]', el));
       await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: {
         avisos: { barra: { activo: v.b_activo, texto: v.b_texto, enlace: v.b_enlace, enlace_texto: v.b_enlace_texto },
           emergente: { activo: v.e_activo, titulo: v.e_titulo, texto: v.e_texto, imagen: v.e_imagen, boton_texto: v.e_boton_texto, boton_href: v.e_boton_href, retraso: +v.e_retraso || 0, frecuencia: v.e_frecuencia, paginas: v.e_paginas },
-          whatsapp: { activo: v.w_activo, numero: v.w_numero, mensaje: v.w_mensaje }, cookies: { activo: v.k_activo, texto: v.k_texto } },
+          ...(marco ? {} : { whatsapp: { activo: v.w_activo, numero: v.w_numero, mensaje: v.w_mensaje } }), cookies: { activo: v.k_activo, texto: v.k_texto },
+          ...(v.c_slug ? { chat: { activo: v.c_activo, slug: v.c_slug, src: `${location.origin}/chat/${v.c_slug}/widget.js` } } : {}) },
         formulario: { activo: v.f_activo, gracias: v.f_gracias, etiqueta: v.f_etiqueta } } });
       listo();
     });
     const box = $('[data-msgs]', el);
     try {
       const r = await api(`${B}/sitios/${s.id}/mensajes`);
-      box.innerHTML = r.rows.length ? `${r.marketing ? '<p class="small text-body-secondary">También están en Marketing → Clientes y leads.</p>' : ''}<div class="table-responsive"><table class="table table-sm align-middle small"><thead><tr><th>Fecha</th><th>Nombre</th><th>Contacto</th><th>Mensaje</th><th>Página</th></tr></thead><tbody>
+      // Con Marketing, los mensajes ya están allí como leads: aquí solo cuántos y el enlace (no se repiten)
+      if (r.marketing) { box.innerHTML = `<div class="d-flex flex-wrap align-items-center gap-2 small"><i class="bi bi-envelope-paper"></i><span class="me-auto">${r.rows.length ? `${r.rows.length} ${r.rows.length === 1 ? 'mensaje' : 'mensajes'} del formulario` : 'Aún no han llegado mensajes del formulario'}; llegan a <b>Marketing</b> como leads.</span><a class="btn btn-sm btn-outline-primary" href="${EN_ADMIN ? '/admin#marketing' : '/staff/marketing.html'}" target="_top">Ver en Marketing</a></div>`; return; }
+      box.innerHTML = r.rows.length ? `<h3 class="h6">Mensajes del formulario</h3><div class="table-responsive"><table class="table table-sm align-middle small"><thead><tr><th>Fecha</th><th>Nombre</th><th>Contacto</th><th>Mensaje</th><th>Página</th></tr></thead><tbody>
         ${r.rows.map((x) => `<tr><td class="text-nowrap">${fecha(x.created_at)}</td><td class="fw-semibold">${esc(x.nombre)}</td><td>${x.correo ? `<a href="mailto:${esc(x.correo)}">${esc(x.correo)}</a>` : ''}${x.telefono ? `<div>${esc(x.telefono)}</div>` : ''}</td><td style="white-space:pre-wrap;max-width:420px">${esc(x.mensaje || '')}</td><td>${esc(x.pagina || '')}</td></tr>`).join('')}</tbody></table></div>`
-        : `<p class="small text-body-secondary mb-0">Aún no han llegado mensajes.${r.marketing ? ' Cuando lleguen, también aparecen en Marketing como leads.' : ''}</p>`;
+        : '<p class="small text-body-secondary mb-0">Aún no han llegado mensajes del formulario.</p>';
     } catch (x) { box.innerHTML = `<p class="text-danger small">${esc(x.message)}</p>`; }
   }
 
@@ -380,7 +392,7 @@ DW.ready.then((me) => {
       <div class="d-flex gap-1">${Object.keys(NOM).map((k) => `<span class="d-inline-block rounded-circle border" style="width:30px;height:30px;background:${esc(c[k] || '#ccc')}" title="${NOM[k]}"></span>`).join('')}</div>
       <div class="me-auto">${m ? `<div class="fw-semibold">Colores, letras, logo, lema y tono: los de la marca del negocio</div>
         <div class="small text-body-secondary">Títulos en <span style="font-family:'${esc(f.h || '')}'">${esc(f.h || '')}</span> · textos en <span style="font-family:'${esc(f.b || '')}'">${esc(f.b || '')}</span> · ${m?.logo ? 'con su logo' : 'sin logo todavía'} · tono ${esc(m?.tono_marca || '')}</div>
-        <div class="small text-body-secondary">Se cambian en Marca → Color y letra: el blog los toma al instante y las páginas al volver a publicar.</div>`
+        <div class="small text-body-secondary">${s.config.marco?.head ? 'La cabecera y el pie de este sitio son su marco propio; de Marca toma el logo, el tono y el contacto.' : 'Se cambian en Marca → Color y letra: el blog los toma al instante y las páginas al volver a publicar.'}</div>`
         : '<div class="fw-semibold">Este sitio usa su marco propio</div><div class="small text-body-secondary">Su cabecera, letras y colores vienen del marco (como diwilo.com).</div>'}</div>
       ${m ? irMarca('Cambiar en Marca') : ''}</div></div>`;
   }
