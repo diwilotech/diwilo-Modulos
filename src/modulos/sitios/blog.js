@@ -17,6 +17,7 @@ import { renderMarkdown, plainText, slugify } from './md.js';
 import { esc, renderMarco, siteCss } from './render.js';
 import { fontsUrl, estiloDe } from './diseno.js';
 import { conMarca } from './marca.js';
+import { vistaPanel } from './aislado.js';
 import { avisosHtml, AVISOS_CSS, AVISOS_JS, hayAvisos, textos, idiomasDe } from './extras.js';
 import { suscribir, darDeBaja, avisarSuscriptores, emailOk, cuantos } from '../marketing/suscripciones.js';
 
@@ -472,7 +473,11 @@ async function vistaEntrada(c, id, eid, b = null) {
   const r = await articulo(X, p.slug, { preview: true, borrador });
   let html = r.body.replace(/(src|href)="\/blog\/img\//g, `$1="${B}/sitios/${s.id}/blog/img/`);
   if (X.css) html = html.replace('<link rel="stylesheet" href="css/sitio.css"><link rel="stylesheet" href="blog/blog.css">', X.css).replace(/<base href="[^"]*">/, '');
-  return html;
+  return { html, s };
+}
+async function respVista(c, { html, s }) {
+  const v = await vistaPanel(c, s, html, B);
+  return new Response(v.html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...v.headers } });
 }
 
 export function rutasBlog(r) {
@@ -480,8 +485,8 @@ export function rutasBlog(r) {
   r.get(`${B}/sitios/:id/entradas/:eid`, `tenant:${MOD}`, async (c) => json(await verEntrada(c, c.params.id, c.params.eid)));
   r.post(`${B}/sitios/:id/entradas`, `tenant:${MOD}`, async (c) => json(await guardarEntrada(c, c.params.id, await readJson(c.req))));
   r.delete(`${B}/sitios/:id/entradas/:eid`, `manager:${MOD}`, async (c) => json(await borrarEntrada(c, c.params.id, c.params.eid)));
-  r.get(`${B}/sitios/:id/entradas/:eid/vista`, `tenant:${MOD}`, async (c) => new Response(await vistaEntrada(c, c.params.id, c.params.eid), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } }));
-  r.post(`${B}/sitios/:id/entradas/:eid/vista`, `tenant:${MOD}`, async (c) => new Response(await vistaEntrada(c, c.params.id, c.params.eid, await readJson(c.req)), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } }));
+  r.get(`${B}/sitios/:id/entradas/:eid/vista`, `tenant:${MOD}`, async (c) => respVista(c, await vistaEntrada(c, c.params.id, c.params.eid)));
+  r.post(`${B}/sitios/:id/entradas/:eid/vista`, `tenant:${MOD}`, async (c) => respVista(c, await vistaEntrada(c, c.params.id, c.params.eid, await readJson(c.req))));
   r.post(`${B}/sitios/:id/blog/imagenes`, `tenant:${MOD}`, async (c) => json(await subirImagenBlog(c, c.params.id, await readJson(c.req))));
   r.delete(`${B}/sitios/:id/blog/imagenes/:img`, `manager:${MOD}`, async (c) => {
     const s = await sitioDe(c, c.params.id), x = await c.env.DB.prepare('DELETE FROM sw_blog_imagenes WHERE id = ? AND site_id = ? AND business_id = ?').bind(idOf(c.params.img), s.id, c.businessId).run();

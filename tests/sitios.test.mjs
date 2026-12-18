@@ -129,8 +129,20 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   check('Sitios IA: la guía de MCP del módulo existe', (await A.app(`${P}/mcp`)).data.flujos?.some((f) => f.id === 'crear_sitio'));
 
   // Blog del sitio (1.1)
-  check('Sitios: el HTML propio es solo de Diwilo (sección html y marco se rechazan)', (await A.app(`${S}/${id}/paginas/libre`, { method: 'PUT', body: { titulo: 'X', secciones: [{ tipo: 'html', datos: { html: '<script>x</script>' } }] } })).status === 400
-    && (await A.app(`${S}/${id}/config`, { method: 'PUT', body: { marco: { head: '<html>' } } })).status === 403);
+  // HTML propio (1.8): cualquier negocio trae su sitio hecho a mano; en la vista del panel va aislado (CSP sandbox) y con sus fotos dentro
+  {
+    const C = await newBusiness('Sitios HTML', { login: true });
+    const sc = await C.app(S, { method: 'POST', body: { name: 'Hecho a mano', slug: `hecho-${Date.now().toString(36)}` } });
+    const hid = sc.data.id;
+    const PNG1 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    await C.app(`${S}/${hid}/imagenes/foto.png`, { method: 'PUT', body: { dataUrl: PNG1 } });
+    const mc = await C.app(`${S}/${hid}/config`, { method: 'PUT', body: { marco: { head: '<!DOCTYPE html><html><head><title>__TITLE__</title>__HEADEXTRA__</head><body>', cabecera: '<div class="alm"><a href="__BASE__">Inicio</a>', pie: '</div></body></html>', clases: { inicio: 'pg-home' } } } });
+    const hp = await C.app(`${S}/${hid}/paginas/inicio`, { method: 'PUT', body: { titulo: 'Inicio', secciones: [{ tipo: 'html', datos: { html: '<h1>Hecho a mano</h1><img src="__BASE__img/foto.png"><script>window.x=1</script>' } }] } });
+    check('Sitios: cualquier negocio usa marco y secciones html', mc.status === 200 && hp.status === 200, JSON.stringify([mc.data, hp.data]).slice(0, 200));
+    const hv = await C.app(`${S}/${hid}/vista`);
+    check('Sitios: la vista del HTML propio va aislada y con la foto dentro', /sandbox/.test(hv.headers.get('content-security-policy') || '') && hv.data.text?.includes('src="data:image/png;base64,') && hv.data.text.includes('class="pg-home"') && !hv.data.text.includes('__BASE__'), (hv.headers.get('content-security-policy') || '') + String(hv.data.text).slice(0, 200));
+    check('Sitios: el sitio del catálogo no va aislado', !(await A.app(`${S}/${id}/vista`)).headers.get('content-security-policy'));
+  }
   const bc = await A.app(`${S}/${id}/config`, { method: 'PUT', body: { blog: { activo: true, titulo: 'Noticias del club', autor: { nombre: 'Ana', bio: 'Socia' } }, cta: { texto: 'Únete', href: 'contacto.html' } } });
   check('Sitios: activa el blog en la configuración', bc.status === 200 && bc.data.config.blog.activo === true && bc.data.config.blog.titulo === 'Noticias del club', JSON.stringify(bc.data).slice(0, 200));
   const e1 = await A.app(`${S}/${id}/entradas`, { method: 'POST', body: { title: 'Jornada de salud 2026', content: '## Qué hicimos\n\nAtendimos **120** personas. <script>alert(1)</script>\n\n## Próximos pasos\n\nMás jornadas.', category: 'Salud', tags: 'salud, comunidad' } });

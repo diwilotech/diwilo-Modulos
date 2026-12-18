@@ -1,5 +1,11 @@
 # Sitios web — cambios
 
+## 1.8.0 — 2026-12-18
+- HTML propio para cualquier negocio (antes solo Diwilo): `config.marco` (head hasta 120 KB, cabecera y pie hasta 60 KB, `clases` por página) y secciones `html`; el blog con marco acepta `lateral_html` y `cierre_html`. Páginas hasta ~250 KB.
+- Aislado (`aislado.js`): en `/s/<sitio>/` (misma dirección que la app) y en la vista previa del panel, el HTML propio de un negocio va con CSP `sandbox` (origen opaco: su JS no toca la sesión ni las APIs del panel). En dominio propio y en diwilo.com no hace falta. En la vista aislada las fotos van dentro (data URL); el editor de la vista y la vista en vivo del blog funcionan aislados.
+- `__BASE__` en el marco y las páginas = raíz del sitio (`/s/<sitio>/` o `/`): enlaces y fotos que sirven igual en las dos direcciones.
+- Los POST públicos del sitio (formulario, medidor, me gusta) responden con CORS abierto (desde la página aislada el origen es `null`).
+
 ## 1.7.0 — 2026-12-18
 - Una sola pestaña «Contenido, estilo y SEO» con UN botón Guardar: 1. Datos, 2. Páginas (nombre + qué lleva = su descripción en Google, creadas y por crear), 3. Portada y tono, 4. Estilo, 5. Google y redes (revisión, imagen al compartir, ícono, verificación, redirecciones). Cada parte dice qué va a Google. Se quitaron las pestañas Datos y estilo, Páginas tono y secciones, y SEO (los enlaces viejos llevan aquí).
 - Se quitó «Sitios de los negocios»: por ahora un solo sitio (Diwilo abre diwilo.com).

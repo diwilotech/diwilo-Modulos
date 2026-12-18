@@ -34,7 +34,8 @@ import { copiaSitio } from './copia.js';
 import { rutasDominios, quitarDominio } from './dominios.js';
 import { conMarca, logoMarca, LOGO_MARCA } from './marca.js';
 
-const MOD = 'sitios', B = '/api/sitios', DIWILO = 'diwilo:diwilo';   // la organización de Diwilo puede usar HTML propio (marco y secciones html)
+import { publica, vistaPanel, DIWILO } from './aislado.js';
+const MOD = 'sitios', B = '/api/sitios';   // la organización de Diwilo puede usar HTML propio (marco y secciones html)
 const SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/, RESERVADOS = ['admin', 'api', 'm', 'c', 'l', 'chat', 'v1', 'wa', 'validar', 'staff', 'login', 's'];
 const T = (v, n = 200) => (v == null ? '' : String(v).trim().slice(0, n));
 const parse = (s, def) => { try { const x = JSON.parse(s); return x ?? def; } catch { return def; } };
@@ -72,8 +73,7 @@ export function configOk(x = {}, { confianza = false } = {}) {
   // Complementos (extras.js): SEO, avisos y cookies, redirecciones, formulario, idiomas y textos traducidos
   for (const [k, f] of [['seo', seoOk], ['avisos', avisosOk], ['redirecciones', redireccionesOk], ['formulario', formularioOk], ['idiomas', idiomasOk], ['traducciones', traduccionesOk]]) if (x[k] !== undefined) { const v = f(x[k]); if (v !== undefined) o[k] = v; }
   if (x.marco !== undefined) {
-    if (!confianza) throw new HttpError(403, 'El marco con HTML propio solo se usa en los sitios de Diwilo');
-    o.marco = x.marco && typeof x.marco === 'object' && x.marco.head ? { head: String(x.marco.head).slice(0, 30000), cabecera: String(x.marco.cabecera || '').slice(0, 30000), pie: String(x.marco.pie || '').slice(0, 30000),
+    o.marco = x.marco && typeof x.marco === 'object' && x.marco.head ? { head: String(x.marco.head).slice(0, 120000), cabecera: String(x.marco.cabecera || '').slice(0, 60000), pie: String(x.marco.pie || '').slice(0, 60000),
       clases: Object.fromEntries(Object.entries(x.marco.clases || {}).filter(([k, v]) => /^[a-z0-9-]{1,40}$/.test(k) && /^[a-z0-9 _-]{1,60}$/i.test(v))) } : null;
   }
   return o;
@@ -88,7 +88,7 @@ export const ENTITIES = {
       row.app = c.app; row.slug = slugOk(row.slug || row.name); await slugLibre(c, row.slug);
       const d = normalizarDiseno({ ...body, tipo: typeof body.tipo === 'string' ? body.tipo : undefined, usa_marca: body.usa_marca !== false });
       row.tipo = d.tipo; row.diseno = JSON.stringify(d);
-      row.config = JSON.stringify(configOk(body.config || {}, { confianza: c.businessId === DIWILO }));
+      row.config = JSON.stringify(configOk(body.config || {}, { confianza: true }));
     },
     async beforeUpdate(c, row, before) {
       if ('slug' in row) {
@@ -130,7 +130,7 @@ export async function cambiarDiseno(c, id, cambios) {
   return nuevo;
 }
 export async function cambiarConfig(c, id, cambios, { nombre, frase } = {}) {
-  const s = await api.get(c, 'sitios', id), previa = parse(s.config, {}), nueva = configOk(cambios || {}, { confianza: c.businessId === DIWILO });
+  const s = await api.get(c, 'sitios', id), previa = parse(s.config, {}), nueva = configOk(cambios || {}, { confianza: true });
   const junta = (k) => (nueva[k] ? { [k]: { ...(previa[k] || {}), ...nueva[k] } } : {});   // objetos que se completan (solo cambia lo que llega)
   const cfg = { ...previa, ...nueva, ...junta('brief'), ...junta('blog'), ...junta('seo'), ...junta('avisos'), ...junta('formulario'),
     ...(nueva.traducciones ? { traducciones: { ...(previa.traducciones || {}), ...Object.fromEntries(Object.entries(nueva.traducciones).map(([l, v]) => [l, { ...(previa.traducciones?.[l] || {}), ...v }])) } } : {}) };
@@ -149,7 +149,6 @@ export function seccionesOk(v, { confianza = false } = {}) {
   const out = v.map((s, i) => {
     if (!s || typeof s !== 'object' || !SECCION_TIPOS.includes(s.tipo)) throw new HttpError(400, `Sección ${i + 1}: tipo no válido «${s?.tipo}». Opciones: ${SECCION_TIPOS.join(', ')}`);
     const datos = s.datos && typeof s.datos === 'object' && !Array.isArray(s.datos) ? s.datos : {};
-    if (s.tipo === 'html' && !confianza) throw new HttpError(400, `Sección ${i + 1}: el HTML propio solo se usa en los sitios de Diwilo; usa las secciones del catálogo`);
     if (s.tipo === 'html') return { tipo: 'html', datos: { html: String(datos.html ?? '').slice(0, 60000), ...(datos.nombre ? { nombre: T(datos.nombre, 60) } : {}) } };
     return { tipo: s.tipo, datos };
   });
@@ -160,7 +159,7 @@ export async function guardarPagina(c, id, slug, { titulo, secciones, seo_title,
   if (idioma) return guardarTraduccion(c, id, slug, idioma, { titulo, secciones, seo_title, seo_desc });
   const s = await api.get(c, 'sitios', id), sl = T(slug, 40).toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]{0,38}$/.test(sl) || (RESERVADOS.includes(sl) && sl !== 'inicio')) throw new HttpError(400, 'La dirección de la página debe ser minúsculas, números y guiones («inicio» es la principal)');
-  const sec = seccionesOk(secciones, { confianza: c.businessId === DIWILO }), ex = await one(c.env, 'SELECT id, title FROM sw_paginas WHERE site_id = ? AND business_id = ? AND slug = ?', id, c.businessId, sl), t = now();
+  const sec = seccionesOk(secciones, { confianza: true }), ex = await one(c.env, 'SELECT id, title FROM sw_paginas WHERE site_id = ? AND business_id = ? AND slug = ?', id, c.businessId, sl), t = now();
   const ttl = T(titulo, 120) || ex?.title; if (!ttl) throw new HttpError(400, 'Falta el título de la página');
   if (ex) {
     await c.env.DB.prepare('UPDATE sw_paginas SET title = ?, secciones = ?, seo_title = ?, seo_desc = ?, orden = COALESCE(?, orden), updated_at = ? WHERE id = ? AND business_id = ?')
@@ -183,7 +182,7 @@ export async function guardarTraduccion(c, id, slug, idioma, { titulo, secciones
   const p = await one(c.env, 'SELECT id, title, traducciones FROM sw_paginas WHERE site_id = ? AND business_id = ? AND slug = ?', id, c.businessId, T(slug, 40).toLowerCase());
   if (!p) throw new HttpError(404, 'Esa página no existe en el idioma principal: créala primero');
   const tr = parse(p.traducciones, {}) || {};
-  tr[idioma] = { titulo: T(titulo, 120) || tr[idioma]?.titulo || p.title, secciones: seccionesOk(secciones, { confianza: c.businessId === DIWILO }), seo_title: T(seo_title, 120) || null, seo_desc: T(seo_desc, 200) || null };
+  tr[idioma] = { titulo: T(titulo, 120) || tr[idioma]?.titulo || p.title, secciones: seccionesOk(secciones, { confianza: true }), seo_title: T(seo_title, 120) || null, seo_desc: T(seo_desc, 200) || null };
   await c.env.DB.prepare('UPDATE sw_paginas SET traducciones = ?, updated_at = ? WHERE id = ? AND business_id = ?').bind(JSON.stringify(tr), now(), p.id, c.businessId).run();
   if (!I.otros.includes(idioma)) await cambiarConfig(c, id, { idiomas: { principal: I.principal, otros: [...I.otros, idioma] } });
   await audit(c, `Tradujo la página «${p.title}» al ${IDIOMAS[idioma]} en el sitio «${s.name}»`, { modulo: MOD });
@@ -350,7 +349,13 @@ export async function servirDominio(env, host, ruta = '', opciones = {}) {
   return entregar(env, s, ruta, { ...opciones, base: '/', host: h });
 }
 const noEncontrado = () => ({ status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' }, body: 'No encontrado' });
-async function entregar(env, s0, ruta, { method = 'GET', body = '', query = '', accept = '', ua = '', base = '/', host = '' } = {}) {
+async function entregar(env, s0, ruta, opciones = {}) {
+  const r = await entregar0(env, s0, ruta, opciones);
+  if (!s0 || !r) return r;
+  const out = publica(r, s0, opciones);
+  return opciones.method === 'POST' ? { ...out, headers: { ...out.headers, 'access-control-allow-origin': '*' } } : out;
+}
+async function entregar0(env, s0, ruta, { method = 'GET', body = '', query = '', accept = '', ua = '', base = '/', host = '' } = {}) {
   if (!s0) return noEncontrado();
   const s = await conMarca(env, s0);   // si el sitio usa la marca: color, letra, logo y tono de Marca (el blog vivo los toma al instante)
   const r0 = String(ruta || '').replace(/^\/+/, '');
@@ -428,7 +433,11 @@ export function routes(r) {
   r.put(`${B}/sitios/:id/config`, `tenant:${MOD}`, async (c) => json({ config: await cambiarConfig(c, idOf(c), await readJson(c.req)) }));
   r.put(`${B}/sitios/:id/paginas/:slug`, `tenant:${MOD}`, async (c) => json(await guardarPagina(c, idOf(c), c.params.slug, await readJson(c.req))));
   r.delete(`${B}/sitios/:id/paginas/:slug`, `manager:${MOD}`, async (c) => json(await borrarPagina(c, idOf(c), c.params.slug)));
-  r.get(`${B}/sitios/:id/vista`, `tenant:${MOD}`, async (c) => new Response(await vista(c, idOf(c), c.url.searchParams.get('pagina'), c.url.searchParams.get('modo') || '', c.url.searchParams.get('idioma') || ''), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } }));
+  r.get(`${B}/sitios/:id/vista`, `tenant:${MOD}`, async (c) => {
+    const s = await api.get(c, 'sitios', idOf(c));
+    const v = await vistaPanel(c, s, await vista(c, idOf(c), c.url.searchParams.get('pagina'), c.url.searchParams.get('modo') || '', c.url.searchParams.get('idioma') || ''), B);
+    return new Response(v.html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...v.headers } });
+  });
   r.get(`${B}/sitios/:id/imagenes`, `tenant:${MOD}`, async (c) => json({ rows: await listarImagenes(c, idOf(c)) }));
   r.put(`${B}/sitios/:id/imagenes/:nombre`, `tenant:${MOD}`, async (c) => { const b = await readJson(c.req); return json(await subirImagen(c, idOf(c), c.params.nombre, b.dataUrl, b.alt)); });
   r.delete(`${B}/sitios/:id/imagenes/:nombre`, `manager:${MOD}`, async (c) => json(await borrarImagen(c, idOf(c), c.params.nombre)));

@@ -508,17 +508,19 @@ DW.ready.then((me) => {
       cap.innerHTML = r.puntos.length ? r.puntos.map((p) => { const t = 24 + 40 * (p.n / max); return `<span class="position-absolute rounded-circle" style="left:calc(${p.x * 100}% - ${t / 2}px);top:${p.y - t / 2}px;width:${t}px;height:${t}px;background:radial-gradient(rgba(255,40,0,${0.35 + 0.5 * p.n / max}),transparent 70%)"></span>`; }).join('')
         : '<div class="position-absolute top-0 start-0 m-2 badge text-bg-light">Aún no hay clics registrados en esta página</div>';
     };
+    let dest = location.origin;
     const onMsg = (e) => {
-      if (e.origin !== location.origin || e.source !== fr.contentWindow || !document.body.contains(fr)) return;
+      if ((e.origin !== location.origin && e.origin !== 'null') || e.source !== fr.contentWindow || !document.body.contains(fr)) return;
+      dest = e.origin === 'null' ? '*' : location.origin;   // HTML propio de un negocio: la vista va aislada (origen opaco)
       const d = e.data || {};
       if (d.t === 'alto' && modo) fr.style.height = `${Math.max(400, d.h)}px`;
-      if (d.t === 'listo') { if (modo === 'editar') fr.contentWindow.postMessage({ t: 'mapa', items: textos(pag.secciones) }, location.origin); if (modo === 'calor') calor(); }
+      if (d.t === 'listo') { if (modo === 'editar') fr.contentWindow.postMessage({ t: 'mapa', items: textos(pag.secciones) }, dest); if (modo === 'calor') calor(); }
       if (d.t === 'click' && modo === 'editar') {
-        if (!d.ed && pag.secciones[d.sec]?.tipo === 'html' && !RO) { sel = `${d.sec}|html`; ta.value = pag.secciones[d.sec].datos.html || ''; ta.rows = 14; ta.classList.add('font-monospace'); ed.hidden = false; ta.focus(); fr.contentWindow.postMessage({ t: 'sel', sec: d.sec }, location.origin); return; }
+        if (!d.ed && pag.secciones[d.sec]?.tipo === 'html' && !RO) { sel = `${d.sec}|html`; ta.value = pag.secciones[d.sec].datos.html || ''; ta.rows = 14; ta.classList.add('font-monospace'); ed.hidden = false; ta.focus(); fr.contentWindow.postMessage({ t: 'sel', sec: d.sec }, dest); return; }
         ta.rows = 2; ta.classList.remove('font-monospace');
         if (!d.ed) { toast('Para cambiar esa parte (fotos, enlaces, orden) pídeselo a la IA'); return; }
         sel = d.ed; const [i, ruta] = sel.split('|'); let v = pag.secciones[+i].datos; for (const k of ruta.split('.')) v = v?.[k];
-        ta.value = v ?? ''; ed.hidden = false; ta.focus(); fr.contentWindow.postMessage({ t: 'sel', sec: +i, ed: sel }, location.origin);
+        ta.value = v ?? ''; ed.hidden = false; ta.focus(); fr.contentWindow.postMessage({ t: 'sel', sec: +i, ed: sel }, dest);
       }
     };
     window.addEventListener('message', onMsg);
@@ -656,7 +658,8 @@ DW.ready.then((me) => {
       try {
         const r = await fetch(`${B}/sitios/${s.id}/entradas/${eid}/vista`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-app': '1' }, body: JSON.stringify({ title: v.title, excerpt: v.excerpt, content: ta.value, category: v.category, tags: v.tags, author: v.author }) });
         const html = await r.text(); if (n !== nv) return;
-        const y = fr.contentWindow?.scrollY || 0;
+        let y = 0; try { y = fr.contentWindow?.scrollY || 0; } catch (_) { /* aislada */ }
+        if (/sandbox/.test(r.headers.get('content-security-policy') || '')) fr.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox');   // HTML propio: aislado
         fr.srcdoc = html; fr.onload = () => { try { fr.contentWindow.scrollTo(0, y); } catch (_) { /* sin acceso */ } };
         est.textContent = '';
       } catch (_) { est.textContent = 'sin vista'; }
