@@ -30,6 +30,12 @@ import tareasManifest from './tareas/modulo.json';
 import * as sitios from './sitios/api.js';
 import sitiosIa from './sitios/ia.js';
 import sitiosManifest from './sitios/modulo.json';
+import * as blog from './blog/api.js';
+import blogIa from './blog/ia.js';
+import blogManifest from './blog/modulo.json';
+import * as medios from './medios/api.js';
+import mediosIa from './medios/ia.js';
+import mediosManifest from './medios/modulo.json';
 
 export const MODULOS = [
   { manifest: finanzasManifest, api: finanzas, tools: finanzasIa },
@@ -42,4 +48,6 @@ export const MODULOS = [
   { manifest: proyectosManifest, api: proyectos, tools: proyectosIa },
   { manifest: tareasManifest, api: tareas, tools: tareasIa },
   { manifest: sitiosManifest, api: sitios, tools: sitiosIa },
+  { manifest: blogManifest, api: blog, tools: blogIa },
+  { manifest: mediosManifest, api: medios, tools: mediosIa },
 ];

@@ -4,6 +4,7 @@
 //   blog/entradas/  cada entrada en Markdown · blog/portadas/ y blog/imagenes/ sus fotos
 //   mensajes.csv    lo que llegó por el formulario de contacto
 // Restaurar crea un sitio NUEVO en borrador (nunca pisa el actual): la pantalla lee el .zip y usa las mismas rutas de la API.
+import { logoMarca, LOGO_MARCA } from './marca.js';
 import { HttpError } from '../../lib/http.js';
 import { all } from '../../lib/crud.js';
 import { audit } from '../../lib/audit.js';
@@ -62,6 +63,7 @@ export async function copiaSitio(c, s, archivosDe) {
   // Sitio listo para abrir (el del catálogo funciona sin internet salvo fuentes e íconos; el de marco propio usa los recursos de su dominio)
   for (const [ruta, cont] of Object.entries(archivosDe(s, s.paginas))) F.push({ nombre: `sitio/${ruta}`, datos: cont });
   for (const i of imgs) { const b = bytes(i.data_url); if (b) F.push({ nombre: `sitio/img/${i.nombre}`, datos: b.u }); }
+  if (s.config?.logo === LOGO_MARCA) { const lm = await logoMarca(env, c.businessId), b = lm && bytes(lm.data_url); if (b) F.push({ nombre: `sitio/${LOGO_MARCA}`, datos: b.u }); }   // el logo de Marca
   const entradas = [], blogImgs = [];
   for (const e of ents) {
     const b = bytes(portadas.get(e.id)), portada = b ? `blog/portadas/${e.id}.${EXT[b.mime] || 'img'}` : null;

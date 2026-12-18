@@ -61,7 +61,8 @@ export function normalizarDiseno(entrada = {}, previo = null) {
   for (const [k, lista] of [['dens', C.extras.densidad], ['bot', C.extras.botones], ['menu', C.extras.menu], ['pila', C.extras.pila]]) if (!lista.some((o) => o[0] === aj[k])) throw new HttpError(400, `Ajuste «${k}» no válido: ${lista.map((o) => o[0]).join(', ')}`);
 
   const coloresAjustados = Object.keys(colores).some((k) => colores[k] !== pal[k]) ? { ...colores } : null;
-  return { tipo, estilo: e.id, paleta: pal.id, colores, colores_ajustados: coloresAjustados, par: par.id, fuentes: { h, b, hw }, portada, animaciones, secciones, ajustes: aj };
+  const usa_marca = typeof entrada.usa_marca === 'boolean' ? entrada.usa_marca : !!base?.usa_marca;   // color, letra, logo y tono salen de Marca (marca.js)
+  return { usa_marca, tipo, estilo: e.id, paleta: pal.id, colores, colores_ajustados: coloresAjustados, par: par.id, fuentes: { h, b, hw }, portada, animaciones, secciones, ajustes: aj };
 }
 
 const sombra = (sh) => (sh === 'soft' ? '0 10px 26px rgba(10,20,40,.13)' : sh === 'hard' ? '5px 5px 0 var(--ink)' : sh === 'glow' ? '0 0 0 1px color-mix(in srgb,var(--p) 45%,transparent),0 8px 34px color-mix(in srgb,var(--p) 40%,transparent)' : 'none');

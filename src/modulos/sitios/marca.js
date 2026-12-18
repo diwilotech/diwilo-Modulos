@@ -1,0 +1,41 @@
+// El sitio usa la MARCA del negocio (módulo Marca = fuente única): color principal y acento, letra, logo, tono y lema.
+// Se aplica AL LEER el sitio (vista previa, publicación, exportación, copia y blog vivo) cuando diseno.usa_marca es true:
+// no se copia nada, así que un cambio en Marca se ve en el sitio (el blog al instante; las páginas al volver a publicar).
+// El logo de Marca se sirve como la imagen virtual img/_marca.png (horizontal si existe; si no, el logo de la app).
+import { brandOf, TEMAS } from '../../lib/marca.js';
+
+export const LOGO_MARCA = 'img/_marca.png';
+const GOOGLE = { inter: 'Inter', poppins: 'Poppins', montserrat: 'Montserrat', nunito: 'Nunito', lora: 'Lora', space: 'Space Grotesk', opensans: 'Open Sans' };
+// Tono de Marca → [tono del sitio, trato]
+const TONO = { cercano: ['cercano', 'tu'], formal: ['formal', 'usted'], amable: ['calido', 'tu'], directo: ['directo', 'tu'], divertido: ['juvenil', 'tu'] };
+const obj = (v) => { if (v && typeof v === 'object') return v; try { return JSON.parse(v || '{}') || {}; } catch { return {}; } };
+
+// Lo que el sitio toma de Marca (también lo muestra la pantalla)
+export async function marcaParaSitio(env, businessId) {
+  const b = await brandOf(env, businessId), t = TEMAS[b.color_efectivo] || TEMAS.violeta;
+  const lg = await env.DB.prepare("SELECT (SELECT 1 FROM mc_logos WHERE business_id = ?1 AND tipo = 'horizontal') h, (SELECT logo IS NOT NULL FROM mc_marca WHERE business_id = ?1) a").bind(businessId).first();
+  const [tono, trato] = TONO[b.tono] || TONO.cercano;
+  return { color: b.color_efectivo, color_nombre: t.nombre, p: t.ui, s: t.card[0], fuente: GOOGLE[b.tipografia] || 'Inter', tipografia: b.tipografia,
+    tono, trato, tono_marca: b.tono, lema: b.lema, descripcion: b.descripcion, logo: !!(lg?.h || lg?.a) };
+}
+
+// El sitio con su marca. Respeta la forma de entrada: diseno/config como texto (fila de la BD) o como objeto (sitioCompleto).
+export async function conMarca(env, s) {
+  if (!s) return s;
+  const texto = typeof s.diseno === 'string', d = obj(s.diseno);
+  if (d.usa_marca !== true) return s;
+  const m = await marcaParaSitio(env, s.business_id).catch(() => null);
+  if (!m) return s;
+  const c = obj(s.config);
+  const diseno = { ...d, colores: { ...(d.colores || {}), p: m.p, s: m.s }, fuentes: { ...(d.fuentes || {}), h: m.fuente, b: m.fuente, hw: m.fuente === 'Lora' ? 600 : 700 } };
+  const config = { ...c, ...(m.logo ? { logo: LOGO_MARCA } : {}), brief: { ...(c.brief || {}), tono: m.tono, trato: m.trato } };
+  return { ...s, frase: s.frase || m.lema || '', diseno: texto ? JSON.stringify(diseno) : diseno, config: texto ? JSON.stringify(config) : config, marca: m };
+}
+
+// La imagen del logo de Marca ({ mime, data_url } o null)
+export async function logoMarca(env, businessId) {
+  const r = await env.DB.prepare("SELECT data_url FROM mc_logos WHERE business_id = ? AND tipo = 'horizontal'").bind(businessId).first()
+    || await env.DB.prepare('SELECT logo AS data_url FROM mc_marca WHERE business_id = ? AND logo IS NOT NULL').bind(businessId).first();
+  if (!r?.data_url) return null;
+  return { mime: /^data:([^;,]+)/.exec(r.data_url)?.[1] || 'image/png', data_url: r.data_url };
+}

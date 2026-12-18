@@ -77,7 +77,7 @@ DW.ready.then((me) => {
     ['campanas', 'Campañas', 'bi-megaphone'], ['listas', 'Listas', 'bi-list-ul'], ['herramientas', 'Suscripciones y herramientas', 'bi-plug']];
   let view = (location.hash || '#resumen').slice(1);
   // Las tarjetas y la marca ahora viven en su propia pantalla del menú: los enlaces viejos (#tarjetas, #marca, #kit) llevan allá
-  if (['tarjetas', 'marca', 'kit'].includes(view)) { if (!location.pathname.startsWith('/admin/m/')) { location.replace(`/staff/marca.html#${view}`); return; } view = 'resumen'; }   // el panel de Diwilo tiene sus propias tarjetas
+  if (['tarjetas', 'marca', 'kit'].includes(view)) { if (!location.pathname.startsWith('/admin/m/')) { location.replace(view === 'tarjetas' && (me.modules || []).some((m) => m.id === 'sitios') ? '/staff/sitios.html#tarjetas' : `/staff/marca.html#${view}`); return; } view = 'resumen'; }   // el panel de Diwilo tiene sus propias tarjetas
   if (!VIEWS.some(([k]) => k === view)) view = 'resumen';
   function render() {
     history.replaceState(null, '', `#${view}`);

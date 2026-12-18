@@ -1,5 +1,15 @@
 # Sitios web — cambios
 
+## 1.3.0 — Un sitio por negocio, Marca como fuente única, Blog y Medios en el menú
+- **Un sitio por negocio** (crear otro responde 409). La pantalla abre directo el sitio del negocio; si no tiene, invita a crearlo. Los negocios que ya tenían varios los siguen viendo en lista.
+- **Diwilo ve todos los sitios**: `GET /api/sitios/todos` (solo `diwilo:diwilo`) con negocio, estado y contenido; «Abrir» entra al sitio en la organización del negocio (`/admin/m/sitios?org=…`).
+- **Marca es la fuente única** (`marca.js`): con `diseno.usa_marca` (por defecto en los sitios nuevos) el color principal y el acento, la letra, el logo (imagen virtual `img/_marca.png`: el horizontal o el de la app) y el tono/trato salen de Marca AL LEER el sitio (vista previa, publicación, exportación, copia y blog vivo). Del sitio quedan el fondo y el texto. Se puede apagar («colores y letra propios»).
+- **Blog y Medios** son módulos aparte (`blog`, `medios`) con su entrada en el menú (orden 72 y 73, entre Marketing y Marca); usan esta misma pantalla y la API del sitio. Dependen de `sitios`.
+- **Tarjetas de presentación** pasan a una pestaña de Sitio web (el editor sigue en `marca.js`, expuesto como `DwTarjetas`).
+- Pestañas del editor en píldoras con ícono, como Marca.
+- Restaurar una copia: si el negocio ya tiene sitio, la copia lo REEMPLAZA (diseño, configuración, páginas, fotos y entradas; borra las páginas que no estén en la copia); si no, lo crea.
+- Nombre en el menú: «Sitio web».
+
 ## 1.2.0 — Formulario, SEO, redirecciones, idiomas, avisos, medios, «me gusta», suscripciones y copia de seguridad
 - **Formulario de contacto propio** (`formulario.js`, `sw_mensajes`): la sección «contacto» envía a `_f` (campo trampa, tope por hora, aceptación de la política si hay enlace). Se guarda el mensaje y, si el negocio usa Marketing, llega como lead (origen «Sitio web · …», etiqueta `sitio-web` o la de `config.formulario.etiqueta`). `GET /sitios/:id/mensajes`.
 - **SEO por sitio** (`config.seo`, `extras.js`): canónica, Open Graph y tarjeta de X, ícono, verificación de Google, `noindex`, datos estructurados (Organization/LocalBusiness…) en el inicio, `robots.txt` y `sitemap.xml` vivos (con el blog). `GET /sitios/:id/seo` = revisión con puntaje.

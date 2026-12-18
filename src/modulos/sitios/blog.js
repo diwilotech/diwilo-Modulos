@@ -16,6 +16,7 @@ import { audit } from '../../lib/audit.js';
 import { renderMarkdown, plainText, slugify } from './md.js';
 import { esc, renderMarco, siteCss } from './render.js';
 import { fontsUrl, estiloDe } from './diseno.js';
+import { conMarca } from './marca.js';
 import { avisosHtml, AVISOS_CSS, AVISOS_JS, hayAvisos, textos, idiomasDe } from './extras.js';
 import { suscribir, darDeBaja, avisarSuscriptores, emailOk, cuantos } from '../marketing/suscripciones.js';
 
@@ -455,7 +456,7 @@ export async function blogPublico(env, s, ruta, { base = '/', host = '', query =
 
 // Vista previa de una entrada desde el panel (incluye borradores; imágenes por la API para que se vean en cualquier app)
 async function vistaEntrada(c, id, eid) {
-  const s = await one(c.env, 'SELECT * FROM sw_sitios WHERE id = ? AND business_id = ?', idOf(id), c.businessId);
+  const s = await conMarca(c.env, await one(c.env, 'SELECT * FROM sw_sitios WHERE id = ? AND business_id = ?', idOf(id), c.businessId));
   if (!s) throw new HttpError(404, 'Ese sitio no existe');
   const p = await one(c.env, 'SELECT slug FROM sw_entradas WHERE id = ? AND site_id = ? AND business_id = ?', idOf(eid), s.id, c.businessId);
   if (!p) throw new HttpError(404, 'Esa entrada no existe');

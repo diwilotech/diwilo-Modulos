@@ -1,0 +1,16 @@
+{
+  "id": "medios",
+  "nombre": "Medios",
+  "version": "1.0.0",
+  "descripcion": "Biblioteca de medios del negocio: las fotos del sitio web y del blog en un solo lugar, con su texto alternativo y dónde se usa cada una. Usa el sitio web del negocio (módulo Sitio web).",
+  "icono": "bi-images",
+  "menu": { "ruta": "/staff/medios.html", "orden": 73 },
+  "permisos": { "ver": "staff", "configurar": "admin" },
+  "widgets": [],
+  "ia": [],
+  "tablas": [],
+  "rutas_publicas": [],
+  "depende_de": ["sitios"],
+  "pagina": "/m/medios.js",
+  "central": true
+}

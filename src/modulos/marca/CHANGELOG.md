@@ -1,5 +1,10 @@
 # Marca e IA — cambios
 
+## 2.8.0 · 2026-12-18 — Las tarjetas pasan a Sitio web
+- Si el negocio tiene Sitio web, la pestaña «Tarjetas» sale de Marca y vive en Sitio web (el mismo editor: `window.DwTarjetas.montar`). Sin Sitio web sigue aquí.
+- Marca es la fuente única del sitio: su color, letra, logo y tono se usan en el sitio web del negocio.
+- En el menú queda junto a Marketing, Sitio web, Blog y Medios (orden 74).
+
 ## 2.7.1 · 2026-11-24 — Vuelven las listas del resumen
 - Debajo de la portada regresan «Qué le falta a tu marca» (con su avance) y «Tarjetas más vistas».
 

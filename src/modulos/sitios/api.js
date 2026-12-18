@@ -32,6 +32,7 @@ import { seoOk, avisosOk, redireccionesOk, formularioOk, idiomasOk, traducciones
 import { recibirFormulario, rutasFormulario } from './formulario.js';
 import { copiaSitio } from './copia.js';
 import { rutasDominios, quitarDominio } from './dominios.js';
+import { conMarca, logoMarca, LOGO_MARCA } from './marca.js';
 
 const MOD = 'sitios', B = '/api/sitios', DIWILO = 'diwilo:diwilo';   // la organización de Diwilo puede usar HTML propio (marco y secciones html)
 const SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/, RESERVADOS = ['admin', 'api', 'm', 'c', 'l', 'chat', 'v1', 'wa', 'validar', 'staff', 'login', 's'];
@@ -82,8 +83,10 @@ export const ENTITIES = {
   sitios: { table: 'sw_sitios', label: 'el sitio', title: 'name', search: ['name', 'slug', 'frase'], order: "CASE status WHEN 'publicado' THEN 0 WHEN 'borrador' THEN 1 ELSE 2 END, id DESC",
     fields: { name: 'text!', slug: 'text', tipo: 'text', frase: 'text' },   // el dominio se cambia en /dominio (conecta con Cloudflare)
     async beforeCreate(c, row, body) {
+      // Un negocio = un sitio web (con su blog). Diwilo ve y edita los de todos desde su panel (GET /todos).
+      if (await one(c.env, 'SELECT 1 FROM sw_sitios WHERE business_id = ?', c.businessId)) throw new HttpError(409, 'Este negocio ya tiene su sitio web: cada negocio tiene uno solo (ábrelo y edítalo)');
       row.app = c.app; row.slug = slugOk(row.slug || row.name); await slugLibre(c, row.slug);
-      const d = normalizarDiseno({ ...body, tipo: typeof body.tipo === 'string' ? body.tipo : undefined });
+      const d = normalizarDiseno({ ...body, tipo: typeof body.tipo === 'string' ? body.tipo : undefined, usa_marca: body.usa_marca !== false });
       row.tipo = d.tipo; row.diseno = JSON.stringify(d);
       row.config = JSON.stringify(configOk(body.config || {}, { confianza: c.businessId === DIWILO }));
     },
@@ -115,7 +118,7 @@ export async function sitioCompleto(c, id) {
   const s = await api.get(c, 'sitios', id);
   const paginas = (await all(c.env, 'SELECT * FROM sw_paginas WHERE site_id = ? AND business_id = ? ORDER BY orden, id', s.id, c.businessId)).map((p) => ({ ...p, secciones: parse(p.secciones, []), traducciones: parse(p.traducciones, null) }));
   const alts = Object.fromEntries((await all(c.env, "SELECT nombre, alt FROM sw_imagenes WHERE site_id = ? AND business_id = ? AND alt IS NOT NULL AND alt <> ''", s.id, c.businessId)).map((i) => [`img/${i.nombre}`, i.alt]));
-  return { ...s, diseno: parse(s.diseno, {}), config: parse(s.config, {}), paginas, alts };
+  return conMarca(c.env, { ...s, diseno: parse(s.diseno, {}), config: parse(s.config, {}), paginas, alts });
 }
 const idOf = (c) => { const n = Number(c.params.id); if (!Number.isInteger(n) || n <= 0) throw new HttpError(400, 'Id no válido'); return n; };
 
@@ -216,6 +219,7 @@ export async function exportar(c, id) {
   if (!s.paginas.length) throw new HttpError(404, 'El sitio aún no tiene páginas');
   const files = archivosDe(s, s.paginas);
   for (const i of await all(c.env, 'SELECT nombre, data_url FROM sw_imagenes WHERE site_id = ? AND business_id = ? ORDER BY nombre', id, c.businessId)) files[`img/${i.nombre}`] = i.data_url;   // imágenes como data URL
+  if (s.config.logo === LOGO_MARCA) { const lm = await logoMarca(c.env, c.businessId); if (lm) files[LOGO_MARCA] = lm.data_url; }   // el logo de Marca
   return files;
 }
 export async function publicar(c, id, nota) {
@@ -345,8 +349,9 @@ export async function servirDominio(env, host, ruta = '', opciones = {}) {
   return entregar(env, s, ruta, { ...opciones, base: '/', host: h });
 }
 const noEncontrado = () => ({ status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' }, body: 'No encontrado' });
-async function entregar(env, s, ruta, { method = 'GET', body = '', query = '', accept = '', ua = '', base = '/', host = '' } = {}) {
-  if (!s) return noEncontrado();
+async function entregar(env, s0, ruta, { method = 'GET', body = '', query = '', accept = '', ua = '', base = '/', host = '' } = {}) {
+  if (!s0) return noEncontrado();
+  const s = await conMarca(env, s0);   // si el sitio usa la marca: color, letra, logo y tono de Marca (el blog vivo los toma al instante)
   const r0 = String(ruta || '').replace(/^\/+/, '');
   // Medidor y formulario (también desde las carpetas de idiomas: en/_e, en/_f)
   if (/(^|\/)_e$/.test(r0)) return method === 'POST' ? registrarEventos(env, s, body) : noEncontrado();
@@ -359,6 +364,7 @@ async function entregar(env, s, ruta, { method = 'GET', body = '', query = '', a
   if (blog) return blog;
   if (method !== 'GET') return noEncontrado();
   const r = r0.replace(/\/+$/, '') || 'index.html';
+  if (r === LOGO_MARCA) { const lm = await logoMarca(env, s.business_id); return lm ? { status: 200, headers: { ...cabImg(lm.mime), 'cache-control': 'public, max-age=300' }, body: aBytes(lm.data_url) } : noEncontrado(); }
   if (r.startsWith('img/')) {
     const im = await env.DB.prepare('SELECT mime, data_url FROM sw_imagenes WHERE site_id = ? AND nombre = ?').bind(s.id, r.slice(4)).first();
     return im ? { status: 200, headers: { ...cabImg(im.mime), 'cache-control': 'public, max-age=300' }, body: aBytes(im.data_url) } : noEncontrado();
@@ -390,6 +396,14 @@ export function routes(r) {
   rutasBlog(r);
   rutasDominios(r);
   rutasFormulario(r, B, MOD);
+  // El panel de Diwilo ve los sitios de TODOS los negocios y los abre en su organización (org = la de /admin/m/sitios?org=…)
+  r.get(`${B}/todos`, `tenant:${MOD}`, async (c) => {
+    if (c.businessId !== DIWILO) throw new HttpError(403, 'Solo el panel de Diwilo ve los sitios de todos los negocios');
+    const rows = await all(c.env, `SELECT s.id, s.business_id, s.app, s.name, s.slug, s.status, s.dominio, s.version, s.updated_at, o.name negocio,
+      (SELECT COUNT(*) FROM sw_paginas p WHERE p.site_id = s.id) paginas, (SELECT COUNT(*) FROM sw_entradas e WHERE e.site_id = s.id) entradas
+      FROM sw_sitios s LEFT JOIN orgs o ON o.id = s.business_id ORDER BY s.business_id = ? DESC, s.updated_at DESC LIMIT 1000`, DIWILO);
+    return json({ rows: rows.map((x) => ({ ...x, org: x.business_id === DIWILO ? 'diwilo' : `${String(x.app).replace(/^cd/, '')}:${String(x.business_id).split(':').slice(1).join(':')}` })) });
+  });
   r.get(`${B}/sitios/:id/seo`, `tenant:${MOD}`, async (c) => {
     const s = await sitioCompleto(c, idOf(c));
     const ents = await all(c.env, 'SELECT title, excerpt, seo_desc, status, cover_data IS NOT NULL has_cover FROM sw_entradas WHERE site_id = ? AND business_id = ?', s.id, c.businessId);
@@ -419,7 +433,7 @@ export function routes(r) {
   r.delete(`${B}/sitios/:id/imagenes/:nombre`, `manager:${MOD}`, async (c) => json(await borrarImagen(c, idOf(c), c.params.nombre)));
   r.get(`${B}/sitios/:id/img/:nombre`, `tenant:${MOD}`, async (c) => {
     await api.get(c, 'sitios', idOf(c));
-    const im = await one(c.env, 'SELECT mime, data_url FROM sw_imagenes WHERE site_id = ? AND business_id = ? AND nombre = ?', idOf(c), c.businessId, c.params.nombre);
+    const im = `img/${c.params.nombre}` === LOGO_MARCA ? await logoMarca(c.env, c.businessId) : await one(c.env, 'SELECT mime, data_url FROM sw_imagenes WHERE site_id = ? AND business_id = ? AND nombre = ?', idOf(c), c.businessId, c.params.nombre);
     if (!im) throw new HttpError(404, 'Esa imagen no existe');
     return new Response(aBytes(im.data_url), { headers: { ...cabImg(im.mime), 'cache-control': 'private, max-age=60' } });
   });

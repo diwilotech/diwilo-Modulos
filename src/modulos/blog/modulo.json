@@ -1,0 +1,16 @@
+{
+  "id": "blog",
+  "nombre": "Blog",
+  "version": "1.0.0",
+  "descripcion": "El blog del sitio web del negocio en su propia entrada del menú: entradas en Markdown con portada, categorías, programadas, lecturas, «me gusta» y suscriptores (que quedan en Marketing). Usa el sitio web del negocio (módulo Sitio web).",
+  "icono": "bi-journal-text",
+  "menu": { "ruta": "/staff/blog.html", "orden": 72 },
+  "permisos": { "ver": "staff", "configurar": "admin" },
+  "widgets": [],
+  "ia": [],
+  "tablas": [],
+  "rutas_publicas": [],
+  "depende_de": ["sitios"],
+  "pagina": "/m/blog.js",
+  "central": true
+}

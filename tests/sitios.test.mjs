@@ -21,6 +21,22 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   const det = (await A.app(`${S}/${id}`)).data;
   check('Sitios: el diseño queda completo (colores, fuentes, portada)', det.status === 'borrador' && det.slug === 'club-demo' && /^#[0-9a-f]{6}$/i.test(det.diseno.colores?.p) && det.diseno.fuentes?.h && det.diseno.portada, JSON.stringify(det.diseno).slice(0, 250));
   check('Sitios: la dirección es única en la app', (await A.app(S, { method: 'POST', body: { name: 'Otro', slug: 'club-demo' } })).status === 409);
+  const seg = await A.app(S, { method: 'POST', body: { name: 'Segundo sitio', slug: 'segundo-sitio' } });
+  check('Sitios: cada negocio tiene un solo sitio web', seg.status === 409 && /uno solo/.test(seg.data.error || ''), JSON.stringify(seg.data));
+  check('Sitios: solo el panel de Diwilo ve los sitios de todos los negocios', (await A.app(`${P}/todos`)).status === 403);
+  // Marca es la fuente única: el sitio nuevo toma color, letra, logo y tono de Marca al leerlo
+  check('Sitios: el sitio nuevo usa la marca (color y letra de Marca)', det.diseno.usa_marca === true && det.marca?.fuente === 'Inter' && det.diseno.colores.p === det.marca.p && det.diseno.fuentes.h === 'Inter', JSON.stringify({ d: det.diseno, m: det.marca }).slice(0, 300));
+  check('Sitios: cambiar Marca cambia el sitio', (await A.app('/api/marca', { method: 'PUT', body: { color: 'verde', tipografia: 'lora', tono: 'formal' } })).status === 200);
+  const dm2 = (await A.app(`${S}/${id}`)).data;
+  check('Sitios: el sitio toma el color, la letra y el tono nuevos de Marca', dm2.diseno.colores.p === '#15803d' && dm2.diseno.fuentes.h === 'Lora' && dm2.config.brief?.tono === 'formal' && dm2.config.brief?.trato === 'usted', JSON.stringify([dm2.diseno.colores, dm2.diseno.fuentes, dm2.config.brief]));
+  const PNGm = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  await A.app('/api/marca/logo', { method: 'PUT', body: { dataUrl: PNGm } });
+  const dm3 = (await A.app(`${S}/${id}`)).data, lgm = await A.app(`${S}/${id}/img/_marca.png`);
+  check('Sitios: el logo del sitio es el de Marca', dm3.config.logo === 'img/_marca.png' && dm3.marca.logo === true && lgm.status === 200, JSON.stringify(dm3.config).slice(0, 200));
+  const pr0 = await A.app(`${S}/${id}/diseno`, { method: 'PUT', body: { usa_marca: false } });
+  const dm4 = (await A.app(`${S}/${id}`)).data;
+  check('Sitios: se puede apagar «usar la marca» y vuelve a sus colores propios', pr0.status === 200 && dm4.diseno.usa_marca === false && !dm4.marca && dm4.diseno.fuentes.h !== 'Lora', JSON.stringify(dm4.diseno.fuentes));
+  await A.app(`${S}/${id}/diseno`, { method: 'PUT', body: { usa_marca: true } });
 
   // Vista previa sin páginas
   check('Sitios: sin páginas no hay vista previa', (await A.app(`${S}/${id}/vista`)).status === 404);
@@ -52,7 +68,7 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   check('Sitios: la segunda página tiene su vista y la inexistente da 404', (await A.app(`${S}/${id}/vista?pagina=nosotros`)).status === 200 && (await A.app(`${S}/${id}/vista?pagina=nada`)).status === 404);
 
   // Cambiar el diseño: solo lo que se pide
-  const antes = det.diseno;
+  const antes = (await A.app(`${S}/${id}/diseno`, { method: 'PUT', body: { usa_marca: false } })).data.diseno;   // colores propios (sin la marca)
   const cd = await A.app(`${S}/${id}/diseno`, { method: 'PUT', body: { colores: { p: '#112233' } } });
   check('Sitios: cambiar un color no toca lo demás', cd.status === 200 && cd.data.diseno.colores.p === '#112233' && cd.data.diseno.estilo === antes.estilo && cd.data.diseno.fuentes.h === antes.fuentes.h, JSON.stringify(cd.data).slice(0, 250));
   const aj = await A.app(`${S}/${id}/diseno`, { method: 'PUT', body: { ajustes: { densidad: 'airy' }, fuentes: { h: 'Lora', b: 'Inter' } } });
@@ -84,7 +100,8 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   check('Sitios: se borra una página', (await A.app(`${S}/${id}/paginas/nosotros`, { method: 'DELETE' })).status === 200 && (await A.app(`${S}/${id}/detalle`)).data.paginas.length === 1);
 
   // IA (MCP)
-  const tk = (await A.app('/api/ia/tokens', { method: 'POST', body: { name: 'Prueba sitios' } })).data.token;
+  const I = await newBusiness('Sitios IA', { login: true });   // otro negocio: cada negocio tiene un solo sitio
+  const tk = (await I.app('/api/ia/tokens', { method: 'POST', body: { name: 'Prueba sitios' } })).data.token;
   const T = async (name, args) => (await mcp(tk, { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } })).data.result;
   const cd2 = await T('sitios_catalogo_diseno', {});
   check('Sitios IA: consulta el catálogo de diseño', cd2?.structuredContent?.estilos >= 40, JSON.stringify(cd2).slice(0, 200));
@@ -99,7 +116,7 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   check('Sitios IA: una sección inválida da error claro', mal2?.isError === true);
   const pb = await T('sitios_publicar', { id: nid });
   check('Sitios IA: publica con permiso de propietario', !pb?.isError && pb.structuredContent.version === 1, JSON.stringify(pb).slice(0, 200));
-  check('Sitios IA: el sitio de la IA es de su negocio', (await A.app(`${S}/${nid}`)).status === 200 && (await B.app(`${S}/${nid}`)).status === 404);
+  check('Sitios IA: el sitio de la IA es de su negocio', (await I.app(`${S}/${nid}`)).status === 200 && (await A.app(`${S}/${nid}`)).status === 404);
   check('Sitios IA: la guía de MCP del módulo existe', (await A.app(`${P}/mcp`)).data.flujos?.some((f) => f.id === 'crear_sitio'));
 
   // Blog del sitio (1.1)
@@ -189,5 +206,5 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   await diwilo('PUT', `/businesses/${A.id}/modules`, { modules: [{ modulo: 'sitios', activo: false }] });
   check('Sitios: módulo inactivo responde 403', (await A.app(S)).status === 403);
   await diwilo('PUT', `/businesses/${A.id}/modules`, { modules: [] });
-  check('Sitios: al reactivarlo los datos siguen ahí', (await A.app(S)).data.rows.length >= 2);
+  check('Sitios: al reactivarlo los datos siguen ahí', (await A.app(S)).data.rows.length === 1);
 }

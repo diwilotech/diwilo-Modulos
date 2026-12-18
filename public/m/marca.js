@@ -464,7 +464,7 @@ DW.ready.then((me) => {
     const [g, lg, ks] = await Promise.all([api(B).catch(() => null), api(`${B}/logos`).catch(() => ({ logos: [] })), api(`${MK}/cards`).catch(() => ({ rows: [] }))]);
     if (!g) { h.innerHTML = '<p class="text-danger">No se pudo leer la marca.</p>'; return; }
     const m = g.marca || {}, logos = lg.logos || lg.rows || [], temas = g.opciones?.temas || [], tarjetas = ks.rows || [];
-    const pasos = [['Logo', !!(g.negocio?.logo || logos.length), 'Súbelo en «Logos»'], ['Lema o descripción', !!(m.lema || m.descripcion), 'Cuéntalo en «Identidad»'], ['Tono de voz', !!m.tono, 'Elígelo en «Identidad»'], ['Tema de color', !!m.tema_app, 'Escógelo en «Color y letra»'], ['Plantillas de mensajes', (g.plantillas?.rows?.length || g.plantillas?.length || 0) > 0, 'Créalas para tus mensajes'], ['Tarjeta de presentación', tarjetas.length > 0, 'Crea una en «Tarjetas»']];
+    const pasos = [['Logo', !!(g.negocio?.logo || logos.length), 'Súbelo en «Logos»'], ['Lema o descripción', !!(m.lema || m.descripcion), 'Cuéntalo en «Identidad»'], ['Tono de voz', !!m.tono, 'Elígelo en «Identidad»'], ['Tema de color', !!m.tema_app, 'Escógelo en «Color y letra»'], ['Plantillas de mensajes', (g.plantillas?.rows?.length || g.plantillas?.length || 0) > 0, 'Créalas para tus mensajes'], ['Tarjeta de presentación', tarjetas.length > 0, TARJETAS_EN_SITIO ? 'Crea una en «Sitio web → Tarjetas»' : 'Crea una en «Tarjetas»']];
     const hechos = pasos.filter((p) => p[1]).length;
     const P = (temas.find((t) => t.id === m.color_efectivo) || temas.find((t) => t.id === me.settings?.tema) || temas[0] || {}).paleta || { 50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 700: '#4338ca', 800: '#3730a3' };
     const por = Object.fromEntries(logos.map((l) => [l.tipo, l.data_url])), appLogo = me.settings?.logo || g.negocio?.logo || por.app || null;
@@ -497,9 +497,13 @@ DW.ready.then((me) => {
 
   /* ---------- Pantalla ---------- */
   let host = null, tabAct = 'marca', editarPend = null, irAEditar = () => {};
+  const EN_ADMIN = location.pathname.startsWith('/admin/m/'), TARJETAS_EN_SITIO = (me.modules || []).some((m) => m.id === 'sitios');
+  // Sitio web monta aquí mismo las tarjetas (carga este archivo y llama a DwTarjetas.montar)
+  window.DwTarjetas = { montar: (h, o = {}) => cards(h, o) };
   function pagina() {
     const seg = $('[data-seg]'), view = $('[data-view]'), ext = window.DwMarcaTabs || [];
-    const items = [['resumen', 'Resumen', 'bi-speedometer2'], ['identidad', 'Identidad', 'bi-card-text'], ...ext.map((e) => [e.id, e.label, e.icon || 'bi-grid']), ['marca', 'Color y letra', 'bi-palette'], ['tarjetas', 'Tarjetas', 'bi-person-vcard'], ['kit', 'Usar en otros lados', 'bi-box-arrow-up-right']];
+    // Las tarjetas de presentación viven en Sitio web cuando el negocio lo tiene (aquí siguen si no)
+    const items = [['resumen', 'Resumen', 'bi-speedometer2'], ['identidad', 'Identidad', 'bi-card-text'], ...ext.map((e) => [e.id, e.label, e.icon || 'bi-grid']), ['marca', 'Color y letra', 'bi-palette'], ...(TARJETAS_EN_SITIO ? [] : [['tarjetas', 'Tarjetas', 'bi-person-vcard']]), ['kit', 'Usar en otros lados', 'bi-box-arrow-up-right']];
     const ok = items.map((x) => x[0]);
     let cur = ok.includes(location.hash.slice(1)) ? location.hash.slice(1) : ok[0];
     const go = async (k) => {
@@ -514,7 +518,7 @@ DW.ready.then((me) => {
       } catch (x) { h.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; }
     };
     seg.hidden = false; segBtn(seg, items, go, cur);
-    irAEditar = (id) => { editarPend = id; $$('.btn', seg).forEach((b) => b.classList.toggle('active', b.dataset.k === 'tarjetas')); go('tarjetas'); };
+    irAEditar = (id) => { if (TARJETAS_EN_SITIO) { (window.top || window).location.href = EN_ADMIN ? '/admin#sitios' : '/staff/sitios.html#tarjetas'; return; } editarPend = id; $$('.btn', seg).forEach((b) => b.classList.toggle('active', b.dataset.k === 'tarjetas')); go('tarjetas'); };
     go(cur);
   }
 
