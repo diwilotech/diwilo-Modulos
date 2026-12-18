@@ -236,7 +236,7 @@ export function renderMarco(sitio, { titulo, desc = '', ruta = '/', cuerpo = '',
   const sec = ruta === '/' ? '/' : `/${ruta.split('/')[1]}`;
   let cab = String(m.cabecera || '').replace(/ aria-current="page"/g, '').replace(`class="nav__link" href="${sec}"`, `class="nav__link" href="${sec}" aria-current="page"`);
   // Sitio por partes: el enlace del menú a la página actual (href="__BASE__<página>") queda marcado
-  if (sitio.config.partes) cab = cab.replaceAll(`href="__BASE__${sec.slice(1)}"`, `href="__BASE__${sec.slice(1)}" aria-current="page"`);
+  if (sitio.config.partes) { const pg = /(^|\/)blog(\/|$)/.test(ruta) ? 'blog' : sec.slice(1); cab = cab.replaceAll(`href="__BASE__${pg}"`, `href="__BASE__${pg}" aria-current="page"`); }
   const pie = String(m.pie || '');
   return head + cab + cuerpo + (extra ? pie.replace('</body>', `${extra}\n</body>`) : pie);
 }

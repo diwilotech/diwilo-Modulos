@@ -4,7 +4,7 @@
 - Botones flotantes como **lista** en Avisos (agregar, ordenar, quitar; tipos: WhatsApp, Maps, Waze, Instagram, Facebook, TikTok, llamar, correo u otro enlace). El «Botón de WhatsApp» aparte entra a la lista. La IA los crea y ordena (`avisos.flotantes` en `sitios.config`).
 - El estilo base de flotantes e idioma solo va cuando el CSS del sitio no les da forma (`dw-flot--auto`, `dw-idioma--auto`); antes chocaba con el del sitio (botones estirados, idioma a lo ancho).
 - Botón de idiomas: colores opcionales (`fondo`, `texto`, `resalte`).
-- Sitio por partes: el enlace del menú a la página actual sale con `aria-current="page"`.
+- Sitio por partes: el enlace del menú a la página actual sale con `aria-current="page"` (también en el blog).
 
 ## 1.9.0 — 2026-12-18
 - **Sitio por partes** (`partes.js`): `config.partes` = encabezado, pie, estilo (css), JS del sitio y head, más `envoltura` y `clases` por página; cada página es una lista de **contenedores** (`tipo: 'contenedor'`, franjas de HTML con las clases del sitio). Encabezado, pie y contenedores se guardan SIN código (se quitan `<script>`, `on…=`, `javascript:` e iframes que no sean mapas o videos); el JS va una sola vez y corre al cargar la página. Al guardar las partes se arma el marco solo (publicación, blog y aislamiento siguen igual).
