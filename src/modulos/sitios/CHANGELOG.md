@@ -1,5 +1,8 @@
 # Sitios web — cambios
 
+## 1.11.2 — 2026-12-18
+- Blog de un sitio hecho a mano: portada propia arriba de la lista (`config.blog.portada_html`, HTML sin código, `__BASE__` = raíz).
+
 ## 1.11.1 — 2026-12-18
 - Blog de los sitios hechos a mano: toma fondo, texto y acentos de Marca → Color y letra (`marcaBlog`), y sus márgenes funcionan también con `partes.prefijo` (`cssPrefijo`). El filtro de categorías solo sale si hay más de una.
 

@@ -18,6 +18,7 @@ import { esc, renderMarco, siteCss } from './render.js';
 import { fontsUrl, estiloDe } from './diseno.js';
 import { conMarca } from './marca.js';
 import { vistaPanel, DIWILO } from './aislado.js';
+import { limpiarHtml } from './partes.js';
 import { conPrefijo, cssPrefijo } from './kit.js';
 import { avisosHtml, AVISOS_CSS, AVISOS_JS, hayAvisos, textos, idiomasDe } from './extras.js';
 import { suscribir, darDeBaja, avisarSuscriptores, emailOk, cuantos } from '../marketing/suscripciones.js';
@@ -164,7 +165,7 @@ export function documento(X, { titulo, desc, ruta, cuerpo, headExtra = '', ogImg
   const { s, config, marco, base } = X, I = idiomasDe(config), t = textos(I.principal);
   const avisos = hayAvisos(config) ? avisosHtml(config, { t, pagina: 'blog' }) : '';
   // Marco de un negocio (no diwilo.com, que trae su propio CSS del blog): el CSS del blog del módulo y los íconos, con los colores del sitio (--p, --ink…)
-  const propio = marco && s.business_id !== DIWILO ? `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/light/style.css"><style>${cssPrefijo(BLOG_CSS, config.partes?.prefijo)}${marcaBlog(s)}</style>` : '';
+  const propio = marco && s.business_id !== DIWILO ? `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/light/style.css"><style>${cssPrefijo(BLOG_CSS + marcaBlog(s), config.partes?.prefijo)}</style>` : '';
   if (marco) return renderMarco({ ...s, config }, { titulo, desc, ruta, cuerpo: conPrefijo(cuerpo, config.partes?.prefijo), headExtra: `${headExtra}${propio}<style>${MARCO_CSS}${avisos ? AVISOS_CSS : ''}</style>`, ogImg, ogType,
     extra: `<script src="${esc(base)}blog/blog.js" defer></script>${avisos ? `\n${avisos}\n<script>${AVISOS_JS}</script>` : ''}` });
   const d = parse(s.diseno, {}), e = (d.colores && estiloDe(d)) || { tx: 'none', al: 'left' };
@@ -263,11 +264,16 @@ async function indice(X, q0, comoMd) {
   const pages = Math.ceil(Math.max(0, n - extra) / per) || 1;
   const qs = (p) => X.url(`?${new URLSearchParams({ ...(cat && { cat }), ...(q && { q }), ...(p > 1 && { p }) })}`).replace(/\?$/, '');
   const heading = q ? `Resultados para “${esc(q)}”` : cat ? esc(cat) : esc(T(X.b.encabezado, 140) || nombreBlog(X));
+  // Portada propia del sitio hecho a mano (config.blog.portada_html; __BASE__ = raíz del sitio): encima de la lista, solo al entrar al blog
+  const top = X.marco && X.b.portada_html && pg === 1 && !q && !cat ? limpiarHtml(X.b.portada_html) : '';
+  const pager = pages > 1 ? `<nav class="blog-pager" aria-label="Páginas">${pg > 1 ? `<a class="btn btn--sm" href="${qs(pg - 1)}">${X.ic('arrow-left')}Anteriores</a>` : '<span></span>'}
+          <span class="muted">Página ${pg} de ${pages}</span>${pg < pages ? `<a class="btn btn--sm" href="${qs(pg + 1)}">Siguientes${X.ic('arrow-right')}</a>` : '<span></span>'}</nav>` : '';
   const cuerpo = `
-  <main id="main" class="blog">
-    <section class="container blog-hero">
-      <p class="eyebrow hero-in">${esc(nombreBlog(X))}</p>
-      <h1 class="h1 h1--sm"${q || cat ? '' : ' data-split'}>${heading}</h1>
+  <main id="main" class="${top ? 'blog pg-blog" style="padding-top:0' : 'blog'}">
+    ${top}
+    <section class="container blog-hero" id="articulos">
+      <p class="eyebrow hero-in">${top ? 'Artículos' : esc(nombreBlog(X))}</p>
+      <h${top ? 2 : 1} class="h1 h1--sm"${q || cat ? '' : ' data-split'}>${heading}</h${top ? 2 : 1}>
       ${X.b.intro ? `<p class="lead hero-in" style="--d:500">${esc(T(X.b.intro, 400))}</p>` : ''}
       <form class="blog-search hero-in" style="--d:650" action="${X.url()}" role="search">${X.ic('magnifying-glass')}
         <input class="input" type="search" name="q" value="${esc(q)}" placeholder="Buscar artículos…" aria-label="Buscar artículos">${cat ? `<input type="hidden" name="cat" value="${esc(cat)}">` : ''}
@@ -280,8 +286,7 @@ async function indice(X, q0, comoMd) {
         ${featured ? `<div data-reveal>${card(X, featured, true)}</div>` : ''}
         ${rest.length ? `<div class="post-grid" data-stagger="90">${rest.map((p) => card(X, p)).join('')}</div>`
           : !featured ? `<div class="blog-empty card">${X.ic('notebook')}<p>${q || cat ? 'No encontramos artículos con ese filtro.' : 'Muy pronto publicaremos los primeros artículos.'}</p>${q || cat ? `<a class="btn btn--sm" href="${X.url()}">Ver todos</a>` : ''}</div>` : ''}
-        ${pages > 1 ? `<nav class="blog-pager" aria-label="Páginas">${pg > 1 ? `<a class="btn btn--sm" href="${qs(pg - 1)}">${X.ic('arrow-left')}Anteriores</a>` : '<span></span>'}
-          <span class="muted">Página ${pg} de ${pages}</span>${pg < pages ? `<a class="btn btn--sm" href="${qs(pg + 1)}">Siguientes${X.ic('arrow-right')}</a>` : '<span></span>'}</nav>` : ''}
+        ${pager}
       </div>
       <aside class="blog-side" aria-label="Sugerencias">${miniList(X, side.popular, 'Más leídos', 'fire')}${suscripcion(X)}${categoriesBox(X, side.cats, cat)}${lateral(X)}</aside>
     </section>

@@ -72,7 +72,7 @@ export function configOk(x = {}, { confianza = false } = {}) {
     o.blog = { activo: !!b.activo, titulo: T(b.titulo, 80), encabezado: T(b.encabezado, 140), intro: T(b.intro, 400), por_pagina: Math.min(24, Math.max(3, Number(b.por_pagina) || 9)), seo_title: T(b.seo_title, 140), seo_desc: T(b.seo_desc, 300),
       suscripcion: b.suscripcion !== false, suscripcion_titulo: T(b.suscripcion_titulo, 80), avisar: b.avisar !== false,
       ...(a ? { autor: { nombre: T(a.nombre, 80), foto: img(a.foto) ? T(a.foto, 500) : '', bio: T(a.bio, 300) } } : {}) };
-    if (confianza) for (const k of ['lateral_html', 'cierre_html']) if (typeof b[k] === 'string') o.blog[k] = b[k].slice(0, 20000);
+    if (confianza) for (const k of ['lateral_html', 'cierre_html', 'portada_html']) if (typeof b[k] === 'string') o.blog[k] = b[k].slice(0, 20000);
   }
   // Complementos (extras.js): SEO, avisos y cookies, redirecciones, formulario, idiomas y textos traducidos
   for (const [k, f] of [['seo', seoOk], ['avisos', avisosOk], ['redirecciones', redireccionesOk], ['formulario', formularioOk], ['idiomas', idiomasOk], ['traducciones', traduccionesOk]]) if (x[k] !== undefined) { const v = f(x[k]); if (v !== undefined) o[k] = v; }
