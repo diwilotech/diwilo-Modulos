@@ -31,12 +31,12 @@
     for (const n of NOMBRES) if (v[n]) root.style.setProperty(n, v[n]); else root.style.removeProperty(n);
     const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = modo === 'dark' ? BARRA : '#ffffff';
   }
-  // Modo claro u oscuro: el del navegador, y cambia con él. Tocar el botón deja fijo el que escogió la persona (dw_modo_mio, solo en
-  // su navegador); si vuelve a escoger el mismo del navegador, lo sigue otra vez.
+  // Modo claro u oscuro: por defecto el del navegador («auto»), y cambia con él. El sol o la luna dejan fijo el que escogió la persona
+  // (dw_modo_mio, solo en su navegador); el botón del medio vuelve a seguir al navegador.
   const mq = matchMedia('(prefers-color-scheme: dark)'), delNavegador = () => (mq.matches ? 'dark' : 'light');
   const mio = () => { try { const m = localStorage.getItem('dw_modo_mio'); return /^(light|dark)$/.test(m || '') ? m : null; } catch (_) { return null; } };
   const modoDe = () => mio() || delNavegador();
-  const elegirModo = (m) => { try { if (m === delNavegador()) localStorage.removeItem('dw_modo_mio'); else localStorage.setItem('dw_modo_mio', m); } catch (_) {} };
+  const elegirModo = (m) => { try { if (m === 'auto') localStorage.removeItem('dw_modo_mio'); else localStorage.setItem('dw_modo_mio', m); } catch (_) {} };
   const alCambiarNavegador = (cb) => mq.addEventListener('change', () => { if (!mio()) cb(delNavegador()); });
   const modoAct = () => (root.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light');
   const API = window.DwApariencia = { web: undefined, variables, contraste, mezcla, luz, pintar: () => poner(API.web, modoAct()), botones, modoDe, elegirModo, alCambiarNavegador };
@@ -52,12 +52,18 @@
   });
 
   /* ---------- Botón doble claro / oscuro ---------- */
-  function marcar() { document.querySelectorAll('[data-modo-slot] [data-modo]').forEach((b) => { const on = b.dataset.modo === modoAct(); b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); }); }
+  function marcar() { document.querySelectorAll('[data-modo-slot] [data-modo]').forEach((b) => { const on = b.dataset.modo === (mio() || 'auto'); b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); }); }
   function botones(host, alCambiar) {
     if (!host) return;
     if (!document.getElementById('dw-modo-css')) document.head.insertAdjacentHTML('beforeend', '<style id="dw-modo-css">.dw-modo{display:inline-flex;flex:none;padding:3px;gap:2px;border-radius:999px;border:1px solid var(--dw-borde,var(--bs-border-color))}.dw-modo button{width:30px;height:28px;border:0;border-radius:999px;background:transparent;color:var(--bs-secondary-color);display:grid;place-items:center;padding:0;font-size:.9rem;line-height:1}.dw-modo button.active{background:var(--dw-p);color:#fff}.dw-modo button:focus-visible{outline:2px solid var(--dw-p);outline-offset:2px}</style>');
-    host.innerHTML = '<span class="dw-modo" role="group" aria-label="Modo claro u oscuro"><button type="button" data-modo="light" title="Modo claro" aria-label="Modo claro"><i class="bi bi-sun"></i></button><button type="button" data-modo="dark" title="Modo oscuro" aria-label="Modo oscuro"><i class="bi bi-moon"></i></button></span>';
-    host.onclick = (e) => { const b = e.target.closest('[data-modo]'); if (b && b.dataset.modo !== modoAct()) alCambiar(b.dataset.modo); };
+    host.innerHTML = '<span class="dw-modo" role="group" aria-label="Modo claro, según el navegador u oscuro"><button type="button" data-modo="light" title="Modo claro" aria-label="Modo claro"><i class="bi bi-sun"></i></button><button type="button" data-modo="auto" title="Según el navegador (por defecto)" aria-label="Según el navegador"><i class="bi bi-window"></i></button><button type="button" data-modo="dark" title="Modo oscuro" aria-label="Modo oscuro"><i class="bi bi-moon"></i></button></span>';
+    // alCambiar recibe siempre light o dark; lo escogido se guarda después, para que «auto» mande aunque quien llama guarde el modo
+    host.onclick = (e) => {
+      const b = e.target.closest('[data-modo]'); if (!b) return;
+      const el = b.dataset.modo, modo = el === 'auto' ? delNavegador() : el;
+      if (modo !== modoAct()) alCambiar(modo);
+      elegirModo(el); marcar();
+    };
     marcar();
   }
 
@@ -76,7 +82,7 @@
     const aplicar = (m) => { me.settings.modo = m; window.DW.applyTheme({ tema: me.settings.tema, modo: m }); document.querySelectorAll('iframe').forEach((f) => { try { f.contentWindow.postMessage({ dw: 'modo', modo: m }, location.origin); } catch (_) {} }); };
     if (!EMBED) {
       botones(document.querySelector('[data-modo-slot]'), (modo) => {
-        elegirModo(modo); aplicar(modo);
+        aplicar(modo);
         // Además queda en el negocio: lo usan las tarjetas y el chat con fondo «igual que la app»
         if (me.canManage && !me.business.readOnly) window.App.api('/api/settings/apariencia', { method: 'PUT', body: { modo } }).catch(() => {});
       });
