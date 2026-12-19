@@ -13,8 +13,8 @@
   // Las que ya no se usan siguen en la lista para quitarlas de los navegadores que las tenían guardadas
   const NOMBRES = ['--dw-p', '--dw-p-rgb', '--dw-p-osc', '--dw-barra-activo', '--dw-acento', '--dw-activo-texto', '--dw-fondo', '--dw-tarjeta', '--bs-body-bg', '--bs-body-bg-rgb', '--bs-body-color', '--bs-body-color-rgb'];
 
-  // La app solo toma el color principal de la marca: botones (--dw-p) y lo seleccionado en los menús (--dw-barra-activo). Los menús son
-  // siempre oscuros (diwilo.css) y el fondo es neutro; los otros 3 colores son del sitio, las tarjetas y el chat.
+  // La app solo toma el color principal de la marca: botones (--dw-p) y lo seleccionado en los menús (--dw-barra-activo). Los menús siguen
+  // el modo claro u oscuro (diwilo.css) y el fondo es neutro; los otros 3 colores son del sitio, las tarjetas y el chat.
   // El principal se ajusta lo justo: el texto blanco encima se lee (4.5) y el botón se distingue del fondo oscuro.
   const BARRA = '#14161f';
   function variables(w, modo) {
@@ -29,10 +29,17 @@
   function poner(w, modo) {
     const v = variables(w, modo);
     for (const n of NOMBRES) if (v[n]) root.style.setProperty(n, v[n]); else root.style.removeProperty(n);
-    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = BARRA;
+    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = modo === 'dark' ? BARRA : '#ffffff';
   }
+  // Modo claro u oscuro: el del navegador, y cambia con él. Tocar el botón deja fijo el que escogió la persona (dw_modo_mio, solo en
+  // su navegador); si vuelve a escoger el mismo del navegador, lo sigue otra vez.
+  const mq = matchMedia('(prefers-color-scheme: dark)'), delNavegador = () => (mq.matches ? 'dark' : 'light');
+  const mio = () => { try { const m = localStorage.getItem('dw_modo_mio'); return /^(light|dark)$/.test(m || '') ? m : null; } catch (_) { return null; } };
+  const modoDe = () => mio() || delNavegador();
+  const elegirModo = (m) => { try { if (m === delNavegador()) localStorage.removeItem('dw_modo_mio'); else localStorage.setItem('dw_modo_mio', m); } catch (_) {} };
+  const alCambiarNavegador = (cb) => mq.addEventListener('change', () => { if (!mio()) cb(delNavegador()); });
   const modoAct = () => (root.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light');
-  const API = window.DwApariencia = { web: undefined, variables, contraste, mezcla, luz, pintar: () => poner(API.web, modoAct()), botones };
+  const API = window.DwApariencia = { web: undefined, variables, contraste, mezcla, luz, pintar: () => poner(API.web, modoAct()), botones, modoDe, elegirModo, alCambiarNavegador };
 
   const recordar = (biz) => { try { if (API.web) localStorage.setItem('dw_colores', JSON.stringify({ biz, light: variables(API.web, 'light'), dark: variables(API.web, 'dark') })); else localStorage.removeItem('dw_colores'); } catch (_) {} };
 
@@ -66,19 +73,15 @@
   // Diwilo Admin monta sus botones y sus colores por su cuenta
   if (window.AdminShell || window.__DW_ME__) return;
   window.DW?.ready?.then(async (me) => {
-    // Propietario y administrador: el modo se guarda para el negocio. El resto del equipo: solo en su navegador.
-    const jefe = me.canManage && !me.business.readOnly;
-    botones(document.querySelector('[data-modo-slot]'), async (modo) => {
-      const antes = me.settings.modo;
-      const aplicar = (m) => { me.settings.modo = m; window.DW.applyTheme({ tema: me.settings.tema, modo: m }); document.querySelectorAll('iframe').forEach((f) => { try { f.contentWindow.postMessage({ dw: 'modo', modo: m }, location.origin); } catch (_) {} }); };
-      aplicar(modo);
-      if (!jefe) { try { localStorage.setItem('dw_modo_mio', modo); } catch (_) {} return; }
-      try { localStorage.removeItem('dw_modo_mio'); await window.App.api('/api/settings/apariencia', { method: 'PUT', body: { modo } }); }
-      catch (x) { aplicar(antes); window.App.toast?.(x.message, false); }
-    });
-    if (!jefe) {
-      let mio = null; try { mio = localStorage.getItem('dw_modo_mio'); } catch (_) {}
-      if (/^(light|dark)$/.test(mio || '') && mio !== me.settings.modo) { me.settings.modo = mio; window.DW.applyTheme({ tema: me.settings.tema, modo: mio }); }
+    const aplicar = (m) => { me.settings.modo = m; window.DW.applyTheme({ tema: me.settings.tema, modo: m }); document.querySelectorAll('iframe').forEach((f) => { try { f.contentWindow.postMessage({ dw: 'modo', modo: m }, location.origin); } catch (_) {} }); };
+    if (!EMBED) {
+      botones(document.querySelector('[data-modo-slot]'), (modo) => {
+        elegirModo(modo); aplicar(modo);
+        // Además queda en el negocio: lo usan las tarjetas y el chat con fondo «igual que la app»
+        if (me.canManage && !me.business.readOnly) window.App.api('/api/settings/apariencia', { method: 'PUT', body: { modo } }).catch(() => {});
+      });
+      if (modoDe() !== me.settings.modo) aplicar(modoDe());
+      alCambiarNavegador(aplicar);
     }
     // Colores: en el marco se toman del panel (ya los tiene); si no, se piden una vez
     const arriba = EMBED ? (() => { try { return window.parent.DwApariencia?.web; } catch (_) { return undefined; } })() : undefined;
