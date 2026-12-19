@@ -1,5 +1,10 @@
 # Marca e IA — cambios
 
+## 2.13.0 — 2026-12-19
+- **Letras como los colores**: a la izquierda «Tus 2 letras» (Títulos y Textos; se toca la que se quiere cambiar) y al lado todas las letras del catálogo, cada una con su forma, con buscador, tipos y combinaciones listas. Cualquier otra letra de Google Fonts se escribe en el buscador y se comprueba que exista.
+- **Personalizado**: cada uno de sus 4 colores se toca para cambiarlo. El link de Color Hunt queda debajo de «Tus 4 colores».
+- `opciones.web.grupos`: las letras del catálogo por tipo.
+
 ## 2.12.0 — 2026-12-19
 - **La app ya no toma el fondo ni el texto de la marca**: solo el color principal, en botones y en lo seleccionado. Los menús (arriba, lateral y el de abajo en celular) son siempre oscuros con íconos blancos (`diwilo.css` de cada app). Los otros 3 colores son del sitio, las tarjetas y el chat.
 - **Personalizado**, al final de las paletas: link a Color Hunt y un campo para pegar el link de la paleta (o 4 códigos); cada color va solo a su lugar y el texto siempre queda legible.

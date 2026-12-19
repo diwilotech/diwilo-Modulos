@@ -68,7 +68,17 @@ DW.ready.then((me) => {
     const limpio = (w) => (w && Object.values(w).some(Boolean) ? w : null);
     const igual = (a, b) => JSON.stringify(Object.entries(a || {}).filter(([, v]) => v).sort()) === JSON.stringify(Object.entries(b || {}).filter(([, v]) => v).sort());
     const dirty = () => st.tema !== base.tema || ['fondo', 'tono'].some((k) => st[k] !== m[k]) || st.tono_notas !== (m.tono_notas || '') || !igual(st.web, m.web);
-    const gf = (f) => { if (f && /^[A-Za-z0-9 ]{2,60}$/.test(f) && W.fuentes.includes(f) && !document.querySelector(`link[data-gf="${CSS.escape(f)}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.gf = f; l.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(f).replace(/%20/g, '+')}:wght@400;700&display=swap`; document.head.appendChild(l); } };
+    const LETRA = /^[A-Za-z0-9 ]{2,60}$/;
+    // Trae una letra de Google. Las de un solo grosor rechazan el «700»: se piden otra vez sin él. Responde si existe.
+    const letras = (window.__mcLetras ||= new Map());
+    const gf = (f) => {
+      if (!LETRA.test(f || '')) return Promise.resolve(false);
+      if (!letras.has(f)) letras.set(f, new Promise((ok) => {
+        const pide = (peso, falla) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(f).replace(/%20/g, '+')}${peso}&display=swap`; l.onload = () => ok(true); l.onerror = () => { l.remove(); falla(); }; document.head.appendChild(l); };
+        pide(':wght@400;700', () => pide('', () => { letras.delete(f); ok(false); }));
+      }));
+      return letras.get(f);
+    };
     // Colores: contraste y mezcla (los mismos de /m/apariencia.js)
     const luz = (h) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const contraste = (a, b) => { const [x, y] = [luz(a), luz(b)].sort((i, j) => j - i); return (x + 0.05) / (y + 0.05); };
@@ -80,6 +90,8 @@ DW.ready.then((me) => {
     const PALETAS = [...W.paletas.map((p) => ({ id: p.id, nombre: p.nombre, c: p })), ...O.temas.map((t) => ({ id: `tema:${t.id}`, nombre: t.nombre, c: deTema(t), tema: t.id }))];
     const esActiva = (p) => { const w = ef(); return ['p', 's', 'bg', 'ink'].every((k) => String(w[k]).toLowerCase() === String(p.c[k]).toLowerCase()); };
     const dis = CAN ? '' : 'disabled';
+    const GRUPO = { Sans: 'Sencillas', Serif: 'Clásicas', Display: 'Llamativas', Manuscrita: 'Manuscritas', Mono: 'De máquina' };
+    let cual = 'h';   // la letra que se está cambiando: h = títulos, b = textos
 
     if (!document.getElementById('mc-col-css')) document.head.insertAdjacentHTML('beforeend', `<style id="mc-col-css">
       .mc-sec+.mc-sec{border-top:1px solid var(--dw-borde,var(--bs-border-color));margin-top:22px;padding-top:20px}
@@ -94,7 +106,21 @@ DW.ready.then((me) => {
       .mc-pal>span:first-child{display:block;border-radius:12px;overflow:hidden;border:1px solid var(--dw-borde,var(--bs-border-color))}
       .mc-pal i{display:block;height:22px}.mc-pal i:first-child{height:38px}
       .mc-pal[aria-pressed=true]>span:first-child{outline:3px solid var(--dw-p);outline-offset:2px}
-      .mc-pers{display:block;width:100%;padding:4px}.mc-pers>span:first-child{display:flex!important}.mc-pers span i,.mc-pers span i:first-child{flex:1;height:38px}
+      .mc-pers{padding:4px}.mc-pers>div{display:flex;border-radius:12px;overflow:hidden;border:1px solid var(--dw-borde,var(--bs-border-color))}
+      .mc-pers[data-activa=true]>div{outline:3px solid var(--dw-p);outline-offset:2px}
+      .mc-pers label{position:relative;flex:1;height:48px;display:grid;place-items:center;cursor:pointer;font-size:.9rem}
+      .mc-pers label:focus-within{outline:3px solid var(--dw-p);outline-offset:-3px}
+      .mc-pers input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+      .mc-letra{display:block;width:100%;border:0;border-bottom:1px solid var(--dw-borde,var(--bs-border-color));background:transparent;color:inherit;text-align:left;padding:14px 16px;min-height:112px}
+      .mc-letra:last-child{border-bottom:0}.mc-letra small{display:block;opacity:.8}
+      .mc-letra[aria-pressed=true]{background:rgba(var(--dw-p-rgb),.12);box-shadow:inset 4px 0 0 var(--dw-p)}
+      .mc-letra:focus-visible,.mc-fu:focus-visible{outline:2px solid var(--dw-p);outline-offset:-2px}
+      .mc-letra span{display:block;overflow-wrap:anywhere}
+      .mc-fus{display:grid;grid-template-columns:1fr 1fr;gap:8px;height:300px;overflow-y:auto;padding:4px;align-content:start}
+      .mc-fu{border:1px solid var(--dw-borde,var(--bs-border-color));border-radius:12px;background:transparent;color:inherit;padding:8px 10px;min-height:62px;min-width:0;text-align:left}
+      .mc-fu b{display:block;font-size:1.15rem;font-weight:400;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .mc-fu small{display:block;font-size:.72rem;color:var(--bs-secondary-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .mc-fu:hover{background:var(--bs-tertiary-bg)}.mc-fu[aria-pressed=true]{outline:3px solid var(--dw-p);outline-offset:-1px}
       .mc-pal:focus-visible{outline:2px solid var(--dw-p);outline-offset:2px;border-radius:12px}
       .mc-pal>span:last-child{display:block;font-size:.78rem;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       @media(min-width:992px){.mc-vivo{position:sticky;top:12px}}
@@ -104,16 +130,20 @@ DW.ready.then((me) => {
         <section class="mc-sec"><h2 class="h6 mb-1">Colores de marca</h2><p class="small text-body-secondary mb-3">${CAN ? 'Pintan tu sitio web, tus tarjetas y tu chat. Tu app solo usa el principal. Toca un color para cambiarlo, o escoge una paleta si aún no tienes.' : 'Solo el propietario o un administrador pueden cambiarlos.'}</p>
           <div class="row g-3"><div class="col-sm-6"><div class="small fw-semibold mb-2">Tus 4 colores</div>
             <div class="mc-pila" data-pila>${PAPEL.map(([k, n, d]) => `<label class="mc-tira" data-tira="${k}"><input type="color" data-w="${k}" aria-label="${n}" ${dis}><span class="flex-grow-1"><b>${n}</b><small>${d}</small></span><input type="text" class="mc-hex" data-x="${k}" maxlength="7" spellcheck="false" aria-label="Código del color ${n.toLowerCase()}" ${dis}></label>`).join('')}</div>
-            <div class="small text-danger mt-2" data-aviso hidden></div></div>
+            <div class="small text-danger mt-2" data-aviso hidden></div>
+            ${CAN ? `<label class="form-label small mt-3 mb-1" for="mcHunt">¿Quieres otra paleta? Búscala en <a href="https://colorhunt.co" target="_blank" rel="noopener">Color Hunt <i class="bi bi-box-arrow-up-right"></i></a> y pega aquí su link</label>
+            <input class="form-control form-control-sm" id="mcHunt" data-pers-x autocomplete="off" spellcheck="false" placeholder="https://colorhunt.co/palette/…"><div class="small text-danger mt-1" data-pers-err role="alert"></div>` : ''}</div>
           <div class="col-sm-6"><div class="small fw-semibold mb-2">Paletas para escoger</div><div class="mc-pals" data-pals></div>
-            <button type="button" class="mc-pal mc-pers mt-2" data-pers aria-pressed="false" aria-expanded="false" aria-controls="mcPers" ${dis}><span data-pers-c></span><span>Personalizado</span></button>
-            <div id="mcPers" class="mt-2" hidden><p class="small mb-2">Busca una paleta en <a href="https://colorhunt.co" target="_blank" rel="noopener">Color Hunt <i class="bi bi-box-arrow-up-right"></i></a>, copia su link y pégalo aquí. También sirven 4 códigos de color.</p>
-              <input class="form-control form-control-sm" data-pers-x autocomplete="off" spellcheck="false" placeholder="https://colorhunt.co/palette/…" aria-label="Link de Color Hunt o 4 códigos de color"><div class="small text-danger mt-1" data-pers-err role="alert"></div></div></div></div></section>
+            <div class="mc-pers mt-2" data-pers role="group" aria-label="Personalizado"><div>${PAPEL.map(([k, n]) => `<label data-pt="${k}" title="${n}"><input type="color" data-wp="${k}" aria-label="Personalizado: ${n.toLowerCase()}" ${dis}><i class="bi bi-pencil" aria-hidden="true"></i></label>`).join('')}</div>
+              <span class="d-block small mt-1">Personalizado <span class="text-body-secondary">${CAN ? '· toca cada color para cambiarlo' : ''}</span></span></div></div></div></section>
         <section class="mc-sec"><h2 class="h6 mb-1">Letras</h2><p class="small text-body-secondary mb-3">Las usan tu sitio web, tus tarjetas, tu chat y tus documentos.</p>
-          <div class="row g-2"><div class="col-12"><label class="form-label small mb-1" for="mcPar">Combinaciones listas</label><select class="form-select form-select-sm" id="mcPar" ${dis}><option value="">— Elegir —</option>${W.pares.map((p) => `<option value="${esc(p.id)}">${esc(p.nombre)}${p.ambiente ? ` — ${esc(p.ambiente)}` : ''}</option>`).join('')}</select></div>
-            <div class="col-6"><label class="form-label small mb-1" for="mcH">Títulos</label><input class="form-control form-control-sm" id="mcH" data-l="h" list="mcFuentesW" ${dis}></div>
-            <div class="col-6"><label class="form-label small mb-1" for="mcB">Textos</label><input class="form-control form-control-sm" id="mcB" data-l="b" list="mcFuentesW" ${dis}></div>
-            <datalist id="mcFuentesW">${W.fuentes.map((f) => `<option value="${esc(f)}">`).join('')}</datalist></div></section>
+          <div class="row g-3"><div class="col-sm-6"><div class="small fw-semibold mb-2">Tus 2 letras</div>
+            <div class="mc-pila" role="group" aria-label="Letra que estás cambiando">${[['h', 'Títulos'], ['b', 'Textos']].map(([k, n]) => `<button type="button" class="mc-letra" data-l="${k}" ${dis}><small>${n}</small><span data-ln></span><span class="small" data-lm></span></button>`).join('')}</div>
+            ${CAN ? '<p class="small text-body-secondary mt-2 mb-0">Toca Títulos o Textos y escoge su letra en la lista.</p>' : ''}</div>
+          ${CAN ? `<div class="col-sm-6"><div class="small fw-semibold mb-2" data-l-para></div>
+            <div class="d-flex gap-2 mb-2"><select class="form-select form-select-sm" data-fg aria-label="Tipo de letra"><option value="">Todas</option><option value="par">Combinaciones listas</option>${Object.keys(W.grupos || {}).map((g) => `<option value="${esc(g)}">${esc(GRUPO[g] || g)}</option>`).join('')}</select>
+              <input type="search" class="form-control form-control-sm" data-fq placeholder="Buscar letra" aria-label="Buscar letra"></div>
+            <div class="mc-fus" data-fus></div><div class="small text-danger mt-1" data-f-err role="alert"></div></div>` : ''}</div></section>
         <section class="mc-sec"><h2 class="h6 mb-1">Fondo de tarjetas y chat</h2><div class="btn-group flex-wrap mt-2" role="group" data-fondos>${O.fondos.map((x) => `<button type="button" class="btn btn-sm btn-outline-primary" data-fo="${x.id}" ${dis}>${esc(x.nombre)}</button>`).join('')}</div></section>
         <section class="mc-sec"><h2 class="h6 mb-1">Tono de conversación</h2><p class="small text-body-secondary mb-2">Cómo le hablan a tus clientes el chat y la IA.</p>
           <div class="btn-group flex-wrap" role="group" data-tonos>${O.tonos.map((x) => `<button type="button" class="btn btn-sm btn-outline-primary" data-t="${x.id}" ${dis}>${esc(x.nombre)}</button>`).join('')}</div>
@@ -137,6 +167,13 @@ DW.ready.then((me) => {
         <div class="rounded-4 p-3 text-center border" style="background:${cf};color:${ct};${f(w.b)}"><div class="fw-semibold" style="font-size:1.1rem">${esc(nombre)}</div><div class="small mb-3" style="opacity:.75">${esc(m.lema || 'Tarjeta de presentación')}</div><span style="display:inline-block;background:${contraste(w.p, '#ffffff') < 4.5 ? mezcla(w.p, '#000000', 0.35) : w.p};color:#fff;border-radius:999px;padding:7px 16px;font-size:.82rem">Guardar contacto</span></div>
         <p class="small text-body-secondary mt-3 mb-0">Los botones de tu app ya usan el color principal. Queda para todos al guardar.</p>`;
     }
+    // Marca en la lista la letra (o la combinación) que está puesta
+    const marcaLetras = (w) => {
+      if (!CAN) return;
+      $('[data-l-para]', el).textContent = $('[data-fg]', el).value === 'par' ? 'Combinaciones para escoger' : `Letras para ${cual === 'h' ? 'los títulos' : 'los textos'}`;
+      $$('[data-fu]', el).forEach((b) => b.setAttribute('aria-pressed', b.dataset.fu === w[cual]));
+      $$('[data-par]', el).forEach((b) => { const p = W.pares.find((x) => x.id === b.dataset.par); b.setAttribute('aria-pressed', p.h === w.h && p.b === w.b); });
+    };
     const pintar = () => {
       const w = ef(); gf(w.h); gf(w.b);
       for (const [k] of PAPEL) {
@@ -147,10 +184,15 @@ DW.ready.then((me) => {
       const av = $('[data-aviso]', el), poco = contraste(w.ink, w.bg) < 4.5;
       av.hidden = !poco; av.textContent = poco ? 'El texto casi no se lee sobre ese fondo: escoge uno más claro o más oscuro.' : '';
       $$('[data-pal]', el).forEach((b) => b.setAttribute('aria-pressed', esActiva(PALETAS[+b.dataset.pal])));
-      $('[data-pers]', el).setAttribute('aria-pressed', !PALETAS.some(esActiva));   // Personalizado = colores que no son de ninguna paleta de la lista
-      $('[data-pers-c]', el).innerHTML = ['p', 's', 'bg', 'ink'].map((k) => `<i style="background:${esc(w[k])}"></i>`).join('');
-      $$('[data-l]', el).forEach((i) => { if (i !== document.activeElement) i.value = w[i.dataset.l]; });
-      $('#mcPar', el).value = st.web?.par || '';
+      $('[data-pers]', el).dataset.activa = !PALETAS.some(esActiva);   // Personalizado = colores que no son de ninguna paleta de la lista
+      for (const [k] of PAPEL) { const t = $(`[data-pt="${k}"]`, el); t.style.background = w[k]; t.style.color = sobre(w[k]); $(`[data-wp="${k}"]`, el).value = w[k]; }
+      $$('[data-l]', el).forEach((b) => {
+        const k = b.dataset.l, n = $('[data-ln]', b), x = $('[data-lm]', b);
+        b.setAttribute('aria-pressed', CAN && k === cual);
+        n.textContent = w[k]; n.style.cssText = `font-family:'${w[k]}',system-ui,sans-serif;font-size:${k === 'h' ? '1.5rem;font-weight:700' : '1.1rem'};line-height:1.3`;
+        x.textContent = k === 'h' ? nombre : 'Así se leen los textos de tu sitio.'; x.style.fontFamily = `'${w[k]}',system-ui,sans-serif`;
+      });
+      marcaLetras(w);
       $$('[data-fo]', el).forEach((b) => b.classList.toggle('active', b.dataset.fo === st.fondo));
       $$('[data-t]', el).forEach((b) => b.classList.toggle('active', b.dataset.t === st.tono));
       $('[data-ejemplo]', el).textContent = `“${O.tonos.find((x) => x.id === st.tono)?.ejemplo || ''}”`;
@@ -184,7 +226,7 @@ DW.ready.then((me) => {
       for (let i = 0; i < 40 && contraste(ink, bg) < 7; i++) ink = mezcla(ink, luz(bg) > 0.18 ? '#000000' : '#ffffff', 0.08);   // el texto siempre se lee
       return { p, s, bg, ink };
     };
-    $('[data-pers]', el).onclick = (e) => { const c = $('#mcPers', el); c.hidden = !c.hidden; e.currentTarget.setAttribute('aria-expanded', !c.hidden); if (!c.hidden) $('[data-pers-x]', el).focus(); };
+    $('[data-pers]', el).addEventListener('input', (e) => { if (e.target.dataset.wp) ponColor(e.target.dataset.wp, e.target.value); });
     $('[data-pers-x]', el).addEventListener('input', (e) => {
       const t = e.target.value.trim(), l = leer4(t);
       $('[data-pers-err]', el).textContent = !t || l ? '' : 'Ahí no veo 4 colores. Abre la paleta en Color Hunt y copia la dirección completa.';
@@ -206,8 +248,33 @@ DW.ready.then((me) => {
       else { st.tema = temaCercano(p.c.p); st.web = { ...w, paleta: p.id, ...Object.fromEntries(COL.filter((k) => p.c[k]).map((k) => [k, p.c[k]])) }; }
       pintar();
     });
-    $('#mcPar', el).addEventListener('change', (e) => { const p = W.pares.find((x) => x.id === e.target.value); if (p) { st.web = { ...(st.web || {}), par: p.id, h: p.h, b: p.b }; pintar(); } });
-    $$('[data-l]', el).forEach((i) => i.addEventListener('change', () => { const v = i.value.trim(), w = { ...(st.web || {}) }; delete w.par; if (v) w[i.dataset.l] = v; else delete w[i.dataset.l]; st.web = limpio(w); pintar(); }));
+    // Letras: se toca Títulos o Textos y se escoge en la lista; cada letra se ve con su propia forma (se baja solo al asomarse en la lista)
+    const asoma = new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { asoma.unobserve(x.target); (x.target.dataset.gf || '').split('|').forEach(gf); } }), { root: $('[data-fus]', el), rootMargin: '120px' });
+    const listar = () => {
+      const g = $('[data-fg]', el).value, q = $('[data-fq]', el).value.trim().replace(/\s+/g, ' '), busca = q.toLowerCase(), esta = (t) => t.toLowerCase().includes(busca), ff = (x) => `style="font-family:'${esc(x)}',system-ui,sans-serif"`;
+      let h;
+      if (g === 'par') h = W.pares.filter((p) => esta(`${p.nombre} ${p.h} ${p.b}`)).map((p) => `<button type="button" class="mc-fu" data-par="${esc(p.id)}" data-gf="${esc(p.h)}|${esc(p.b)}" title="${esc(p.nombre)}${p.ambiente ? ` — ${esc(p.ambiente)}` : ''}"><b ${ff(p.h)}>${esc(p.h)}</b><small ${ff(p.b)}>${esc(p.b)}</small></button>`).join('');
+      else {
+        h = (W.grupos?.[g] || W.fuentes).filter(esta).map((x) => `<button type="button" class="mc-fu" data-fu="${esc(x)}" data-gf="${esc(x)}" title="${esc(x)}"><b ${ff(x)}>${esc(x)}</b></button>`).join('');
+        if (q && LETRA.test(q) && !W.fuentes.some((x) => x.toLowerCase() === busca)) h += `<button type="button" class="mc-fu" data-otra="${esc(q)}"><b>Usar «${esc(q)}»</b><small>Otra letra de Google Fonts</small></button>`;
+      }
+      const c = $('[data-fus]', el); asoma.disconnect(); c.innerHTML = h || '<p class="small text-body-secondary mb-0">No encontré esa letra.</p>'; c.scrollTop = 0;
+      $$('[data-gf]', c).forEach((b) => asoma.observe(b));
+      $('[data-f-err]', el).textContent = ''; marcaLetras(ef());
+    };
+    const ponLetra = (f) => { const w = { ...(st.web || {}), [cual]: f, [cual === 'h' ? 'b' : 'h']: ef()[cual === 'h' ? 'b' : 'h'] }; delete w.par; st.web = w; pintar(); };
+    $$('[data-l]', el).forEach((b) => { b.onclick = () => { cual = b.dataset.l; pintar(); if ($('[data-fg]', el).value === 'par') { $('[data-fg]', el).value = ''; listar(); } }; });
+    $('[data-fg]', el).onchange = listar; $('[data-fq]', el).addEventListener('input', listar);
+    $('[data-fus]', el).addEventListener('click', async (e) => {
+      const b = e.target.closest('.mc-fu'); if (!b) return;
+      if (b.dataset.fu) ponLetra(b.dataset.fu);
+      else if (b.dataset.par) { const p = W.pares.find((x) => x.id === b.dataset.par); st.web = { ...(st.web || {}), par: p.id, h: p.h, b: p.b }; pintar(); }
+      else if (b.dataset.otra) {
+        const f = b.dataset.otra.replace(/(^| )[a-z]/g, (x) => x.toUpperCase()), hay = await gf(f);   // Google distingue mayúsculas: «open sans» → «Open Sans»
+        if (hay) ponLetra(f); $('[data-f-err]', el).textContent = hay ? '' : `No encontré «${f}» en Google Fonts. Revisa cómo se escribe.`;
+      }
+    });
+    listar();
     $('[data-fondos]', el).addEventListener('click', (e) => { const b = e.target.closest('[data-fo]'); if (b) { st.fondo = b.dataset.fo; pintar(); } });
     $('[data-tonos]', el).addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) { st.tono = b.dataset.t; pintar(); } });
     $('#mcNotas', el).addEventListener('input', (e) => { st.tono_notas = e.target.value; $('[data-save]', el).disabled = !dirty(); });

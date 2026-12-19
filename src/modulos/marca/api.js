@@ -63,6 +63,7 @@ const OPC_WEB = {
   paletas: CATALOGO.paletas.map((p) => ({ id: p.id, nombre: p.n, ref: p.ref || '', p: p.p, s: p.s, bg: p.bg, ink: p.ink, sf: p.sf, mu: p.mu })),
   pares: CATALOGO.pares.map((p) => ({ id: p.id, nombre: p.n, h: p.h, b: p.b, ambiente: p.m || '' })),
   fuentes: [...new Set(Object.values(CATALOGO.fuentes).flat())],
+  grupos: CATALOGO.fuentes,
 };
 
 const coloresDe = (w) => (w?.p ? Object.fromEntries(['p', 's', 'bg', 'ink', 'sf', 'mu'].filter((k) => w[k]).map((k) => [k, w[k]])) : null);
