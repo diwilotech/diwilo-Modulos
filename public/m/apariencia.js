@@ -5,6 +5,8 @@
 (function () {
   if (window.DwApariencia) return;
   const root = document.documentElement, EMBED = window.top !== window.self;
+  // Barra inferior de Guardar, común a todas las pantallas (guardar.js, junto a este archivo)
+  { const j = document.createElement('script'); j.src = (document.currentScript?.src || '/m/apariencia.js').replace('apariencia.js', 'guardar.js'); document.head.appendChild(j); }
   const HEX = /^#[0-9a-f]{6}$/i;
   const mezcla = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
   const luz = (h) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };

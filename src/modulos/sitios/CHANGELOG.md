@@ -1,5 +1,8 @@
 # Sitios web — cambios
 
+## 1.14.1 — 2026-12-19
+- «Guardar» queda en la barra inferior fija común a todas las apps (`public/m/guardar.js`); en Páginas se quitó el texto largo.
+
 ## 1.14.0 — 2026-12-19
 - Para crear el sitio primero se completa Marca: la pantalla muestra qué falta y lleva a llenarlo (restaurar una copia sigue disponible).
 - Pestaña **«Páginas»**: solo páginas y secciones del inicio; el estilo pasó a Marca y se toma al leer el sitio.

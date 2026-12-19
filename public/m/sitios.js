@@ -379,10 +379,9 @@ DW.ready.then((me) => {
       <details class="mt-4"><summary class="small fw-semibold">Secciones de la página de inicio</summary><div class="row g-1 small mt-2">${C.secciones.map((x) => `<div class="col-6 col-md-4 col-xl-3"><label class="form-check"><input class="form-check-input" type="checkbox" data-sec="${esc(x.id)}"${sec.has(x.id) ? ' checked' : ''}> ${esc(x.nombre)}</label></div>`).join('')}</div></details>
       ${b.notas ? `<div class="mt-3">${campo('Notas para la IA', `<input class="form-control" name="notas" maxlength="4000" value="${esc(b.notas)}">`, '')}</div>` : ''}
       </div>
-      ${RO ? '' : `<div class="position-sticky bottom-0 bg-body border-top mt-4 py-3 d-flex flex-wrap gap-2 align-items-center" style="z-index:5">
+      ${RO ? '' : `<div class="mt-4 d-flex flex-wrap gap-2 align-items-center">
         <button class="btn btn-primary" data-guardar-todo><i class="bi bi-check2"></i> Guardar</button>
-        <button class="btn btn-outline-primary" data-ia-todo><i class="bi bi-stars"></i> Que la IA arme el sitio con esto</button>
-        <span class="small text-body-secondary ms-auto">La IA lee esto y lo de Marca para escribir las páginas; lo marcado con <i class="bi bi-google"></i> es lo que ve Google.</span></div>`}`;
+        <button class="btn btn-outline-primary" data-ia-todo data-barra title="La IA lee estas páginas y tu Marca, y escribe el sitio"><i class="bi bi-stars"></i> Que la IA lo arme</button></div>`}`;
     panelMarcaUsada($('[data-marca]', el), s, listo);
     const leerFilas = () => { $$('[data-fn]', el).forEach((i) => { filas[+i.dataset.fn].n = i.value.trim(); }); $$('[data-fd]', el).forEach((i) => { filas[+i.dataset.fd].nota = i.value.trim(); }); };
     const pintaFilas = () => {
