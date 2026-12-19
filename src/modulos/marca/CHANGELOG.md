@@ -1,5 +1,8 @@
 # Marca e IA — cambios
 
+## 3.0.1 — 2026-12-19
+- Los colores se editan en **HEX** con un selector propio (código y barras de color, intensidad y claridad); ya no se abre el del navegador, que mostraba RGB. «Personalizado» muestra el código de cada color.
+
 ## 3.0.0 — 2026-12-19
 - **Los datos del negocio viven aquí** (`mc_marca.ficha`): nombre, contenido real, referencias para la IA, contacto, tipo de organización, verificación de Google e indexar. `PUT /api/marca` acepta `ficha`; el logo nuevo `compartir` es la imagen al compartir y `icono` es el de la pestaña.
 - Arreglo: «Usar en otros lados» se quedaba en blanco desde la 2.11.

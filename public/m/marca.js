@@ -104,7 +104,11 @@ DW.ready.then((me) => {
       .mc-sec+.mc-sec{border-top:1px solid var(--dw-borde,var(--bs-border-color));margin-top:22px;padding-top:20px}
       .mc-pila{border-radius:16px;overflow:hidden;border:1px solid var(--dw-borde,var(--bs-border-color))}
       .mc-tira{position:relative;display:flex;align-items:center;gap:10px;min-height:74px;padding:10px 14px;cursor:pointer;margin:0}
-      .mc-tira input[type=color]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+      .mc-abre{position:absolute;inset:0;width:100%;height:100%;border:0;background:none;padding:0}
+      .mc-sel{border:1px solid var(--dw-borde,var(--bs-border-color));border-radius:12px;padding:12px;margin-top:10px}.mc-sel label{display:block;font-size:.8rem;margin-top:10px}
+      .mc-sel input[type=range]{appearance:none;-webkit-appearance:none;display:block;width:100%;height:18px;border-radius:9px;margin:4px 0 0;border:1px solid var(--dw-borde,var(--bs-border-color));cursor:pointer}
+      .mc-sel input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid #333;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+      .mc-sel input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid #333}
       .mc-tira:focus-within{outline:3px solid var(--dw-p);outline-offset:-3px}
       .mc-tira small{display:block;opacity:.8;line-height:1.25}
       .mc-hex{position:relative;z-index:1;width:92px;flex:none;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:500 .82rem ui-monospace,Menlo,monospace;padding:5px 8px;text-align:center}
@@ -115,9 +119,8 @@ DW.ready.then((me) => {
       .mc-pal[aria-pressed=true]>span:first-child{outline:3px solid var(--dw-p);outline-offset:2px}
       .mc-pers{padding:4px}.mc-pers>div{display:flex;border-radius:12px;overflow:hidden;border:1px solid var(--dw-borde,var(--bs-border-color))}
       .mc-pers[data-activa=true]>div{outline:3px solid var(--dw-p);outline-offset:2px}
-      .mc-pers label{position:relative;flex:1;height:48px;display:grid;place-items:center;cursor:pointer;font-size:.9rem}
-      .mc-pers label:focus-within{outline:3px solid var(--dw-p);outline-offset:-3px}
-      .mc-pers input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+      .mc-pers button{flex:1;min-width:0;height:48px;border:0;padding:0;font:500 .72rem ui-monospace,Menlo,monospace}
+      .mc-pers button:focus-visible{outline:3px solid var(--dw-p);outline-offset:-3px}
       .mc-letra{display:block;width:100%;border:0;border-bottom:1px solid var(--dw-borde,var(--bs-border-color));background:transparent;color:inherit;text-align:left;padding:14px 16px;min-height:112px}
       .mc-letra:last-child{border-bottom:0}.mc-letra small{display:block;opacity:.8}
       .mc-letra[aria-pressed=true]{background:rgba(var(--dw-p-rgb),.12);box-shadow:inset 4px 0 0 var(--dw-p)}
@@ -136,12 +139,12 @@ DW.ready.then((me) => {
     el.innerHTML = `<div class="row g-3"><div class="col-lg-7"><div class="dw-card">
         <section class="mc-sec"><h2 class="h6 mb-1">Colores de marca</h2><p class="small text-body-secondary mb-3">${CAN ? 'Pintan tu sitio web, tus tarjetas y tu chat. Tu app solo usa el principal. Toca un color para cambiarlo, o escoge una paleta si aún no tienes.' : 'Solo el propietario o un administrador pueden cambiarlos.'}</p>
           <div class="row g-3"><div class="col-sm-6"><div class="small fw-semibold mb-2">Tus 4 colores</div>
-            <div class="mc-pila" data-pila>${PAPEL.map(([k, n, d]) => `<label class="mc-tira" data-tira="${k}"><input type="color" data-w="${k}" aria-label="${n}" ${dis}><span class="flex-grow-1"><b>${n}</b><small>${d}</small></span><input type="text" class="mc-hex" data-x="${k}" maxlength="7" spellcheck="false" aria-label="Código del color ${n.toLowerCase()}" ${dis}></label>`).join('')}</div>
+            <div class="mc-pila" data-pila>${PAPEL.map(([k, n, d]) => `<div class="mc-tira" data-tira="${k}"><button type="button" class="mc-abre" data-abre="${k}" aria-label="Cambiar ${n.toLowerCase()}" ${dis}></button><span class="flex-grow-1"><b>${n}</b><small>${d}</small></span><input type="text" class="mc-hex" data-x="${k}" maxlength="7" spellcheck="false" aria-label="Código HEX del color ${n.toLowerCase()}" ${dis}></div>`).join('')}</div>
             <div class="small text-danger mt-2" data-aviso hidden></div>
             ${CAN ? `<label class="form-label small mt-3 mb-1" for="mcHunt">¿Quieres otra paleta? Búscala en <a href="https://colorhunt.co" target="_blank" rel="noopener">Color Hunt <i class="bi bi-box-arrow-up-right"></i></a> y pega aquí su link</label>
             <input class="form-control form-control-sm" id="mcHunt" data-pers-x autocomplete="off" spellcheck="false" placeholder="https://colorhunt.co/palette/…"><div class="small text-danger mt-1" data-pers-err role="alert"></div>` : ''}</div>
           <div class="col-sm-6"><div class="small fw-semibold mb-2">Paletas para escoger</div><div class="mc-pals" data-pals></div>
-            <div class="mc-pers mt-2" data-pers role="group" aria-label="Personalizado"><div>${PAPEL.map(([k, n]) => `<label data-pt="${k}" title="${n}"><input type="color" data-wp="${k}" aria-label="Personalizado: ${n.toLowerCase()}" ${dis}><i class="bi bi-pencil" aria-hidden="true"></i></label>`).join('')}</div>
+            <div class="mc-pers mt-2" data-pers role="group" aria-label="Personalizado"><div>${PAPEL.map(([k, n]) => `<button type="button" data-pt="${k}" data-abre="${k}" title="${n}" aria-label="Personalizado: ${n.toLowerCase()}" ${dis}></button>`).join('')}</div>
               <span class="d-block small mt-1">Personalizado <span class="text-body-secondary">${CAN ? '· toca cada color para cambiarlo' : ''}</span></span></div></div></div></section>
         <section class="mc-sec"><h2 class="h6 mb-1">Letras</h2><p class="small text-body-secondary mb-3">Las usan tu sitio web, tus tarjetas, tu chat y tus documentos.</p>
           <div class="row g-3"><div class="col-sm-6"><div class="small fw-semibold mb-2">Tus 2 letras</div>
@@ -181,18 +184,19 @@ DW.ready.then((me) => {
       $$('[data-fu]', el).forEach((b) => b.setAttribute('aria-pressed', b.dataset.fu === w[cual]));
       $$('[data-par]', el).forEach((b) => { const p = W.pares.find((x) => x.id === b.dataset.par); b.setAttribute('aria-pressed', p.h === w.h && p.b === w.b); });
     };
+    let alPintar = null;   // el selector de color abierto sigue los cambios hechos por otra vía (paleta, link, Deshacer)
     const pintar = () => {
       const w = ef(); gf(w.h); gf(w.b);
       for (const [k] of PAPEL) {
         const t = $(`[data-tira="${k}"]`, el), x = $(`[data-x="${k}"]`, el);
-        t.style.background = w[k]; t.style.color = sobre(w[k]); $(`[data-w="${k}"]`, el).value = w[k];
-        if (x !== document.activeElement) x.value = w[k];
+        t.style.background = w[k]; t.style.color = sobre(w[k]);
+        if (x !== document.activeElement) x.value = w[k].toUpperCase();
       }
       const av = $('[data-aviso]', el), poco = contraste(w.ink, w.bg) < 4.5;
       av.hidden = !poco; av.textContent = poco ? 'El texto casi no se lee sobre ese fondo: escoge uno más claro o más oscuro.' : '';
       $$('[data-pal]', el).forEach((b) => b.setAttribute('aria-pressed', esActiva(PALETAS[+b.dataset.pal])));
       $('[data-pers]', el).dataset.activa = !PALETAS.some(esActiva);   // Personalizado = colores que no son de ninguna paleta de la lista
-      for (const [k] of PAPEL) { const t = $(`[data-pt="${k}"]`, el); t.style.background = w[k]; t.style.color = sobre(w[k]); $(`[data-wp="${k}"]`, el).value = w[k]; }
+      for (const [k] of PAPEL) { const t = $(`[data-pt="${k}"]`, el); t.style.background = w[k]; t.style.color = sobre(w[k]); t.textContent = w[k].toUpperCase(); }
       $$('[data-l]', el).forEach((b) => {
         const k = b.dataset.l, n = $('[data-ln]', b), x = $('[data-lm]', b);
         b.setAttribute('aria-pressed', CAN && k === cual);
@@ -203,6 +207,7 @@ DW.ready.then((me) => {
       $$('[data-fo]', el).forEach((b) => b.classList.toggle('active', b.dataset.fo === st.fondo));
       $$('[data-t]', el).forEach((b) => b.classList.toggle('active', b.dataset.t === st.tono));
       $('[data-ejemplo]', el).textContent = `“${O.tonos.find((x) => x.id === st.tono)?.ejemplo || ''}”`;
+      alPintar?.(w);
       vivo(w);
       const b = $('[data-save]', el); if (b) b.disabled = !dirty();
       if (CAN) aApp(st.tema, st.web); // el menú y los botones cambian en vivo
@@ -233,7 +238,32 @@ DW.ready.then((me) => {
       for (let i = 0; i < 40 && contraste(ink, bg) < 7; i++) ink = mezcla(ink, luz(bg) > 0.18 ? '#000000' : '#ffffff', 0.08);   // el texto siempre se lee
       return { p, s, bg, ink };
     };
-    $('[data-pers]', el).addEventListener('input', (e) => { if (e.target.dataset.wp) ponColor(e.target.dataset.wp, e.target.value); });
+    // Selector propio: código HEX y 3 barras (el del navegador muestra RGB y no se puede cambiar). Se abre debajo del color que se tocó.
+    const aHsv = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255), v = Math.max(r, g, b), d = v - Math.min(r, g, b); return [d ? ((v === r ? (g - b) / d + 6 : v === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60) % 360 : 0, v ? d / v * 100 : 0, v * 100]; };
+    const deHsv = ([h, q, v]) => `#${[5, 3, 1].map((n) => { const k = (n + h / 60) % 6; return Math.round(v / 100 * (1 - q / 100 * Math.max(0, Math.min(k, 4 - k, 1))) * 255).toString(16).padStart(2, '0'); }).join('')}`;
+    const sel = document.createElement('div'); sel.className = 'mc-sel';
+    let selK = null, hsv = [0, 0, 0];
+    const pintaSel = () => {
+      const [h, q, v] = hsv, fondo = [[0, 60, 120, 180, 240, 300, 360].map((x) => `hsl(${x} 100% 50%)`), [deHsv([h, 0, v]), deHsv([h, 100, v])], ['#000', deHsv([h, q, 100])]];
+      $$('[data-hsv]', sel).forEach((i, n) => { i.value = hsv[n]; i.style.background = `linear-gradient(90deg,${fondo[n].join(',')})`; });
+    };
+    const cerrarSel = () => { selK = null; sel.remove(); };
+    const abrir = (b) => {
+      const k = b.dataset.abre, grupo = b.closest('.mc-pila') || b.parentElement;
+      if (selK === k && grupo.nextElementSibling === sel) return cerrarSel();
+      selK = k; hsv = aHsv(ef()[k]);
+      sel.innerHTML = `<div class="d-flex align-items-center gap-2"><b class="small flex-grow-1">${PAPEL.find((x) => x[0] === k)[1]}</b><label class="small m-0" for="mcHexSel">HEX</label><input class="form-control form-control-sm font-monospace" style="width:100px" id="mcHexSel" maxlength="7" spellcheck="false" autocomplete="off" value="${ef()[k].toUpperCase()}"><button type="button" class="btn-close" data-sel-x aria-label="Cerrar"></button></div>
+        ${[['Color', 360], ['Intensidad', 100], ['Claridad', 100]].map(([n, max]) => `<label>${n}<input type="range" data-hsv min="0" max="${max}" step="any"></label>`).join('')}`;
+      grupo.after(sel); pintaSel();
+    };
+    sel.addEventListener('input', (e) => {
+      if (e.target.id === 'mcHexSel') { const v = e.target.value.trim().replace(/^#?/, '#'); if (!/^#[0-9a-f]{6}$/i.test(v)) return; hsv = aHsv(v); ponColor(selK, v); }
+      else { hsv = $$('[data-hsv]', sel).map((i) => +i.value); const v = deHsv(hsv); $('#mcHexSel', sel).value = v.toUpperCase(); ponColor(selK, v); }
+      pintaSel();
+    });
+    sel.addEventListener('click', (e) => { if (e.target.closest('[data-sel-x]')) cerrarSel(); });
+    alPintar = (w) => { const x = $('#mcHexSel', sel); if (selK && !sel.contains(document.activeElement) && x.value.toLowerCase() !== w[selK].toLowerCase()) { x.value = w[selK].toUpperCase(); hsv = aHsv(w[selK]); pintaSel(); } };
+    $$('[data-abre]', el).forEach((b) => { b.onclick = () => abrir(b); });
     $('[data-pers-x]', el).addEventListener('input', (e) => {
       const t = e.target.value.trim(), l = leer4(t);
       $('[data-pers-err]', el).textContent = !t || l ? '' : 'Ahí no veo 4 colores. Abre la paleta en Color Hunt y copia la dirección completa.';
@@ -243,11 +273,9 @@ DW.ready.then((me) => {
       pintar();
     });
     $('[data-pila]', el).addEventListener('input', (e) => {
-      if (e.target.dataset.w) ponColor(e.target.dataset.w, e.target.value);
-      else if (e.target.dataset.x) { const v = e.target.value.trim().replace(/^#?/, '#'); if (HEX.test(v)) ponColor(e.target.dataset.x, v); }
+      if (e.target.dataset.x) { const v = e.target.value.trim().replace(/^#?/, '#'); if (HEX.test(v)) ponColor(e.target.dataset.x, v); }
     });
-    $('[data-pila]', el).addEventListener('focusout', (e) => { if (e.target.dataset.x) e.target.value = ef()[e.target.dataset.x]; });
-    $('[data-pila]', el).addEventListener('click', (e) => { if (e.target.dataset.x) e.preventDefault(); });   // escribir el código no abre el selector
+    $('[data-pila]', el).addEventListener('focusout', (e) => { if (e.target.dataset.x) e.target.value = ef()[e.target.dataset.x].toUpperCase(); });
     $('[data-pals]', el).addEventListener('click', (e) => {
       const b = e.target.closest('[data-pal]'); if (!b) return;
       const p = PALETAS[+b.dataset.pal], w = { ...(st.web || {}) }; for (const k of [...COL, 'paleta']) delete w[k];
