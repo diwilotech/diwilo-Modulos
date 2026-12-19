@@ -157,11 +157,11 @@ export const AVISOS_CSS = FLOT_CSS + `
 .dwa-wa{position:fixed;right:18px;bottom:18px;z-index:150;width:56px;height:56px;border-radius:50%;background:#25d366;color:#fff;display:grid;place-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}.dwa-wa.dwa-alto{bottom:88px}
 .dwa-ck{position:fixed;left:18px;bottom:18px;z-index:160;max-width:440px;background:var(--dwa-bg);color:var(--dwa-ink);border:1px solid rgba(127,127,127,.25);border-radius:var(--dwa-r);box-shadow:0 10px 30px rgba(0,0,0,.2);padding:14px 16px;display:flex;gap:14px;align-items:center;font-size:.88rem;line-height:1.45}.dwa-ck p{margin:0}.dwa-ck a{color:inherit;text-decoration:underline}.dwa-ck .btn{white-space:nowrap}
 @media(max-width:600px){.dwa-ck{left:10px;right:10px;bottom:84px;max-width:none}}`;
-export const AVISOS_JS = `(function(){function g(s,k){try{return s.getItem(k)}catch(e){return null}}function p(s,k,v){try{s.setItem(k,v)}catch(e){}}var D={dia:864e5,semana:6048e5};
-document.querySelectorAll('[data-dwa]').forEach(function(el){var k='dwa_'+el.getAttribute('data-dwa'),f=el.getAttribute('data-dwa-frec')||'una',ses=f==='sesion',v=g(ses?sessionStorage:localStorage,k);
+export const AVISOS_JS = `(function(){function al(ses){try{return ses?sessionStorage:localStorage}catch(e){return null}}function g(s,k){try{return s.getItem(k)}catch(e){return null}}function p(s,k,v){try{s.setItem(k,v)}catch(e){}}var D={dia:864e5,semana:6048e5};
+document.querySelectorAll('[data-dwa]').forEach(function(el){var k='dwa_'+el.getAttribute('data-dwa'),f=el.getAttribute('data-dwa-frec')||'una',ses=f==='sesion',v=g(al(ses),k);
 if(f!=='siempre'&&v&&(!D[f]||Date.now()-(+v)<D[f]))return;
 setTimeout(function(){el.hidden=false},(+(el.getAttribute('data-dwa-ret')||0))*1000);
-el.addEventListener('click',function(e){if(e.target.closest('[data-dwa-cerrar]')||e.target===el){el.hidden=true;p(ses?sessionStorage:localStorage,k,ses?'1':String(Date.now()))}})});
+el.addEventListener('click',function(e){if(e.target.closest('[data-dwa-cerrar]')||e.target===el){el.hidden=true;p(al(ses),k,ses?'1':String(Date.now()))}})});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')document.querySelectorAll('.dwa-pop:not([hidden]) [data-dwa-cerrar]').forEach(function(b){b.click()})})})();`;
 export const hayAvisos = (config = {}) => { const a = config.avisos || {}; return !!(a.barra?.activo || a.emergente?.activo || a.whatsapp?.activo || a.chat?.activo || a.flotantes?.activo || a.idiomas_boton?.activo || a.cookies?.activo !== false); };
 

@@ -2,6 +2,8 @@
 
 ## 1.11.4 — 2026-12-19
 - Sitios por partes: toman EN VIVO los colores y letras de Marca (`conColores`): al entregar cada página y el blog se ponen `--mc-p`, `--mc-s`, `--mc-bg`, `--mc-ink`, `--mc-sf`, `--mc-mu`, `--mc-h` y `--mc-b`; el estilo del sitio los usa con respaldo, `var(--mc-p,#1e8a3b)`. Si la letra elegida no está en el sitio, se carga sola.
+- Aviso de cookies, barra y ventana emergente: ya salen también en `/s/<sitio>/` (en la dirección de Diwilo el navegador no deja guardar datos y el aviso fallaba).
+- Botones flotantes: nuevo tipo YouTube; el correo tiene su color; una clase como `.float-icon` del sitio ya no apaga el estilo base.
 
 ## 1.11.3 — 2026-12-18
 - El pie común es igual en todos los sitios: un solo bloque al final (copyright, frase de Diwilo y enlaces legales si existen); lo que el pie del sitio traía de eso pasa a ese bloque.

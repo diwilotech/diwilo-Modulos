@@ -239,7 +239,7 @@ DW.ready.then((me) => {
     const DW = marco && DIWILO && s.slug === 'diwilo';   // diwilo.com trae sus dos botones (WhatsApp y chat de IA) en su propio código
     const DW_MSG = 'Hola Diwilo, vengo del chat de diwilo.com. Quiero información sobre sus servicios.';
     const FLOT = [['whatsapp', 'WhatsApp', '573001234567'], ['maps', 'Google Maps', 'https://maps.app.goo.gl/…'], ['waze', 'Waze', 'https://waze.com/ul/…'], ['instagram', 'Instagram', 'https://instagram.com/…'],
-      ['facebook', 'Facebook', 'https://facebook.com/…'], ['tiktok', 'TikTok', 'https://tiktok.com/@…'], ['telefono', 'Llamar', '+57 300 123 4567'], ['correo', 'Correo', 'hola@negocio.com'], ['enlace', 'Otro enlace', 'https://…']];
+      ['facebook', 'Facebook', 'https://facebook.com/…'], ['tiktok', 'TikTok', 'https://tiktok.com/@…'], ['youtube', 'YouTube', 'https://youtube.com/@…'], ['telefono', 'Llamar', '+57 300 123 4567'], ['correo', 'Correo', 'hola@negocio.com'], ['enlace', 'Otro enlace', 'https://…']];
     // Lista de flotantes; el «Botón de WhatsApp» de antes entra aquí como un botón más
     const flItems = fl.items?.length ? fl.items : w.activo || w.numero ? [{ tipo: 'whatsapp', valor: w.numero || s.config.contacto?.whatsapp || '', mensaje: w.mensaje || '' }] : [];
     const flFila = (i = {}) => { const t = i.tipo || 'whatsapp', ph = (FLOT.find((f) => f[0] === t) || FLOT[0])[2], dis = RO ? ' disabled' : '';
