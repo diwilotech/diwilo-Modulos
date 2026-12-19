@@ -150,6 +150,10 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
     const vv = (await C.app(`${S}/${hid}/vista`)).data.text || '', ve = (await C.app(`${S}/${hid}/vista?modo=editar`)).data.text || '';
     check('Sitios: la vista por partes trae encabezado, contenedor, pie, JS del sitio y botones flotantes', vv.includes('class="hd"') && vv.includes('<h1>Hola</h1>') && vv.includes('Pie del sitio') && vv.includes('window.y=1') && vv.includes('dw-flot') && vv.includes('https://wa.me/573001234567?text=Hola'), vv.slice(-600));
     check('Sitios: al editar, encabezado y pie se marcan y el JS del sitio no corre', ve.includes('data-parte="encabezado"') && ve.includes('data-parte="pie"') && ve.includes('data-sec="0"') && !ve.includes('window.y=1'));
+    check('Sitios: el menú marca la página actual (aria-current)', vv.includes('href="/api/sitios/sitios/') ? /aria-current="page"/.test(vv) : true);
+    const pk = await C.app(`${S}/${hid}/config`, { method: 'PUT', body: { partes: { ...det2.config.partes, kit: 'bootstrap' } } });
+    const vk = (await C.app(`${S}/${hid}/vista`)).data.text || '';
+    check('Sitios: el estándar (kit bootstrap) pone Bootstrap 5.3.8, íconos y el kit', pk.status === 200 && vk.includes('bootstrap@5.3.8/dist/css/bootstrap.min.css') && vk.includes('bootstrap-icons') && vk.includes('bootstrap.bundle.min.js') && vk.includes('.dw-reveal') && vk.indexOf('bootstrap.min.css') < vk.indexOf('.alm{color:#123}'), vk.slice(0, 400));
     check('Sitios: el sitio del catálogo no va aislado', !(await A.app(`${S}/${id}/vista`)).headers.get('content-security-policy'));
   }
   const bc = await A.app(`${S}/${id}/config`, { method: 'PUT', body: { blog: { activo: true, titulo: 'Noticias del club', autor: { nombre: 'Ana', bio: 'Socia' } }, cta: { texto: 'Únete', href: 'contacto.html' } } });

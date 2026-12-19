@@ -8,6 +8,7 @@ import { catalogoPublico, normalizarDiseno } from './diseno.js';
 import { SECCION_TIPOS } from './render.js';
 import { FORMATO, TONOS, TRATOS } from './formato.js';
 import { HttpError } from '../../lib/http.js';
+import { BLOQUES } from './kit.js';
 import { listarEntradas, verEntrada, guardarEntrada, resumenBlog } from './blog.js';
 import { estadoDominio, conectarDominio } from './dominios.js';
 
@@ -72,9 +73,11 @@ export default [
       if (a.accion === 'agregar') sc.splice(i, 0, nuevo); else if (!sc[i]) throw new HttpError(400, 'No hay contenedor en esa posición'); else if (a.accion === 'quitar') sc.splice(i, 1); else sc[i] = nuevo;
       return { ...(await guardarPagina(c, Number(a.id), a.pagina, { titulo: p?.title || a.pagina, secciones: sc, seo_title: p?.seo_title, seo_desc: p?.seo_desc })), contenedores: sc.length };
     } },
-  { name: 'sitios.partes', modulo: 'sitios', rol: 'admin', tipo: 'escritura', description: 'Sitio por partes: cambia encabezado, pie, css, js o head (lo que no llega se conserva).',
-    inputSchema: S({ id: num(), encabezado: str(), pie: str(), css: str(), js: str(), head: str() }, ['id']),
+  { name: 'sitios.partes', modulo: 'sitios', rol: 'admin', tipo: 'escritura', description: 'Sitio por partes: cambia encabezado, pie, css, js, head o kit (lo que no llega se conserva). Estándar: kit "bootstrap".',
+    inputSchema: S({ id: num(), encabezado: str(), pie: str(), css: str(), js: str(), head: str(), kit: { type: 'string', enum: ['', 'bootstrap'] } }, ['id']),
     run: async (c, a) => { const s = await sitioCompleto(c, Number(a.id)), { id, ...cambios } = a; await cambiarConfig(c, Number(id), { partes: { ...(s.config.partes || {}), ...limpiar(cambios) } }); return { id, ok: true }; } },
+  { name: 'sitios.bloques', modulo: 'sitios', rol: 'staff', tipo: 'lectura', description: 'Catálogo del estándar (Bootstrap 5.3.8 + kit dw-*): bloques HTML para armar contenedores.',
+    inputSchema: S({ bloque: str('id; sin él, la lista') }), run: async (c, a) => (a.bloque ? BLOQUES.find((b) => b.id === a.bloque) || { error: 'No existe' } : { kit: 'bootstrap', variables: '--dw-p --dw-s --dw-ink --dw-bg --dw-r', bloques: BLOQUES.map(({ id, desc }) => ({ id, desc })) }) },
   { name: 'sitios.borrar_pagina', modulo: 'sitios', rol: 'admin', tipo: 'escritura', description: 'Borra una página del sitio (no se puede deshacer, pero lo ya publicado no cambia hasta volver a publicar). Pide confirmación a la persona antes.',
     inputSchema: S({ id: num(), slug: str() }, ['id', 'slug']), run: async (c, a) => borrarPagina(c, Number(a.id), a.slug) },
   { name: 'sitios.vista_previa', modulo: 'sitios', rol: 'staff', tipo: 'lectura', description: 'Enlace para ver una página del borrador en el navegador (con sesión) y, si pides `incluir_html`, su HTML completo para revisarlo.',

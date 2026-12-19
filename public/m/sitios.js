@@ -611,7 +611,9 @@ DW.ready.then((me) => {
       if (main) { const i = hs.indexOf(main); antes = hs.slice(0, i); despues = hs.slice(i + 1); cont = [...main.children]; }
       else { const ih = hs.findIndex((x) => x.tagName === 'HEADER'), ifo = hs.findIndex((x) => x.tagName === 'FOOTER'); antes = hs.slice(0, ih + 1); despues = ifo >= 0 ? hs.slice(ifo) : []; cont = hs.slice(ih + 1, ifo >= 0 ? ifo : hs.length); }
       const nombre = (x) => String(x.id || x.querySelector('h1,h2,h3')?.textContent || x.className || x.tagName).replace(/\s+/g, ' ').trim().slice(0, 60);
-      return { partes: { head: head.join('\n'), css, js, encabezado: antes.map((x) => x.outerHTML).join('\n'), pie: despues.map((x) => x.outerHTML).join('\n'), envoltura }, clasePag, titulo: doc.title,
+      // Si el HTML trae Bootstrap, se usa el estándar (kit bootstrap) y no se repite su CSS/JS en el head
+      const bs = head.some((h) => /bootstrap(@|\.min|\.bundle)/i.test(h)), hd = bs ? head.filter((h) => !/bootstrap(-icons)?(@|\.min|\.bundle|\/)/i.test(h)) : head;
+      return { partes: { kit: bs ? 'bootstrap' : '', head: hd.join('\n'), css, js, encabezado: antes.map((x) => x.outerHTML).join('\n'), pie: despues.map((x) => x.outerHTML).join('\n'), envoltura }, clasePag, titulo: doc.title,
         contenedores: cont.map((x) => ({ tipo: 'contenedor', datos: { nombre: nombre(x), html: x.outerHTML } })) };
     }
     const fa = $('[data-imp-arch]', el);

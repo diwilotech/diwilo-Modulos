@@ -6,6 +6,7 @@
 // corre al terminar de cargar la página (DOMContentLoaded), cuando ya están los botones flotantes y los avisos.
 // Al guardar se arma también config.marco (derivado), así la publicación, el blog y el aislamiento funcionan igual que con un marco.
 import { HttpError } from '../../lib/http.js';
+import { KIT_HEAD, KIT_CSS, KIT_JS, KIT_JS_SRC } from './kit.js';
 
 const T = (v, n) => String(v ?? '').trim().slice(0, n);
 const MAPAS = /^https:\/\/(www\.google\.com\/maps|maps\.google\.com|www\.openstreetmap\.org|www\.youtube(-nocookie)?\.com\/embed\/|player\.vimeo\.com\/video\/)/i;
@@ -27,7 +28,7 @@ export function partesOk(x) {
   if (!x || typeof x !== 'object') throw new HttpError(400, 'partes debe ser { encabezado, pie, css, js, head }');
   const o = {
     head: T(x.head, 20000), css: String(x.css ?? '').slice(0, 150000).replace(/<\/style/gi, ''), js: String(x.js ?? '').slice(0, 60000).replace(/<\/script/gi, ''),
-    encabezado: limpiarHtml(x.encabezado), pie: limpiarHtml(x.pie), envoltura: clase(x.envoltura),
+    encabezado: limpiarHtml(x.encabezado), pie: limpiarHtml(x.pie), envoltura: clase(x.envoltura), kit: x.kit === 'bootstrap' ? 'bootstrap' : '',
     clases: Object.fromEntries(Object.entries(x.clases || {}).filter(([k, v]) => /^[a-z0-9-]{1,40}$/.test(k) && clase(v)).map(([k, v]) => [k, clase(v)]).slice(0, 60)),
   };
   if (!o.encabezado && !o.pie && !o.css) throw new HttpError(400, 'El sitio por partes necesita al menos encabezado, pie o estilo');
@@ -37,12 +38,14 @@ export function partesOk(x) {
 // El marco (head, cabecera, pie) que sale de las partes. Con modo (vista para editar): marca encabezado y pie y no corre el JS del sitio.
 export function marcoDePartes(p, { modo = '', lang = 'es' } = {}) {
   const head = modo ? String(p.head || '').replace(/<script\b[\s\S]*?<\/script\s*>/gi, '') : String(p.head || '');
-  const editar = modo ? '<style>.reveal,[data-reveal]{opacity:1!important;transform:none!important}[data-parte]{display:block}</style>' : '';
+  const editar = modo ? '<style>.reveal,[data-reveal],.dw-reveal{opacity:1!important;transform:none!important}[data-parte]{display:block}</style>' : '';
+  // Estándar (kit bootstrap): Bootstrap e íconos antes del estilo del sitio; su JS y el del kit al final
+  const kit = p.kit === 'bootstrap', kh = kit ? `${KIT_HEAD}\n<style>${KIT_CSS}</style>\n` : '', kj = kit && !modo ? `<script src="${KIT_JS_SRC}"></script>\n<script>${KIT_JS}</script>\n` : '';
   const env = p.envoltura ? `<div class="${p.envoltura}">\n` : '';
   return {
-    head: `<!DOCTYPE html>\n<html lang="${lang}">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>__TITLE__</title>\n<meta name="description" content="__DESC__">\n<meta property="og:title" content="__TITLE__">\n<meta property="og:description" content="__DESC__">\n<meta property="og:type" content="__OGTYPE__">\n${head}\n<style>${p.css || ''}\n${FLOT_CSS}</style>${editar}\n__HEADEXTRA__\n</head>\n<body>\n`,
+    head: `<!DOCTYPE html>\n<html lang="${lang}">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>__TITLE__</title>\n<meta name="description" content="__DESC__">\n<meta property="og:title" content="__TITLE__">\n<meta property="og:description" content="__DESC__">\n<meta property="og:type" content="__OGTYPE__">\n${kh}${head}\n<style>${p.css || ''}</style>${editar}\n__HEADEXTRA__\n</head>\n<body>\n`,
     cabecera: env + (modo ? `<div data-parte="encabezado">${p.encabezado || ''}</div>` : p.encabezado || ''),
-    pie: `${modo ? `<div data-parte="pie">${p.pie || ''}</div>` : p.pie || ''}\n${env ? '</div>\n' : ''}${!modo && p.js ? `<script>addEventListener('DOMContentLoaded',function(){\n${p.js}\n});</script>\n` : ''}</body>\n</html>`,
+    pie: `${modo ? `<div data-parte="pie">${p.pie || ''}</div>` : p.pie || ''}\n${env ? '</div>\n' : ''}${kj}${!modo && p.js ? `<script>addEventListener('DOMContentLoaded',function(){\n${p.js}\n});</script>\n` : ''}</body>\n</html>`,
     clases: p.clases || {},
   };
 }

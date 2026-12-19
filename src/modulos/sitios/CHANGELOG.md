@@ -1,5 +1,10 @@
 # Sitios web — cambios
 
+## 1.10.0 — 2026-12-18
+- **Estándar de sitios** (`kit.js`): `config.partes.kit = 'bootstrap'` pone Bootstrap 5.3.8 y Bootstrap Icons 1.13.1 antes del estilo del sitio, su JS al final y el kit Diwilo (variables `--dw-*`, `btn-dw`, `dw-sec`, `dw-card`, `dw-hero`, `dw-reveal`, cifras `data-dw-count`). Catálogo de bloques (portada, texto y foto, tarjetas, cifras, galería, testimonios, preguntas, llamado, contacto, precios) para la IA: `sitios.bloques`; `sitios.partes` acepta `kit`.
+- «Traer HTML» reconoce Bootstrap en el archivo y usa el estándar.
+- El estilo base de flotantes ya no se repite en el head del sitio por partes.
+
 ## 1.9.1 — 2026-12-18
 - Botones flotantes como **lista** en Avisos (agregar, ordenar, quitar; tipos: WhatsApp, Maps, Waze, Instagram, Facebook, TikTok, llamar, correo u otro enlace). El «Botón de WhatsApp» aparte entra a la lista. La IA los crea y ordena (`avisos.flotantes` en `sitios.config`).
 - El estilo base de flotantes e idioma solo va cuando el CSS del sitio no les da forma (`dw-flot--auto`, `dw-idioma--auto`); antes chocaba con el del sitio (botones estirados, idioma a lo ancho).
