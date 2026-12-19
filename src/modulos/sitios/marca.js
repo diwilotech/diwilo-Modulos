@@ -40,6 +40,22 @@ export async function conMarca(env, s) {
   return { ...s, frase: (marco ? s.frase || m.lema : m.lema || s.frase) || '', diseno: texto ? JSON.stringify(diseno) : diseno, config: texto ? JSON.stringify(config) : config, marca: m };
 }
 
+// Sitios por partes: los colores y letras de Marca EN VIVO, al entregar la página (sin volver a publicar). Su estilo los toma con
+// var(--mc-p, #respaldo): --mc-p principal, --mc-s acento, --mc-bg fondo, --mc-ink texto, --mc-sf superficie, --mc-mu texto tenue, --mc-h y --mc-b letras.
+// Solo si el negocio eligió colores propios en Marca; si no, valen los de respaldo del sitio.
+const HEX = /^#[0-9a-f]{3,8}$/i, LETRA = /^[A-Za-z0-9 ]{2,60}$/;
+export function conColores(html, s) {
+  const m = s?.marca, h = String(html), fin = h.indexOf('</head>');
+  if (!m?.propia || fin < 0 || !obj(s.config).partes) return h;
+  const v = ['p', 's', 'bg', 'ink', 'sf', 'mu'].filter((k) => HEX.test(m[k] || '')).map((k) => `--mc-${k}:${m[k]}`);
+  const letras = [['h', m.fuente_h], ['b', m.fuente]].filter(([, f]) => LETRA.test(f || ''));
+  for (const [k, f] of letras) v.push(`--mc-${k}:"${f}"`);
+  // Se piden a Google solo las letras que el sitio usa de Marca y que su propio head no trae
+  const head = h.slice(0, fin), faltan = [...new Set(letras.filter(([k]) => head.includes(`var(--mc-${k}`)).map(([, f]) => f))].filter((f) => !head.includes(`family=${f.replace(/ /g, '+')}`));
+  const link = faltan.length ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${faltan.map((f) => `family=${f.replace(/ /g, '+')}:wght@400;500;600;700`).join('&')}&display=swap">\n` : '';
+  return `${head}${link}<style id="dw-marca">:root{${v.join(';')}}</style>\n${h.slice(fin)}`;
+}
+
 // La imagen del logo de Marca ({ mime, data_url } o null)
 export async function logoMarca(env, businessId) {
   const r = await env.DB.prepare("SELECT data_url FROM mc_logos WHERE business_id = ? AND tipo = 'horizontal'").bind(businessId).first()

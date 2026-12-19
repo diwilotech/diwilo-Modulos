@@ -35,7 +35,7 @@ import { seoOk, avisosOk, redireccionesOk, formularioOk, idiomasOk, traducciones
 import { recibirFormulario, rutasFormulario } from './formulario.js';
 import { copiaSitio } from './copia.js';
 import { rutasDominios, quitarDominio } from './dominios.js';
-import { conMarca, logoMarca, LOGO_MARCA } from './marca.js';
+import { conMarca, logoMarca, LOGO_MARCA, conColores } from './marca.js';
 
 import { publica, vistaPanel, DIWILO } from './aislado.js';
 import { partesOk, marcoDePartes, limpiarHtml } from './partes.js';
@@ -218,13 +218,13 @@ export async function vista(c, id, slug, modo = '', idioma = '') {
   // El blog vivo también se ve desde el panel (lista y entradas publicadas), con los enlaces por la misma vista
   if (/^blog(\/[a-z0-9-]+)?$/.test(slug || '') && s.config.blog?.activo) {
     const b = await blogPublico(c.env, { ...s, config: JSON.stringify(s.config), diseno: JSON.stringify(s.diseno) }, slug, { base: '__BASE__', query: c.url?.search?.slice(1) || '' });
-    if (b?.status === 200 && typeof b.body === 'string') return conFirma(b.body, s.name, s.config).replaceAll('__BASE__blog/img/', `${B}/sitios/${s.id}/blog/img/`)
+    if (b?.status === 200 && typeof b.body === 'string') return conColores(conFirma(b.body, s.name, s.config), s).replaceAll('__BASE__blog/img/', `${B}/sitios/${s.id}/blog/img/`)
       .replace('<link rel="stylesheet" href="css/sitio.css"><link rel="stylesheet" href="blog/blog.css">', () => `<style>${siteCss(s.diseno)}\n${BLOG_CSS}</style>`).replace(/<base href="[^"]*">/, '');
   }
   const p = s.paginas.find((x) => x.slug === (slug || 'inicio')) || (slug ? null : s.paginas[0]);
   if (!p) throw new HttpError(404, 'Esa página no existe');
   if (idioma && idioma !== idiomasDe(s.config).principal && IDIOMAS[idioma]) return renderTraducida(s, p, s.paginas, idioma, { inline: true });
-  const m = ['editar', 'calor'].includes(modo) ? modo : '', html = renderPagina(s, p, s.paginas, { inline: true, modo: m });
+  const m = ['editar', 'calor'].includes(modo) ? modo : '', html = conColores(renderPagina(s, p, s.paginas, { inline: true, modo: m }), s);
   return m ? altoFijo(html) : conFirma(html, s.name, s.config);
 }
 // En editar/calor el marco se estira al alto de la página: las medidas en «vh» crecerían con él sin parar (la portada se volvía enorme). Van como en una pantalla de 760 px.
@@ -236,7 +236,7 @@ export async function exportar(c, id) {
   const s = await sitioCompleto(c, id);
   if (!s.paginas.length) throw new HttpError(404, 'El sitio aún no tiene páginas');
   const files = archivosDe(s, s.paginas);
-  for (const k of Object.keys(files)) if (k.endsWith('.html')) files[k] = conFirma(files[k], s.name, s.config);
+  for (const k of Object.keys(files)) if (k.endsWith('.html')) files[k] = conColores(conFirma(files[k], s.name, s.config), s);
   for (const i of await all(c.env, 'SELECT nombre, data_url FROM sw_imagenes WHERE site_id = ? AND business_id = ? ORDER BY nombre', id, c.businessId)) files[`img/${i.nombre}`] = i.data_url;   // imágenes como data URL
   if (s.config.logo === LOGO_MARCA) { const lm = await logoMarca(c.env, c.businessId); if (lm) files[LOGO_MARCA] = lm.data_url; }   // el logo de Marca
   return files;
@@ -347,7 +347,7 @@ async function entregar0(env, s0, ruta, { method = 'GET', body = '', query = '',
   if (rd) return rd;
   // Blog: vivo (no espera a volver a publicar el sitio)
   const blog = await blogPublico(env, s, r0.replace(/\/+$/, ''), { base, host, query, accept, ua, method, body });
-  if (blog) return method === 'GET' && blog.status === 200 && /text\/html/.test(blog.headers?.['content-type'] || '') && typeof blog.body === 'string' ? { ...blog, body: conFirma(blog.body, s.name, config).replace('</body>', () => `${MEDIDOR}</body>`) } : blog;
+  if (blog) return method === 'GET' && blog.status === 200 && /text\/html/.test(blog.headers?.['content-type'] || '') && typeof blog.body === 'string' ? { ...blog, body: conColores(conFirma(blog.body, s.name, config), s).replace('</body>', () => `${MEDIDOR}</body>`) } : blog;
   if (method !== 'GET') return noEncontrado();
   const r = r0.replace(/\/+$/, '') || 'index.html';
   if (r === LOGO_MARCA) { const lm = await logoMarca(env, s.business_id); return lm ? { status: 200, headers: { ...cabImg(lm.mime), 'cache-control': 'public, max-age=300' }, body: aBytes(lm.data_url) } : noEncontrado(); }
@@ -367,7 +367,7 @@ async function entregar0(env, s0, ruta, { method = 'GET', body = '', query = '',
   let cuerpo = files[r] ?? (files[`${r}.html`] ?? (/\/$|^[a-z]{2}$/.test(r) ? files[`${r.replace(/\/$/, '')}/index.html`] : null) ?? null);
   if (cuerpo == null) return noEncontrado();
   cuerpo = cuerpo.replace(/<script src="[^"]*js\/analitica\.js"[^>]*><\/script>/, MEDIDOR);
-  if (/<\/body>/.test(cuerpo)) cuerpo = conFirma(cuerpo, s.name, config);
+  if (/<\/body>/.test(cuerpo)) cuerpo = conColores(conFirma(cuerpo, s.name, config), s);
   const ext = (r.match(/\.([a-z]+)$/) || [, 'html'])[1], marco = !!config.marco?.head;
   // Con marco propio (sitios de Diwilo, HTML de confianza) no se aplica la CSP estricta: trae sus propios scripts (chat, analítica)
   return { status: 200, headers: { 'content-type': TIPOS[ext] || TIPOS.html, 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff', ...(marco ? {} : { 'content-security-policy': CSP(config) }), 'referrer-policy': 'strict-origin-when-cross-origin' }, body: cuerpo };
