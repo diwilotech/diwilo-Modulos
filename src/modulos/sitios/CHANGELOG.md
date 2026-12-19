@@ -1,5 +1,12 @@
 # Sitios web — cambios
 
+## 1.14.0 — 2026-12-19
+- Para crear el sitio primero se completa Marca: la pantalla muestra qué falta y lleva a llenarlo (restaurar una copia sigue disponible).
+- Pestaña **«Páginas»**: solo páginas y secciones del inicio; el estilo pasó a Marca y se toma al leer el sitio.
+- **Avisos creados y apagados** en todos los sitios con los datos de Marca (barra, ventana, botones flotantes, idiomas); prender uno conserva su texto.
+- Estado, páginas, versión y «Ver el sitio» en la cabecera, en todas las pestañas.
+- En Ver, Editar y Mapa de calor los enlaces de la vista no cambian de página (daban error).
+
 ## 1.13.0 — 2026-12-19
 - **Cada dato en un solo lugar**: nombre, qué hace el negocio, contenido real, referencias, contacto, imagen al compartir, ícono y lo de Google pasan a **Marca** (migración 0059). El sitio los toma al leerse. La pestaña queda como «Páginas y estilo».
 - **Dirección y dominio** los maneja Diwilo desde su panel (Negocios → Sitio web); la app responde 403. Se quitaron `GET /sitios/todos` y la herramienta `sitios.dominio_conectar`.

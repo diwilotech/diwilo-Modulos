@@ -32,7 +32,7 @@ export default [
   {
     name: 'marca.cambiar_identidad', modulo: 'marca', rol: 'admin', tipo: 'escritura',
     description: 'Cambia los datos del negocio: descripción, lema, contenido real y contacto. De aquí los toman el sitio web, el chat y los asistentes.',
-    inputSchema: S({ descripcion: { type: 'string', description: 'Qué hace el negocio, en pocas frases' }, lema: { type: 'string', description: 'Frase corta de la marca' }, contenido: { type: 'string', description: 'Servicios, historia, cifras, horarios, precios (máx. 4000)' }, correo: { type: 'string' }, telefono: { type: 'string' }, whatsapp: { type: 'string' }, direccion: { type: 'string' } }),
+    inputSchema: S({ descripcion: { type: 'string', description: 'Qué hace el negocio, en pocas frases' }, lema: { type: 'string', description: 'Frase corta de la marca' }, contenido: { type: 'string', description: 'Servicios, historia, cifras, horarios, precios' }, referencias: { type: 'string', description: 'Links y notas' }, gusta: { type: 'string' }, no_gusta: { type: 'string' }, correo: { type: 'string' }, telefono: { type: 'string' }, whatsapp: { type: 'string' }, direccion: { type: 'string' } }),
     run: async (c, a) => {
       const m = await saveMarca(c, { ...(a.descripcion !== undefined ? { descripcion: a.descripcion } : {}), ...(a.lema !== undefined ? { lema: a.lema } : {}), ficha: a });
       return { descripcion: m.descripcion || null, lema: m.lema || null, ...m.ficha };

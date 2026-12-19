@@ -1,5 +1,11 @@
 # Marca e IA — cambios
 
+## 3.1.0 — 2026-12-19
+- **Estilo del sitio** (pestaña nueva, `GET|PUT /api/marca/estilo`, `mc_marca.ficha.forma`): estilo, portada, bordes y botones, espacio, menú y animaciones. Antes estaba en Sitio web.
+- Identidad: ejemplo largo en «Contenido real», «Referencias» del mismo tamaño (12.000 letras) y campos nuevos «Qué te gusta» y «Qué no te gusta». «Así la ve la IA» muestra todo y cambia al escribir.
+- El logo aparece siempre: si la app no tiene, se usa el ícono o el vertical de Marca, y la app lo copia para su menú (`GET /api/marca/logo` → `efectivo`).
+- «Usar en otros lados» usa los 4 colores propios en la muestra, el CSS, los prompts y el JSON. `GET /api/marca` trae `lista_web`: lo que falta para crear el sitio.
+
 ## 3.0.1 — 2026-12-19
 - Los colores se editan en **HEX** con un selector propio (código y barras de color, intensidad y claridad); ya no se abre el del navegador, que mostraba RGB. «Personalizado» muestra el código de cada color.
 

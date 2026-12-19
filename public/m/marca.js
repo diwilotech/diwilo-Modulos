@@ -22,8 +22,8 @@ DW.ready.then((me) => {
 
   const load = async () => {
     try { D = await api(B); } catch (x) { host.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
-    D.logoApp = me.settings.logo ? null : await api(`${B}/logo`).then((r) => r.data_url || null).catch(() => null);   // la copia del módulo (p. ej. dentro de Diwilo Admin)
-    ({ kit, identidad }[tabAct] || marca)(host);
+    D.logoApp = me.settings.logo ? null : await api(`${B}/logo`).then((r) => r.efectivo?.data_url || r.data_url || null).catch(() => null);   // la copia del módulo (p. ej. dentro de Diwilo Admin)
+    ({ kit, identidad, estilo }[tabAct] || marca)(host);
     espejoDelLogo();
   };
 
@@ -50,9 +50,25 @@ DW.ready.then((me) => {
   // Un negocio que ya tenía logo en la app: se copia al módulo (una sola vez) para que el kit lo traiga.
   let espejando = false;
   async function espejoDelLogo() {
-    if (espejando || !CAN || !me.settings?.logo || D?.marca.tiene_logo) return;
+    if (espejando || !CAN) return;
+    if (!me.settings?.logo) return logoALaApp();
+    if (D?.marca.tiene_logo) return;
     espejando = true;
     try { const r = await fetch(me.settings.logo, { credentials: 'same-origin' }); if (r.ok) await api(`${B}/logo`, { method: 'PUT', body: { dataUrl: await toDataUrl(await r.blob()) } }); } catch { /* sin copia: el kit sale sin logo */ }
+  }
+
+  // Al revés: si la app no tiene logo pero en Marca hay uno (el de la app, el ícono o el vertical), la app lo usa en el menú y la bienvenida.
+  async function logoALaApp() {
+    if (espejando || !CAN || me.settings?.logo || location.pathname.startsWith('/admin/m/')) return;
+    espejando = true;
+    try {
+      const l = (await api(`${B}/logo`)).efectivo; if (!l || l.tipo === 'horizontal') return;
+      const im = new Image(); await new Promise((ok, mal) => { im.onload = ok; im.onerror = mal; im.src = l.data_url; });
+      const W = im.naturalWidth || 256, H = im.naturalHeight || 256, k = 256 / Math.max(W, H), cv = document.createElement('canvas'); cv.width = cv.height = 256;
+      cv.getContext('2d').drawImage(im, (256 - W * k) / 2, (256 - H * k) / 2, W * k, H * k);
+      me.settings = { ...me.settings, ...(await api('/api/settings/logo', { method: 'PUT', body: { dataUrl: cv.toDataURL('image/png') } })) };
+      if (me.settings.logo) document.querySelectorAll('.dw-brand__logo').forEach((x) => { x.innerHTML = `<img src="${esc(me.settings.logo)}" alt="">`; });
+    } catch { /* sin permiso o sin almacenamiento: la app sigue con la inicial */ }
   }
 
   /* ---------- Marca ---------- */
@@ -327,6 +343,35 @@ DW.ready.then((me) => {
     };
   }
 
+  /* ---------- Estilo del sitio: bordes, espacio, botones, menú, portada y animaciones (los toma Sitio web) ---------- */
+  async function estilo(el) {
+    let R; try { R = await api(`${B}/estilo`); } catch (x) { el.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
+    const O = R.opciones, f = R.forma, aj = f.ajustes || {}, an = new Set(f.animaciones || []), dis = CAN ? '' : ' disabled', grupos = {};
+    for (const a of O.animaciones) (grupos[a.categoria] ||= []).push(a);
+    const op = (v, t, s) => `<option value="${esc(v)}"${v === s ? ' selected' : ''}>${esc(t)}</option>`;
+    const sel = (n, t, ops, v, col) => `<div class="${col}"><label class="form-label small mb-1" for="me-${n}">${t}</label><select class="form-select" id="me-${n}" name="${n}"${dis}>${ops.map(([id, x]) => op(id, x, v)).join('')}</select>${['estilo', 'portada'].includes(n) ? `<div class="form-text" data-d="${n}"></div>` : ''}</div>`;
+    el.innerHTML = `${R.a_la_medida ? '<div class="alert alert-info small py-2">Tu sitio de ahora tiene un diseño hecho a la medida: esto no lo cambia. Se usa si la IA lo vuelve a armar.</div>' : ''}
+      <div class="row g-3"><div class="col-lg-7"><div class="dw-card" data-forma><h2 class="h6 mb-1">Estilo</h2><p class="small text-body-secondary mb-3">La forma de tu sitio web. Los colores y las letras están en «Colores y letras».</p>
+        <div class="row g-3">${sel('estilo', 'Estilo', O.estilos.map((e) => [e.id, `${e.nombre}${e.referencia ? ` · ${e.referencia}` : ''}`]), f.estilo, 'col-12')}${sel('portada', 'Portada (foto y texto)', O.portadas.map((p) => [p.id, p.nombre]), f.portada, 'col-12')}
+          ${sel('bot', 'Forma de los bordes y botones', O.botones, aj.bot, 'col-md-4')}${sel('dens', 'Espacio', O.densidad, aj.dens, 'col-md-4')}${sel('menu', 'Menú', O.menu, aj.menu, 'col-md-4')}
+          <details class="col-12"><summary class="small fw-semibold">Animaciones</summary><div class="row g-1 small mt-1">${Object.entries(grupos).map(([g, l]) => `<div class="col-12 fw-semibold mt-2">${esc(g)}</div>${l.map((a) => `<div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" data-anim="${esc(a.id)}"${an.has(a.id) ? ' checked' : ''}${dis}> ${esc(a.nombre)} <span class="text-body-secondary">— ${esc(a.descripcion)}</span></label></div>`).join('')}`).join('')}</div></details></div>
+        ${CAN ? '<div class="d-flex align-items-center gap-2 mt-3"><button class="btn btn-primary" data-save><i class="bi bi-check-lg me-1"></i>Guardar</button><span class="small text-danger" data-err></span></div>' : ''}</div></div>
+        <div class="col-lg-5"><div class="dw-card"><div class="small text-body-secondary mb-2">Así se ve la forma</div><div data-muestra></div></div></div></div>`;
+    const w = D.marca.web || {}, c = { p: w.p || D.marca.paleta[500], bg: w.bg || '#ffffff', ink: w.ink || '#1f2937' }, v = (n) => $(`[name="${n}"]`, el).value;
+    const pinta = () => {
+      const r = { recto: 0, suave: 8, redondo: 16, pildora: 999 }[v('bot')] ?? 8, rc = Math.min(r, 22), g = { compacta: 12, normal: 22, airy: 36 }[v('dens')] ?? 22;
+      $('[data-muestra]', el).innerHTML = `<div class="border overflow-hidden" style="border-radius:${rc}px;background:${esc(c.bg)};color:${esc(c.ink)};padding:${g}px"><div style="height:70px;border-radius:${rc}px;background:${esc(c.p)};opacity:.22;margin-bottom:${g}px"></div><div style="font-weight:700;font-size:1.2rem">${esc(D.marca.lema || 'Tu título aquí')}</div><div class="small" style="margin:${g / 2}px 0">Un texto corto de ejemplo, para ver el espacio.</div><span class="small" style="display:inline-block;background:${esc(w.p ? c.p : D.marca.paleta[600])};color:${pisa(c.p)};padding:9px 18px;border-radius:${r}px">Escríbenos</span></div>`;
+      for (const [n, l] of [['estilo', O.estilos], ['portada', O.portadas]]) $(`[data-d="${n}"]`, el).textContent = l.find((x) => x.id === v(n))?.descripcion || '';
+    };
+    const pisa = (h) => { const [a, b, d] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return 0.299 * a + 0.587 * b + 0.114 * d > 150 ? '#111' : '#fff'; };
+    pinta(); $('[data-forma]', el).onchange = pinta;
+    $('[data-save]', el)?.addEventListener('click', async (e) => {
+      const b = e.currentTarget; b.disabled = true; $('[data-err]', el).textContent = '';
+      try { await api(`${B}/estilo`, { method: 'PUT', body: { estilo: v('estilo'), portada: v('portada'), ajustes: { bot: v('bot'), dens: v('dens'), menu: v('menu') }, animaciones: $$('[data-anim]', el).filter((i) => i.checked).map((i) => i.dataset.anim) } }); toast('Guardado'); } catch (x) { $('[data-err]', el).textContent = x.message; }
+      b.disabled = false;
+    });
+  }
+
   /* ---------- Usar en otros lados: el kit de marca para webs, apps, chats y agentes ---------- */
   const copiar = async (t) => { try { await navigator.clipboard.writeText(t); toast('Copiado'); } catch { prompt('Copia el texto:', t); } };
   async function kit(el) {
@@ -334,18 +379,19 @@ DW.ready.then((me) => {
     let K;
     try { K = await api(`${B}/kit`); } catch (x) { el.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
     const piezas = [
-      ['CSS de la marca', 'Pégalo en tu web o app: trae el color y la letra del negocio como variables.', K.css],
+      ['CSS de la marca', 'Pégalo en tu web o app: trae tus 4 colores y tus letras como variables.', K.css],
       ['Tipografía (HTML)', 'Va dentro del <head> de tu página.', K.tipografia.html],
       ['Prompt del chat', 'Para el asistente de IA dentro de una app o una web.', K.prompts.chat],
       ['Prompt del asistente externo (MCP)', 'Para Claude u otro asistente conectado al negocio.', K.prompts.mcp],
       ['Prompt de agentes y automatizaciones', 'Para agentes de IA que trabajan solos.', K.prompts.agente],
     ];
-    const completo = async () => JSON.stringify(await api(`${B}/kit?logo=1`), null, 2); // con el logo incluido
+    // Con el logo incluido. Los 4 colores de la marca van tal cual, sin los tonos calculados
+    const completo = async () => { const k = await api(`${B}/kit?logo=1`); return JSON.stringify({ ...k, color: { propios: k.color.propios, ...k.color.marca } }, null, 2); };
+    const C4 = [['principal', 'Principal', 'botones y enlaces'], ['acento', 'Acento', 'detalles'], ['fondo', 'Fondo', 'fondo de la página'], ['texto', 'Texto', 'letra']].map(([k, n, u]) => [k, n, u, K.color.marca[k]]);
     el.innerHTML = `<div class="dw-card mb-3"><div class="d-flex flex-wrap align-items-center gap-3">
-        <span class="rounded-circle d-grid" style="width:44px;height:44px;background:${esc(K.color.principal)};place-items:center"><i class="bi bi-palette text-white"></i></span>
-        <div class="flex-grow-1"><div class="fw-semibold">${esc(K.color.nombre)} <span class="small text-body-secondary font-monospace">${esc(K.color.principal)}</span>${K.color.sigue_a_la_app ? ' <span class="badge text-bg-light">sigue a tu app</span>' : ''}</div>
-          <div class="small text-body-secondary">${esc(K.tipografia.nombre)} · fondo ${K.fondo.efectivo === 'claro' ? 'blanco' : 'negro'} · tono ${esc(K.tono.nombre.toLowerCase())}${K.logo ? ' · con logo' : ''}</div></div>
-        <div class="d-flex gap-2"><button class="btn btn-primary btn-sm" data-json><i class="bi bi-clipboard me-1"></i>Copiar kit completo (JSON)</button><button class="btn btn-outline-primary btn-sm" data-down><i class="bi bi-download me-1"></i>Descargar</button></div></div><div class="mt-3"><div class="d-flex rounded-3 overflow-hidden border">${Object.entries(K.color.paleta || {}).filter(([k]) => /^\d+$/.test(k)).map(([n, c]) => `<span style="flex:1;height:34px;background:${esc(c)}" title="${n} · ${esc(c)}"></span>`).join('')}</div></div></div>
+        <div class="flex-grow-1"><div class="fw-semibold">Tus 4 colores${K.color.propios ? '' : ' <span class="badge text-bg-light">salen del color de tu app</span>'}</div>
+          <div class="small text-body-secondary">Letras: ${esc(K.tipografia.titulos)}${K.tipografia.titulos === K.tipografia.nombre ? '' : ` y ${esc(K.tipografia.nombre)}`} · tono ${esc(K.tono.nombre.toLowerCase())}${K.logo ? ' · con logo' : ''}</div></div>
+        <div class="d-flex gap-2"><button class="btn btn-primary btn-sm" data-json><i class="bi bi-clipboard me-1"></i>Copiar kit completo (JSON)</button><button class="btn btn-outline-primary btn-sm" data-down><i class="bi bi-download me-1"></i>Descargar</button></div></div><div class="row g-2 mt-2">${C4.map(([, n, u, c]) => `<div class="col-6 col-lg-3"><button type="button" class="btn p-0 w-100 text-start border rounded-3 overflow-hidden" data-hex="${esc(c)}" title="Copiar ${esc(c)}"><span class="d-block" style="height:56px;background:${esc(c)}"></span><span class="d-block px-2 py-1 small"><b>${n}</b> <span class="font-monospace">${esc(c.toUpperCase())}</span><br><span class="text-body-secondary">${u}</span></span></button></div>`).join('')}</div></div>
       <div class="row g-3">${piezas.map(([t, a], i) => `<div class="col-lg-6"><div class="dw-card h-100"><div class="d-flex align-items-start gap-2"><div class="flex-grow-1"><h2 class="h6 mb-0">${esc(t)}</h2><div class="small text-body-secondary">${esc(a)}</div></div>
           <button class="btn btn-sm btn-outline-primary" data-cp="${i}"><i class="bi bi-clipboard me-1"></i>Copiar</button></div>
           <pre class="small mt-2 mb-0 p-2 rounded-3" style="white-space:pre-wrap;max-height:220px;overflow:auto;background:rgba(var(--bs-body-color-rgb),.06)">${esc(piezas[i][2])}</pre></div></div>`).join('')}
@@ -355,6 +401,7 @@ DW.ready.then((me) => {
           <li><b>Asistente externo (MCP):</b> la herramienta <code>marca_kit_de_marca</code>; pídele «crea mi landing con la marca del negocio».</li>
           <li><b>Otro Worker de Diwilo</b> (generador de webs o de agentes): <code>env.MODULOS.marca(app, businessId)</code>.</li></ul></div></div></div>`;
     el.onclick = async (e) => {
+      const hx = e.target.closest('[data-hex]'); if (hx) return copiar(hx.dataset.hex.toUpperCase());
       if (e.target.closest('[data-json]')) return copiar(await completo());
       if (e.target.closest('[data-down]')) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([await completo()], { type: 'application/json' })); a.download = 'kit-de-marca.json'; a.click(); URL.revokeObjectURL(a.href); return; }
       const b = e.target.closest('[data-cp]'); if (b) copiar(piezas[+b.dataset.cp][2]);
@@ -390,11 +437,12 @@ DW.ready.then((me) => {
   async function identidad(el) {
     const m = D.marca, F = m.ficha || {}, O = D.opciones, nombre = D.negocio.nombre || me.business.name || '', dis = CAN ? '' : 'disabled';
     const campo = (id, t, ph = '', extra = '', col = 'col-sm-6') => `<div class="${col}"><label class="form-label small mb-1" for="mc-${id}">${t}</label><input class="form-control" id="mc-${id}" data-fi="${id}" value="${esc(F[id] || '')}" placeholder="${ph}" ${extra} ${dis}></div>`;
-    const texto = (id, t, filas, ph) => `<label class="form-label small mb-1 mt-3" for="mc-${id}">${t}</label><textarea class="form-control" id="mc-${id}" data-fi="${id}" rows="${filas}" maxlength="4000" placeholder="${ph}" ${dis}>${esc(F[id] || '')}</textarea>`;
+    const texto = (id, t, filas, ph, max = 12000) => `<label class="form-label small mb-1 mt-3" for="mc-${id}">${t}</label><textarea class="form-control" id="mc-${id}" data-fi="${id}" rows="${filas}" maxlength="${max}" placeholder="${ph}" ${dis}>${esc(F[id] || '')}</textarea>`;
     const color = (O.temas.find((t) => t.id === me.settings.tema) || O.temas[0]).color;
     let R, appLogo = me.settings.logo || null;
     try { R = await api(`${B}/logos`); } catch (x) { el.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
-    if (!appLogo) appLogo = await api(`${B}/logo`).then((r) => r.data_url || null).catch(() => null);
+    let verLogo = appLogo;
+    if (!appLogo) { const r = await api(`${B}/logo`).catch(() => null); appLogo = r?.data_url || null; verLogo = r?.efectivo?.data_url || null; }
     const por = Object.fromEntries(R.logos.map((l) => [l.tipo, l.data_url]));
     por.app = appLogo;
     const tipos = ['app', ...R.tipos.map((t) => t.id)];
@@ -417,10 +465,11 @@ DW.ready.then((me) => {
         <label class="form-label small mb-1 mt-2" for="mcDesc">Qué hace el negocio <span class="text-body-secondary">(lo muestra Google)</span></label>
         <textarea class="form-control" id="mcDesc" rows="4" maxlength="600" placeholder="Ej.: Academia de idiomas con clases presenciales de inglés, francés y alemán para todas las edades." ${CAN ? '' : 'disabled'}>${esc(m.descripcion || '')}</textarea>
         <div class="form-text text-end"><span data-n>${(m.descripcion || '').length}</span>/600</div>
-        <label class="form-label small mb-1 mt-2" for="mcLema">Lema <span class="text-body-secondary">(opcional)</span></label>
+        <label class="form-label small mb-1 mt-2" for="mcLema">Lema</label>
         <input class="form-control" id="mcLema" maxlength="80" placeholder="Una frase corta que resuma tu marca" value="${esc(m.lema || '')}" ${CAN ? '' : 'disabled'}>
-        ${texto('contenido', 'Contenido real', 5, 'Servicios, historia, cifras, equipo, horarios, precios…')}<div class="form-text">Con esto la IA escribe tu sitio web sin inventar nada.</div>
-        ${texto('referencias', 'Referencias o notas para la IA', 2, 'Sitios que te gustan, qué evitar')}
+        ${texto('contenido', 'Contenido real', 12, 'Ej.: Somos una academia de idiomas en Medellín desde 2012. Más de 3.000 estudiantes han pasado por nuestras aulas.&#10;&#10;Servicios: inglés, francés y alemán, presencial y virtual. Grupos de máximo 10 personas. Clases para niños, jóvenes y empresas.&#10;&#10;Precios: curso mensual desde $280.000. Matrícula gratis en enero.&#10;&#10;Horarios: lunes a viernes de 6 a. m. a 9 p. m.; sábados de 8 a. m. a 2 p. m.&#10;&#10;Equipo: Ana Pérez, directora; 12 profesores certificados.&#10;&#10;Por qué elegirnos: clases de conversación desde el primer día y certificado internacional.&#10;&#10;Preguntas frecuentes: ¿necesito saber algo antes? No, empezamos desde cero.')}<div class="form-text">Con esto la IA escribe tu sitio web sin inventar nada.</div>
+        ${texto('referencias', 'Referencias o notas para la IA', 12, 'Pon aquí todo lo que quieras, también links:&#10;&#10;Páginas que me gustan: https://… (me gusta su portada), https://… (me gustan sus colores)&#10;&#10;Mi página de ahora: https://…&#10;Mi Instagram: https://…&#10;Mis fotos o catálogo en Drive: https://…&#10;&#10;Notas: quiero que el botón principal lleve a WhatsApp.')}
+        <div class="row g-2"><div class="col-sm-6">${texto('gusta', 'Qué te gusta', 4, 'Ej.: fotos grandes de personas, mucho espacio, textos cortos, colores suaves', 3000)}</div><div class="col-sm-6">${texto('no_gusta', 'Qué no te gusta', 4, 'Ej.: fotos de archivo, letras muy pequeñas, palabras en inglés, muchos efectos', 3000)}</div></div>
         <h2 class="h6 mt-4 mb-1">Contacto</h2><p class="small text-body-secondary mb-2">Es público: sale en tu sitio web y en su política de privacidad.</p>
         <div class="row g-2">${campo('correo', 'Correo', 'hola@tunegocio.com', 'type="email" maxlength="200"')}${campo('telefono', 'Teléfono', '', 'maxlength="200"')}${campo('whatsapp', 'WhatsApp', '57300…', 'inputmode="tel" maxlength="20"')}${campo('direccion', 'Dirección física', '', 'maxlength="200"')}</div>
         <h2 class="h6 mt-4 mb-1">Google</h2>
@@ -430,14 +479,19 @@ DW.ready.then((me) => {
         ${CAN ? '<div class="d-flex align-items-center gap-2 mt-3"><button class="btn btn-primary" data-save><i class="bi bi-check-lg me-1"></i>Guardar</button><span class="small text-danger" data-err></span></div>' : ''}
       </div></div>
       <div class="col-lg-5"><div class="dw-card h-100"><div class="small text-body-secondary mb-2">Así la ve la IA</div>
-        <div class="d-flex align-items-center gap-2">${appLogo ? `<img src="${esc(appLogo)}" alt="" style="width:40px;height:40px;object-fit:contain;border-radius:8px">` : ''}<div><div class="fw-semibold">${esc(nombre)}</div><div class="small fst-italic text-body-secondary" data-p-lema>${esc(m.lema || '')}</div></div></div>
-        <p class="small mb-0 mt-2" data-p-desc>${esc(m.descripcion || '') || '<span class="text-body-secondary">Aún no has escrito la descripción.</span>'}</p></div></div></div>
+        <div class="d-flex align-items-center gap-2">${verLogo ? `<img src="${esc(verLogo)}" alt="" style="width:40px;height:40px;object-fit:contain;border-radius:8px">` : ''}<div class="fw-semibold" data-p-nombre>${esc(nombre)}</div></div>
+        <div data-p-todo></div></div></div></div>
       <h2 class="h6 mt-4 mb-1">Logos</h2>
       <p class="small text-body-secondary">${CAN ? 'Sube cada versión de tu logo según dónde se use. Mientras falte una, ves un ejemplo de qué va en ella.' : 'Solo el propietario o un administrador cambian los logos.'}</p>
       <div class="row g-3" data-logos>${tipos.map(tarjetaLogo).join('')}</div>`;
     const d = $('#mcDesc', el), l = $('#mcLema', el);
-    const vivo = () => { $('[data-n]', el).textContent = d.value.length; $('[data-p-lema]', el).textContent = l.value; $('[data-p-desc]', el).textContent = d.value || 'Aún no has escrito la descripción.'; };
-    d.addEventListener('input', vivo); l.addEventListener('input', vivo);
+    // «Así la ve la IA»: lo mismo que recibe, y cambia mientras se escribe
+    const LEE = [['Lema', l], ['Qué hace', d], ['Contenido real', $('#mc-contenido', el)], ['Referencias y notas', $('#mc-referencias', el)], ['Le gusta', $('#mc-gusta', el)], ['No le gusta', $('#mc-no_gusta', el)]];
+    const vivo = () => {
+      $('[data-n]', el).textContent = d.value.length; $('[data-p-nombre]', el).textContent = $('#mcNom', el).value;
+      $('[data-p-todo]', el).innerHTML = LEE.map(([t, i]) => `<div class="mt-3"><div class="small fw-semibold">${t}</div><div class="small text-break${i.value.trim() ? '' : ' text-body-secondary'}" style="white-space:pre-line;max-height:260px;overflow:auto">${esc(i.value.trim()) || 'Aún no lo has escrito'}</div></div>`).join('');
+    };
+    [$('#mcNom', el), ...LEE.map((x) => x[1])].forEach((i) => i.addEventListener('input', vivo)); vivo();
     $('[data-save]', el)?.addEventListener('click', async (e) => {
       const b = e.currentTarget; b.disabled = true; $('[data-err]', el).textContent = '';
       try { await api(B, { method: 'PUT', body: { descripcion: d.value, lema: l.value, ficha: { ...Object.fromEntries($$('[data-fi]', el).map((i) => [i.dataset.fi, i.value.trim()])), indexar: $('#mc-indexar', el).checked } } }); toast('Guardado'); await load(); } catch (x) { $('[data-err]', el).textContent = x.message; b.disabled = false; }
@@ -451,7 +505,7 @@ DW.ready.then((me) => {
           try { me.settings = { ...me.settings, ...(await api('/api/settings/logo', { method: 'PUT', body: { dataUrl } })) }; enApp = true; } catch { /* dentro de Diwilo Admin no hay ajustes de app: solo queda la copia del módulo */ }
           await api(`${B}/logo`, { method: 'PUT', body: { dataUrl } });
           toast('Logo actualizado'); if (enApp) location.reload(); else identidad(el);
-        } else { await api(`${B}/logos/${i.dataset.up}`, { method: 'PUT', body: { dataUrl: i.dataset.up === 'compartir' && file.type !== 'image/svg+xml' ? await paraCompartir(file) : await toDataUrl(file) } }); toast('Logo guardado'); identidad(el); }
+        } else { await api(`${B}/logos/${i.dataset.up}`, { method: 'PUT', body: { dataUrl: i.dataset.up === 'compartir' && file.type !== 'image/svg+xml' ? await paraCompartir(file) : await toDataUrl(file) } }); toast('Logo guardado'); identidad(el); espejando = false; logoALaApp(); }
       } catch (x) { toast(x.message, false); }
     }));
     $$('[data-del]', el).forEach((b) => (b.onclick = async () => {
@@ -476,22 +530,20 @@ DW.ready.then((me) => {
   async function resumen(h, ir = () => {}) {
     await (new Promise((ok) => { if (window.DwViz) return ok(); const j = document.createElement('script'); j.src = `${location.pathname.startsWith('/admin/m/') ? '/admin/m/' : '/m/'}dwviz.js`; j.onload = j.onerror = () => ok(); document.head.appendChild(j); })); const V = window.DwViz;
     h.innerHTML = '<p class="text-body-secondary">Cargando…</p>';
-    const [g, lg, ks] = await Promise.all([api(B).catch(() => null), api(`${B}/logos`).catch(() => ({ logos: [] })), api(`${MK}/cards`).catch(() => ({ rows: [] }))]);
+    const [g, lg, ks, la] = await Promise.all([api(B).catch(() => null), api(`${B}/logos`).catch(() => ({ logos: [] })), api(`${MK}/cards`).catch(() => ({ rows: [] })), me.settings?.logo ? null : api(`${B}/logo`).catch(() => null)]);
     if (!g) { h.innerHTML = '<p class="text-danger">No se pudo leer la marca.</p>'; return; }
     const m = g.marca || {}, logos = lg.logos || lg.rows || [], temas = g.opciones?.temas || [], tarjetas = ks.rows || [];
     // Qué le falta, en dos usos: la web (lo que lee Google y arma el sitio) y la publicidad (redes, anuncios, impresos y mensajes).
     // Cada punto: [texto, listo, pestaña a la que lleva, para qué sirve]
     const hay = (...tipos) => tipos.some((x) => logos.some((l) => l.tipo === x)), tarjeta = tarjetas.length > 0;
-    const WEB = [['Logo', !!(g.negocio?.logo || hay('app', 'horizontal')), 'identidad', 'cabecera del sitio'], ['Qué hace el negocio', !!m.descripcion, 'identidad', 'lo que muestra Google'],
-      ['Lema', !!m.lema, 'identidad', 'frase de la portada'], ['Ícono', !!(g.negocio?.logo || hay('icono', 'app')), 'identidad', 'pestaña del navegador'],
-      ['Colores y letras propios', !!m.web, 'marca', 'colores y letra de la web'], ['Contacto', !!(m.ficha?.correo || m.ficha?.whatsapp || m.ficha?.telefono), 'identidad', 'teléfono, WhatsApp y correo del sitio'],
-      ['Contenido real', !!m.ficha?.contenido, 'identidad', 'con esto la IA escribe las páginas'], ['Imagen al compartir', hay('compartir'), 'identidad', 'lo que sale al mandar tu sitio por WhatsApp']];
+    const WEB = (g.lista_web || []).map((p) => [p.texto, p.listo, p.tab, p.para]);   // la misma lista que pide Sitio web para crear el sitio
     const PUB = [['Logo vertical o solo ícono', hay('vertical', 'icono'), 'identidad', 'perfil de redes y publicaciones'], ['Logo para fondo oscuro', hay('oscuro'), 'identidad', 'piezas sobre fondo oscuro'],
       ['Logo horizontal', hay('horizontal', 'letras'), 'identidad', 'correos, facturas y anuncios'], ['Lema', !!m.lema, 'identidad', 'remate de los anuncios'],
       ['Tono de voz con notas', !!(m.tono && m.tono_notas), 'marca', 'cómo escriben la IA y los mensajes'], ['Tarjeta de presentación', tarjeta, 'tarjetas', 'el QR que reparte tu equipo']];
     const hechos = [...WEB, ...PUB].filter((p) => p[1]).length, total = WEB.length + PUB.length;
     const P = m.paleta || (temas.find((t) => t.id === m.color_efectivo) || temas.find((t) => t.id === me.settings?.tema) || temas[0] || {}).paleta || { 50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 700: '#4338ca', 800: '#3730a3' };
-    const por = Object.fromEntries(logos.map((l) => [l.tipo, l.data_url])), appLogo = me.settings?.logo || g.negocio?.logo || por.app || null;
+    const por = Object.fromEntries(logos.map((l) => [l.tipo, l.data_url])), appLogo = me.settings?.logo || la?.efectivo?.data_url || null;
+    logoALaApp();
     const horiz = por.horizontal || por.letras || null, nombre = g.negocio?.nombre || me.business?.name || '';
     const ini = nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
     h.innerHTML = `<div class="rounded-4 overflow-hidden border shadow-sm mb-3" style="background:var(--bs-body-bg)">
@@ -537,7 +589,7 @@ DW.ready.then((me) => {
   function pagina() {
     const seg = $('[data-seg]'), view = $('[data-view]'), ext = window.DwMarcaTabs || [];
     // Las tarjetas de presentación viven en Sitio web cuando el negocio lo tiene (aquí siguen si no)
-    const items = [['resumen', 'Resumen', 'bi-speedometer2'], ['identidad', 'Identidad', 'bi-card-text'], ...ext.map((e) => [e.id, e.label, e.icon || 'bi-grid']), ['marca', 'Colores y letras', 'bi-palette'], ...(TARJETAS_EN_SITIO ? [] : [['tarjetas', 'Tarjetas', 'bi-person-vcard']]), ['kit', 'Usar en otros lados', 'bi-box-arrow-up-right']];
+    const items = [['resumen', 'Resumen', 'bi-speedometer2'], ['identidad', 'Identidad', 'bi-card-text'], ...ext.map((e) => [e.id, e.label, e.icon || 'bi-grid']), ['marca', 'Colores y letras', 'bi-palette'], ['estilo', 'Estilo del sitio', 'bi-grid-1x2'], ...(TARJETAS_EN_SITIO ? [] : [['tarjetas', 'Tarjetas', 'bi-person-vcard']]), ['kit', 'Usar en otros lados', 'bi-box-arrow-up-right']];
     const ok = items.map((x) => x[0]);
     let cur = ok.includes(location.hash.slice(1)) ? location.hash.slice(1) : ok[0];
     const go = async (k) => {

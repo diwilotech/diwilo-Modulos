@@ -6,6 +6,7 @@
 //   GET   /api/marca/ia/contexto?canal=   el texto que recibe la IA: tono + plantillas activas del canal (chat | mcp | agente)
 //   GET|PUT|DELETE /api/marca/logo        copia del logo del negocio ({ dataUrl }) para el kit (la app guarda el suyo para su menú)
 //   GET|PUT|DELETE /api/marca/logos[/:tipo]  logos por uso: horizontal, vertical, icono, letras, oscuro ({ dataUrl })
+//   GET|PUT /api/marca/estilo             la forma del sitio web: { estilo, portada, animaciones, ajustes: { dens, bot, menu } } (mc_marca.ficha.forma; el sitio la toma al leerse)
 //   GET   /api/marca/kit                  el kit de marca completo (color, CSS, tipografía, tono y prompts listos) para webs, apps, chats y agentes
 // El color 'app' sigue el color que el negocio elige en Apariencia de su app (lo envía cada llamada en ctx.business.tema).
 // Las tarjetas públicas y los demás módulos leen la marca con brandOf() (src/lib/marca.js).
@@ -13,7 +14,8 @@ import { json, readJson, HttpError } from '../../lib/http.js';
 import { crud, all, one, now } from '../../lib/crud.js';
 import { audit } from '../../lib/audit.js';
 import { CATALOGO } from '../sitios/catalogo.js';
-import { TEMAS, FUENTES, TONOS, LOGOS as TIPOS_LOGO, TIPOS_ORG, FICHA, CONTACTO, STARTERS, CANALES, COLORES, FONDOS, brandOf, tonoPrompt, kitOf, paleta, temaDe, fuenteDe } from '../../lib/marca.js';
+import { normalizarDiseno, catalogoPublico } from '../sitios/diseno.js';
+import { TEMAS, FUENTES, TONOS, LOGOS as TIPOS_LOGO, TIPOS_ORG, FICHA, CONTACTO, listaWeb, STARTERS, CANALES, COLORES, FONDOS, brandOf, tonoPrompt, kitOf, paleta, temaDe, fuenteDe } from '../../lib/marca.js';
 
 const MOD = 'marca', B = '/api/marca';
 const MAX_POR_CANAL = 20;
@@ -92,6 +94,26 @@ export async function guardarFicha(c, cambios, { soloVacios = false } = {}) {
   await audit(c, 'Cambió los datos del negocio en Marca', { modulo: MOD, detalle: { campos: Object.keys(nuevos) } });
 }
 
+// La forma del sitio (estilo, portada, espacio, botones, menú y animaciones). Vive en Marca: existe antes que el sitio.
+const formaDe = (d) => ({ estilo: d.estilo, portada: d.portada, animaciones: d.animaciones || [], ajustes: { dens: d.ajustes?.dens, bot: d.ajustes?.bot, menu: d.ajustes?.menu } });
+export async function guardarForma(c, x, { soloVacios = false } = {}) {
+  const ficha = { ...(await brandOf(c.env, c.businessId)).ficha };
+  if (soloVacios && ficha.forma) return ficha.forma;
+  ficha.forma = formaDe(normalizarDiseno({ estilo: x.estilo, portada: x.portada, animaciones: x.animaciones, ajustes: x.ajustes }, ficha.forma ? normalizarDiseno(ficha.forma) : null));
+  const t = now();
+  await c.env.DB.prepare(`INSERT INTO mc_marca (business_id, ficha, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(business_id) DO UPDATE SET ficha = excluded.ficha, updated_by = excluded.updated_by, updated_at = excluded.updated_at`).bind(c.businessId, JSON.stringify(ficha), c.session?.email || null, t, t).run();
+  await audit(c, 'Cambió el estilo del sitio en Marca', { modulo: MOD });
+  return ficha.forma;
+}
+// El sitio del negocio, si ya lo tiene: su forma de antes y si es un diseño a la medida (por partes o con marco propio)
+async function sitioDe(c) {
+  const s = await one(c.env, 'SELECT diseno, config FROM sw_sitios WHERE business_id = ? LIMIT 1', c.businessId);
+  if (!s) return null;
+  const j = (v) => { try { return JSON.parse(v || '{}') || {}; } catch { return {}; } }, cf = j(s.config);
+  return { diseno: j(s.diseno), a_la_medida: !!(cf.partes || cf.marco?.head) };
+}
+
 export async function saveMarca(c, b) {
   const cur = await brandOf(c.env, c.businessId);
   const next = { color: cur.color, fondo: cur.fondo, tipografia: cur.tipografia, tono: cur.tono, tono_notas: cur.tono_notas, descripcion: cur.descripcion, lema: cur.lema };
@@ -127,7 +149,7 @@ export async function contexto(c, canal) {
 export const guia = async (c) => {
   const b = await brandOf(c.env, c.businessId);
   return {
-    negocio: b.ficha.nombre || c.ctx?.business?.name || null, contenido: b.ficha.contenido || null, contacto: Object.fromEntries(CONTACTO.filter((k) => b.ficha[k]).map((k) => [k, b.ficha[k]])), descripcion: b.descripcion || null, lema: b.lema || null, color: b.web?.p ? `principal ${b.web.p}${b.web.s ? `, acento ${b.web.s}` : ''}${b.web.bg ? `, fondo ${b.web.bg}` : ''}${b.web.ink ? `, texto ${b.web.ink}` : ''}` : temaDe(b).nombre, tipografia: fuenteDe(b).nombre, letra_titulos: b.web?.h || fuenteDe(b).nombre,
+    negocio: b.ficha.nombre || c.ctx?.business?.name || null, contenido: b.ficha.contenido || null, referencias: b.ficha.referencias || null, le_gusta: b.ficha.gusta || null, no_le_gusta: b.ficha.no_gusta || null, contacto: Object.fromEntries(CONTACTO.filter((k) => b.ficha[k]).map((k) => [k, b.ficha[k]])), descripcion: b.descripcion || null, lema: b.lema || null, color: b.web?.p ? `principal ${b.web.p}${b.web.s ? `, acento ${b.web.s}` : ''}${b.web.bg ? `, fondo ${b.web.bg}` : ''}${b.web.ink ? `, texto ${b.web.ink}` : ''}` : temaDe(b).nombre, tipografia: fuenteDe(b).nombre, letra_titulos: b.web?.h || fuenteDe(b).nombre,
     tono: { id: b.tono, nombre: TONOS[b.tono].nombre, regla: TONOS[b.tono].regla, notas: b.tono_notas || null },
     plantillas: await all(c.env, "SELECT nombre, instrucciones FROM mc_plantillas WHERE business_id = ? AND canal = 'mcp' AND activa = 1 ORDER BY created_at", c.businessId),
     instruccion: 'Sigue este tono en todo texto que escribas para los clientes del negocio y aplica las plantillas activas.',
@@ -140,7 +162,9 @@ export function routes(r) {
   crud(r, { base: B, modulo: MOD, entities: ENTITIES });
   r.get(B, `tenant:${MOD}`, async (c) => {
     const marca = await brandOf(c.env, c.businessId);
+    const tipos = (await all(c.env, 'SELECT tipo FROM mc_logos WHERE business_id = ?', c.businessId)).map((x) => x.tipo);
     return json({
+      lista_web: listaWeb(marca, tipos, !!c.ctx?.business?.logo, !!(await sitioDe(c))),
       marca: { ...marca, tema_nombre: TEMAS[marca.tema_app].nombre, paleta: paleta(temaDe(marca).ui), fuente: fuenteDe(marca) },
       negocio: { nombre: marca.ficha.nombre || c.ctx?.business?.name || null, logo: c.ctx?.business?.logo || null },
       opciones: {
@@ -154,10 +178,21 @@ export function routes(r) {
     });
   });
   r.put(B, `manager:${MOD}`, async (c) => json({ marca: await saveMarca(c, await readJson(c.req)) }));
+  r.get(`${B}/estilo`, `tenant:${MOD}`, async (c) => {
+    const f = (await brandOf(c.env, c.businessId)).ficha.forma, s = await sitioDe(c), t = catalogoPublico('todo');
+    return json({ forma: formaDe(normalizarDiseno(f || (s?.diseno.estilo ? formaDe(s.diseno) : {}))), guardada: !!f, sitio: !!s, a_la_medida: !!s?.a_la_medida,
+      opciones: { estilos: t.estilos, portadas: t.portadas, animaciones: t.animaciones, densidad: t.ajustes.densidad, botones: t.ajustes.botones, menu: t.ajustes.menu } });
+  });
+  r.put(`${B}/estilo`, `manager:${MOD}`, async (c) => json({ forma: await guardarForma(c, await readJson(c.req)) }));
   // Solo los 4 colores (lo pide /m/apariencia.js al abrir la app): { web: { p, s, bg, ink, sf, mu } | null }
   r.get(`${B}/colores`, `tenant:${MOD}`, async (c) => json({ web: coloresDe((await brandOf(c.env, c.businessId)).web) }));
   r.get(`${B}/kit`, `tenant:${MOD}`, async (c) => json(await kitOf(c.env, c.businessId, c.ctx?.business?.name || null, { logo: c.url.searchParams.get('logo') === '1' })));
-  r.get(`${B}/logo`, `tenant:${MOD}`, async (c) => json({ data_url: (await one(c.env, 'SELECT logo FROM mc_marca WHERE business_id = ?', c.businessId))?.logo || null }));
+  // data_url = el logo de la app; efectivo = el que se muestra si ese falta: el ícono, el vertical o el horizontal
+  r.get(`${B}/logo`, `tenant:${MOD}`, async (c) => {
+    const data_url = (await one(c.env, 'SELECT logo FROM mc_marca WHERE business_id = ?', c.businessId))?.logo || null;
+    const otro = data_url ? null : await one(c.env, "SELECT tipo, data_url FROM mc_logos WHERE business_id = ? AND tipo IN ('icono','vertical','horizontal') ORDER BY CASE tipo WHEN 'icono' THEN 0 WHEN 'vertical' THEN 1 ELSE 2 END LIMIT 1", c.businessId);
+    return json({ data_url, efectivo: data_url ? { tipo: 'app', data_url } : otro || null });
+  });
   r.put(`${B}/logo`, `manager:${MOD}`, async (c) => {
     const url = String((await readJson(c.req)).dataUrl || '');
     if (!LOGO.test(url)) throw new HttpError(400, 'El logo debe ser una imagen PNG, JPG, WEBP o SVG');

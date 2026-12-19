@@ -66,8 +66,19 @@ export const TIPOS_ORG = { Organization: 'Empresa u organización', LocalBusines
   Restaurant: 'Restaurante', Store: 'Tienda', MedicalBusiness: 'Salud', SportsClub: 'Club deportivo', LodgingBusiness: 'Hospedaje' };
 
 // Ficha del negocio (mc_marca.ficha): campo → máximo de letras. Aquí y solo aquí viven su contacto y su contenido real; el sitio web, la IA y el kit los leen.
-export const FICHA = { nombre: 120, contenido: 4000, referencias: 4000, correo: 200, telefono: 200, whatsapp: 20, direccion: 200, tipo: 40, google: 80 };
+export const FICHA = { nombre: 120, contenido: 12000, referencias: 12000, gusta: 3000, no_gusta: 3000, correo: 200, telefono: 200, whatsapp: 20, direccion: 200, tipo: 40, google: 80 };
 export const CONTACTO = ['correo', 'telefono', 'whatsapp', 'direccion'];
+// Lo que Marca debe tener para crear el sitio web (Marca → Resumen y la pantalla de Sitio web usan esta misma lista).
+// `logos` = tipos de mc_logos que hay. Cada punto: { id, texto, listo, tab (pestaña de Marca donde se llena), para }
+export function listaWeb(b, logos = [], logoApp = false, conSitio = false) {
+  const hay = (...t) => t.some((x) => logos.includes(x)), f = b.ficha || {}, app = logoApp || b.tiene_logo;
+  return [
+    ['logo', 'Logo', app || hay('horizontal', 'vertical', 'icono'), 'identidad', 'cabecera del sitio'], ['descripcion', 'Qué hace el negocio', b.descripcion, 'identidad', 'lo que muestra Google'],
+    ['lema', 'Lema', b.lema, 'identidad', 'frase de la portada'], ['icono', 'Ícono', app || hay('icono'), 'identidad', 'pestaña del navegador'],
+    ['colores', 'Colores y letras propios', b.web, 'marca', 'colores y letra de la web'], ['estilo', 'Estilo del sitio', f.forma || conSitio, 'estilo', 'bordes, espacio y portada'], ['contacto', 'Contacto', f.correo || f.whatsapp || f.telefono, 'identidad', 'teléfono, WhatsApp y correo del sitio'],
+    ['contenido', 'Contenido real', f.contenido, 'identidad', 'con esto la IA escribe las páginas'], ['compartir', 'Imagen al compartir', hay('compartir'), 'identidad', 'lo que sale al mandar tu sitio por WhatsApp'],
+  ].map(([id, texto, listo, tab, para]) => ({ id, texto, listo: !!listo, tab, para }));
+}
 const objeto = (t) => { try { const x = JSON.parse(t || 'null'); return x && typeof x === 'object' ? x : null; } catch { return null; } };
 
 // chat = asistente de la app · mcp = asistente externo · agente = automatizaciones y agentes de IA
@@ -136,18 +147,35 @@ export async function kitOf(env, org, nombre = null, { logo = false } = {}) {
   const { results } = await env.DB.prepare('SELECT canal, nombre, instrucciones FROM mc_plantillas WHERE business_id = ? AND activa = 1 ORDER BY created_at').bind(org).all();
   const lg = await one(env, 'SELECT logo FROM mc_marca WHERE business_id = ?', org);
   const { results: lgs } = await env.DB.prepare('SELECT tipo, data_url FROM mc_logos WHERE business_id = ? ORDER BY tipo').bind(org).all();
-  const googleUrl = `https://fonts.googleapis.com/css2?family=${f.google}&display=swap`;
-  const prompts = Object.fromEntries(CANALES.map((k) => [k, [tonoPrompt(b), ...results.filter((r) => r.canal === k).map((r) => `## ${r.nombre}\n${r.instrucciones}`)].join('\n\n')]));
+  const propios = b.color === 'app' && !!w.p, titulos = w.h || f.nombre;   // con colores propios todo el kit usa esos 4, sin tonos derivados
+  const marca = { principal: w.p || t.ui, acento: w.s || t.card[0], fondo: w.bg || pal.fondo, texto: w.ink || pal.texto };
+  const sobre = contraste(marca.principal, '#ffffff') >= 4.5 ? '#ffffff' : contraste(marca.principal, marca.texto) >= 4.5 ? marca.texto : '#000000';
+  const googleUrl = `https://fonts.googleapis.com/css2?family=${f.google}${titulos !== f.nombre ? `&family=${titulos.replace(/ /g, '+')}:wght@400;700` : ''}&display=swap`;
+  const visual = `Colores de la marca (usa solo estos 4): principal ${marca.principal} (botones y enlaces, con letra ${sobre} encima), acento ${marca.acento} (detalles), fondo ${marca.fondo}, texto ${marca.texto}. Letras: ${titulos} en títulos y ${f.nombre} en textos.`;
+  const prompts = Object.fromEntries(CANALES.map((k) => [k, [tonoPrompt(b), visual, ...results.filter((r) => r.canal === k).map((r) => `## ${r.nombre}\n${r.instrucciones}`)].join('\n\n')]));
   return {
     version: 1, negocio: b.ficha.nombre || nombre,
-    color: { id: b.color_efectivo, nombre: t.nombre, sigue_a_la_app: b.color === 'app', principal: t.ui, principal_rgb: rgbDe(t.ui), claro: t.card[1], brillo_rgb: t.card[2], texto_sobre_principal: '#ffffff', paleta: pal,
-      marca: { principal: w.p || t.ui, acento: w.s || t.card[0], fondo: w.bg || pal.fondo, texto: w.ink || pal.texto } },
-    fondo: { elegido: b.fondo, efectivo: b.fondo_efectivo, color: b.fondo_efectivo === 'claro' ? pal.fondo : pal.fondo_oscuro, tinta: b.fondo_efectivo === 'claro' ? pal.texto : pal.texto_oscuro },
-    tipografia: { id: f.id, titulos: w.h || f.nombre, nombre: f.nombre, familia: f.familia, google_url: googleUrl, html: `<link href="${googleUrl}" rel="stylesheet">` },
-    css: `:root{--marca-acento:${w.s || t.card[0]};--marca-sitio-fondo:${w.bg || pal.fondo};--marca-sitio-texto:${w.ink || pal.texto};--marca:${t.ui};--marca-rgb:${rgbDe(t.ui)};--marca-claro:${t.card[1]};--marca-texto:#ffffff;${[50, 100, 200, 300, 400, 500, 600, 700, 800, 900].map((n) => `--marca-${n}:${pal[n]}`).join(';')};--marca-fondo:${pal.fondo};--marca-fondo-oscuro:${pal.fondo_oscuro};--marca-tinta:${pal.texto};--marca-tinta-oscura:${pal.texto_oscuro};--marca-fondo-actual:${b.fondo_efectivo === 'claro' ? pal.fondo : pal.fondo_oscuro};--marca-tinta-actual:${b.fondo_efectivo === 'claro' ? pal.texto : pal.texto_oscuro};--marca-fuente:${f.familia}}\nbody{font-family:var(--marca-fuente);background:var(--marca-fondo-actual);color:var(--marca-tinta-actual)}`,
+    color: { id: b.color_efectivo, nombre: t.nombre, propios, sigue_a_la_app: b.color === 'app' && !propios, principal: t.ui, principal_rgb: rgbDe(t.ui), claro: t.card[1], brillo_rgb: t.card[2], texto_sobre_principal: '#ffffff', paleta: pal,
+      marca: { ...marca, texto_sobre_principal: sobre } },
+    fondo: propios ? { elegido: b.fondo, efectivo: b.fondo_efectivo, color: marca.fondo, tinta: marca.texto } : { elegido: b.fondo, efectivo: b.fondo_efectivo, color: b.fondo_efectivo === 'claro' ? pal.fondo : pal.fondo_oscuro, tinta: b.fondo_efectivo === 'claro' ? pal.texto : pal.texto_oscuro },
+    tipografia: { id: f.id, titulos, nombre: f.nombre, familia: f.familia, google_url: googleUrl, html: `<link href="${googleUrl}" rel="stylesheet">` },
+    css: propios ? `:root {
+  --marca: ${marca.principal};          /* principal: botones y enlaces */
+  --marca-sobre: ${sobre};    /* letra encima del principal */
+  --marca-acento: ${marca.acento};   /* acento: detalles */
+  --marca-fondo: ${marca.fondo};    /* fondo */
+  --marca-tinta: ${marca.texto};    /* texto */
+  --marca-rgb: ${rgbDe(marca.principal)};
+  --marca-fuente: ${f.familia};
+  --marca-fuente-titulos: '${titulos}', ${f.familia};
+}
+body { font-family: var(--marca-fuente); background: var(--marca-fondo); color: var(--marca-tinta); }
+h1, h2, h3, h4 { font-family: var(--marca-fuente-titulos); }
+a { color: var(--marca); }
+.boton { background: var(--marca); color: var(--marca-sobre); }` : `:root{--marca-acento:${w.s || t.card[0]};--marca-sitio-fondo:${w.bg || pal.fondo};--marca-sitio-texto:${w.ink || pal.texto};--marca:${t.ui};--marca-rgb:${rgbDe(t.ui)};--marca-claro:${t.card[1]};--marca-texto:#ffffff;${[50, 100, 200, 300, 400, 500, 600, 700, 800, 900].map((n) => `--marca-${n}:${pal[n]}`).join(';')};--marca-fondo:${pal.fondo};--marca-fondo-oscuro:${pal.fondo_oscuro};--marca-tinta:${pal.texto};--marca-tinta-oscura:${pal.texto_oscuro};--marca-fondo-actual:${b.fondo_efectivo === 'claro' ? pal.fondo : pal.fondo_oscuro};--marca-tinta-actual:${b.fondo_efectivo === 'claro' ? pal.texto : pal.texto_oscuro};--marca-fuente:${f.familia}}\nbody{font-family:var(--marca-fuente);background:var(--marca-fondo-actual);color:var(--marca-tinta-actual)}`,
     tono: { id: b.tono, nombre: TONOS[b.tono].nombre, regla: TONOS[b.tono].regla, notas: b.tono_notas || null },
     logo: lg?.logo ? { disponible: true, formato: /^data:image\/([a-z+]+);/.exec(lg.logo)?.[1] || null, ...(logo ? { data_url: lg.logo } : { nota: 'Pídelo con ?logo=1 (API), en la pestaña «Usar en otros lados» o con el RPC marca()' }) } : null,
-    identidad: { descripcion: b.descripcion || null, lema: b.lema || null, contenido: b.ficha.contenido || null, contacto: Object.fromEntries(CONTACTO.filter((k) => b.ficha[k]).map((k) => [k, b.ficha[k]])) },
+    identidad: { descripcion: b.descripcion || null, lema: b.lema || null, contenido: b.ficha.contenido || null, referencias: b.ficha.referencias || null, gusta: b.ficha.gusta || null, no_gusta: b.ficha.no_gusta || null, contacto: Object.fromEntries(CONTACTO.filter((k) => b.ficha[k]).map((k) => [k, b.ficha[k]])) },
     logos: lgs.map((l) => ({ tipo: l.tipo, nombre: LOGOS[l.tipo] || l.tipo, formato: /^data:image\/([a-z+]+);/.exec(l.data_url)?.[1] || null, ...(logo ? { data_url: l.data_url } : {}) })),
     prompts, plantillas: results,
   };

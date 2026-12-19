@@ -98,6 +98,13 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   check('Sitios: la vista previa es HTML con el diseño, la portada y las fuentes', v.status === 200 && html.startsWith('<!DOCTYPE html>') && html.includes('--p:') && html.includes('fonts.googleapis.com') && html.includes('class="hx ') && html.includes('Servir &lt;script&gt;'), html.slice(0, 200));
   check('Sitios: el contenido se escapa y no queda javascript: en los enlaces', !html.includes('<script>alert') && !html.includes('javascript:') && html.includes("--img:url('https://ejemplo.co/foto.jpg')"));
   check('Sitios: la animación de cifras usa data-count y el contacto sale con WhatsApp', html.includes('data-count="94"') && html.includes('https://wa.me/573001234567') && html.includes('mailto:club@ejemplo.co'));
+  const av0 = (await A.app(`${S}/${id}/detalle`)).data.config.avisos;
+  check('Sitios: los avisos nacen creados y apagados', !!av0.barra.texto && av0.barra.activo === false && !!av0.emergente.titulo && av0.emergente.activo === false && av0.idiomas_boton.activo === false, JSON.stringify(av0).slice(0, 300));
+  await A.app(`${S}/${id}/config`, { method: 'PUT', body: { avisos: { barra: { activo: true } } } });
+  const av1 = (await A.app(`${S}/${id}/detalle`)).data.config.avisos;
+  check('Sitios: prender un aviso conserva su texto', av1.barra.activo === true && av1.barra.texto === av0.barra.texto);
+  await A.app(`${S}/${id}/config`, { method: 'PUT', body: { avisos: { barra: { activo: false } } } });
+  check('Sitios: dentro de la pantalla los enlaces no salen de la página', ((await A.app(`${S}/${id}/vista?modo=ver`)).data.text || '').includes("t:'enlace'") && !((await A.app(`${S}/${id}/vista`)).data.text || '').includes("t:'enlace'"));
   check('Sitios: la segunda página tiene su vista y la inexistente da 404', (await A.app(`${S}/${id}/vista?pagina=nosotros`)).status === 200 && (await A.app(`${S}/${id}/vista?pagina=nada`)).status === 404);
 
   // Cambiar el diseño: solo lo que se pide

@@ -91,6 +91,12 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp, APP
   check('Marca: un color muy claro se oscurece para que el texto blanco se lea', (await A.app(`${M}/kit`)).data.color.principal !== '#ffd600' && (await A.app(`${M}/kit`)).data.color.marca.principal === '#ffd600');
   check('Marca: B no ve los colores de A', (await B.app(`${M}/colores`)).data.web === null);
   await A.app(M, { method: 'PUT', body: { web: null } });
+  // Estilo del sitio, lista para crear la web y logo de respaldo
+  const es = (await A.app(`${M}/estilo`, { method: 'PUT', body: { estilo: 'lujo-oscuro', ajustes: { bot: 'pildora', dens: 'airy' } } })).data.forma;
+  check('Marca: guarda el estilo del sitio y lo devuelve', es?.estilo === 'lujo-oscuro' && es.ajustes.bot === 'pildora' && (await A.app(`${M}/estilo`)).data.forma.ajustes.dens === 'airy');
+  check('Marca: un estilo que no existe se rechaza y B no ve el de A', (await A.app(`${M}/estilo`, { method: 'PUT', body: { estilo: 'nada' } })).status === 400 && (await B.app(`${M}/estilo`)).data.guardada === false);
+  const lw = (await A.app(M)).data.lista_web;
+  check('Marca: dice qué falta para crear la web', lw.length === 9 && lw.find((x) => x.id === 'estilo').listo === true && (await B.app(M)).data.lista_web.find((x) => x.id === 'contenido').listo === false);
   check('Marca: sin colores propios vuelve el tema de la app', (await A.app(`${M}/kit`)).data.color.principal === '#15803d');
   const apa = await fetch(`${APP}/m/apariencia.js`); check('Marca: la app sirve /m/apariencia.js', apa.status === 200 && /DwApariencia/.test(await apa.text()));
 

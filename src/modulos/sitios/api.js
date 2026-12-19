@@ -38,8 +38,8 @@ import { avisosOk, redireccionesOk, formularioOk, idiomasOk, traduccionesOk, red
 import { recibirFormulario, rutasFormulario } from './formulario.js';
 import { copiaSitio } from './copia.js';
 import { rutasDominios, quitarDominio } from './dominios.js';
-import { conMarca, imagenMarca, imagenesDeMarca, IMAGENES_MARCA, conColores } from './marca.js';
-import { guardarFicha } from '../marca/api.js';
+import { conMarca, conAvisos, marcaParaSitio, imagenMarca, imagenesDeMarca, IMAGENES_MARCA, conColores } from './marca.js';
+import { guardarFicha, guardarForma } from '../marca/api.js';
 import { CONTACTO } from '../../lib/marca.js';
 import { esDiwilo } from '../../lib/contexto.js';
 
@@ -114,6 +114,7 @@ export const ENTITIES = {
       const d = normalizarDiseno({ ...body, tipo: typeof body.tipo === 'string' ? body.tipo : undefined });
       row.tipo = d.tipo; row.diseno = JSON.stringify(d);
       row.config = JSON.stringify(configOk(body.config || {}, { confianza: true }));
+      if (body.estilo || body.portada || body.animaciones || body.ajustes) await guardarForma(c, d, { soloVacios: true });
       await aMarca(c, body.config, row.name === c.ctx?.business?.name ? '' : row.name, { soloVacios: true });   // completa Marca sin pisar lo que ya tenga
     },
     async beforeUpdate(c, row, before) {
@@ -151,13 +152,21 @@ const idOf = (c) => { const n = Number(c.params.id); if (!Number.isInteger(n) ||
 
 // ───────── Diseño y configuración ─────────
 export async function cambiarDiseno(c, id, cambios) {
-  const s = await api.get(c, 'sitios', id), nuevo = normalizarDiseno(cambios, parse(s.diseno, {}));
+  const s = await api.get(c, 'sitios', id), m = await marcaParaSitio(c.env, c.businessId), d = parse(s.diseno, {}), previo = m.forma && Object.keys(d).length ? { ...d, ...m.forma, ajustes: { ...d.ajustes, ...m.forma.ajustes } } : d, nuevo = normalizarDiseno(cambios, previo);
+  // La forma vive en Marca: lo que llegue por aquí (la IA) también queda allá
+  if (['estilo', 'portada', 'animaciones', 'ajustes'].some((k) => cambios?.[k] != null)) await guardarForma(c, nuevo);
   await c.env.DB.prepare('UPDATE sw_sitios SET diseno = ?, tipo = ?, updated_at = ? WHERE id = ? AND business_id = ?').bind(JSON.stringify(nuevo), nuevo.tipo, now(), id, c.businessId).run();
   await audit(c, `Cambió el diseño del sitio «${s.name}»`, { modulo: MOD });
   return nuevo;
 }
 export async function cambiarConfig(c, id, cambios, { nombre, frase } = {}) {
-  const s = await api.get(c, 'sitios', id), previa = parse(s.config, {}), nueva = configOk(cambios || {}, { confianza: true });
+  const s = await api.get(c, 'sitios', id), previa = parse(s.config, {});
+  // Prender o apagar un aviso ({ barra: { activo: true } }) conserva lo que ya tenía escrito
+  if (cambios?.avisos && typeof cambios.avisos === 'object') {
+    const hay = conAvisos(previa.avisos, await marcaParaSitio(c.env, c.businessId));
+    cambios = { ...cambios, avisos: Object.fromEntries(Object.entries(cambios.avisos).map(([k, v]) => [k, v && typeof v === 'object' && Object.keys(v).join() === 'activo' ? { ...hay[k], ...v } : v])) };
+  }
+  const nueva = configOk(cambios || {}, { confianza: true });
   const junta = (k) => (nueva[k] ? { [k]: { ...(previa[k] || {}), ...nueva[k] } } : {});   // objetos que se completan (solo cambia lo que llega)
   const cfg = { ...previa, ...nueva, ...junta('brief'), ...junta('blog'), ...junta('avisos'), ...junta('formulario'), ...junta('legal'),
     ...(nueva.traducciones ? { traducciones: { ...(previa.traducciones || {}), ...Object.fromEntries(Object.entries(nueva.traducciones).map(([l, v]) => [l, { ...(previa.traducciones?.[l] || {}), ...v }])) } } : {}) };
@@ -234,6 +243,8 @@ export async function borrarPagina(c, id, slug) {
 }
 
 // ───────── Vista, exportación y publicación ─────────
+// Vista dentro de la pantalla: tocar un enlace o enviar un formulario no cambia de página (se escoge en la lista de arriba)
+const SIN_SALIR = `(function(){addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;e.preventDefault();var h=a.getAttribute('href'),i=h.indexOf('#'),d=i>=0&&h.length>i+1&&document.getElementById(h.slice(i+1));if(d)d.scrollIntoView({behavior:'smooth'});else if(h!=='#')parent.postMessage({t:'enlace'},'*')},true);addEventListener('submit',function(e){e.preventDefault()},true);window.open=function(){return null}})();`;
 export async function vista(c, id, slug, modo = '', idioma = '') {
   const s = await sitioCompleto(c, id);
   if (!s.paginas.length) throw new HttpError(404, 'El sitio aún no tiene páginas: crea la página «inicio» primero');
@@ -448,7 +459,9 @@ export function routes(r) {
   r.delete(`${B}/sitios/:id/paginas/:slug`, `manager:${MOD}`, async (c) => json(await borrarPagina(c, idOf(c), c.params.slug)));
   r.get(`${B}/sitios/:id/vista`, `tenant:${MOD}`, async (c) => {
     const s = await api.get(c, 'sitios', idOf(c));
-    const v = await vistaPanel(c, s, await vista(c, idOf(c), c.url.searchParams.get('pagina'), c.url.searchParams.get('modo') || '', c.url.searchParams.get('idioma') || ''), B);
+    const modo = c.url.searchParams.get('modo') || '';   // dentro de la pantalla (ver, editar, calor) los enlaces no salen de la página; en «Abrir aparte» sí
+    const quieta = (h) => (['ver', 'editar', 'calor'].includes(modo) ? String(h).replace(/<head[^>]*>/i, (x) => `${x}<script>${SIN_SALIR}</script>`) : h);
+    const v = await vistaPanel(c, s, quieta(await vista(c, idOf(c), c.url.searchParams.get('pagina'), modo, c.url.searchParams.get('idioma') || '')), B);
     return new Response(v.html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...v.headers } });
   });
   r.get(`${B}/sitios/:id/imagenes`, `tenant:${MOD}`, async (c) => json({ rows: await listarImagenes(c, idOf(c)) }));

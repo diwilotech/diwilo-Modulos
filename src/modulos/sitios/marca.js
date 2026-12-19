@@ -21,9 +21,23 @@ export async function marcaParaSitio(env, businessId) {
   return { color: b.color_efectivo, color_nombre: t.nombre, p: w.p || t.ui, s: w.s || t.card[0], bg: w.bg || null, ink: w.ink || null, sf: w.sf || null, mu: w.mu || null,
     fuente: w.b || base, fuente_h: w.h || w.b || base, tipografia: b.tipografia, propia: !!b.web,
     tono, trato, tono_marca: b.tono, lema: b.lema, descripcion: b.descripcion, logo: hay.has('horizontal') || b.tiene_logo, nombre: b.nombre,
-    contenido: b.ficha.contenido || '', referencias: b.ficha.referencias || '', contacto: Object.fromEntries(CONTACTO.filter((k) => b.ficha[k]).map((k) => [k, b.ficha[k]])),
+    contenido: b.ficha.contenido || '', referencias: b.ficha.referencias || '', forma: b.ficha.forma || null, gusta: b.ficha.gusta || '', no_gusta: b.ficha.no_gusta || '', contacto: Object.fromEntries(CONTACTO.filter((k) => b.ficha[k]).map((k) => [k, b.ficha[k]])),
     seo: { indexar: b.ficha.indexar !== false, tipo: b.ficha.tipo || 'Organization', google: b.ficha.google || '', imagen: hay.has('compartir') ? 'img/_compartir.png' : '', favicon: hay.has('icono') ? 'img/_icono.png' : '' } };
 }
+
+// Avisos que todo sitio trae creados y APAGADOS, con textos del negocio, para activarlos cuando se quiera. Un bloque ya escrito se respeta.
+export function conAvisos(a, m) {
+  const x = a || {}, k = m.contacto || {}, wa = String(k.whatsapp || '').replace(/\D/g, ''), link = wa.length >= 8 ? `https://wa.me/${wa}` : k.correo ? `mailto:${k.correo}` : '', n = m.nombre || 'nuestro sitio';
+  const items = [wa.length >= 8 && { tipo: 'whatsapp', valor: wa, texto: '', mensaje: `Hola, vengo del sitio web de ${n}. Quiero más información.` }, String(k.telefono || '').replace(/\D/g, '').length >= 7 && { tipo: 'telefono', valor: String(k.telefono).replace(/[^\d+]/g, '').slice(0, 16), texto: '', mensaje: '' },
+    k.correo && { tipo: 'correo', valor: k.correo, texto: '', mensaje: '' }, k.direccion && { tipo: 'maps', valor: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(k.direccion)}`, texto: '', mensaje: '' }].filter(Boolean);
+  const o = { ...x };
+  if (!x.barra?.texto) o.barra = { enlace: link, enlace_texto: link ? 'Escríbenos' : '', ...quitaVacios(x.barra), activo: !!x.barra?.activo, texto: `Te damos la bienvenida a ${n}.`.slice(0, 200) };
+  if (!x.emergente?.titulo && !x.emergente?.texto && !x.emergente?.imagen) o.emergente = { imagen: '', boton_texto: link ? 'Escríbenos' : '', boton_href: link, retraso: 3, frecuencia: 'dia', paginas: 'todas', ...quitaVacios(x.emergente), activo: !!x.emergente?.activo, titulo: 'Te damos la bienvenida', texto: 'Cuéntanos qué necesitas y con gusto te ayudamos.' };
+  if (!x.flotantes?.items?.length && !x.whatsapp?.activo && !x.whatsapp?.numero && items.length) o.flotantes = { lado: x.flotantes?.lado || 'derecha', activo: !!x.flotantes?.activo, items };
+  if (!x.idiomas_boton?.idiomas?.length) o.idiomas_boton = { principal: 'es', ...quitaVacios(x.idiomas_boton), activo: !!x.idiomas_boton?.activo, idiomas: ['en', 'fr', 'de', 'it', 'pt'] };
+  return o;
+}
+const quitaVacios = (b) => Object.fromEntries(Object.entries(b || {}).filter(([, v]) => v !== '' && v != null));
 
 // El sitio con su marca. Respeta la forma de entrada: diseno/config como texto (fila de la BD) o como objeto (sitioCompleto).
 export async function conMarca(env, s) {
@@ -35,8 +49,9 @@ export async function conMarca(env, s) {
   const m = await marcaParaSitio(env, s.business_id).catch(() => null);
   if (!m) return s;
   const col = Object.fromEntries(['p', 's', 'bg', 'ink', 'sf', 'mu'].filter((k) => m[k]).map((k) => [k, m[k]]));
-  const diseno = { ...d, usa_marca: true, colores: { ...(d.colores || {}), ...col }, fuentes: { ...(d.fuentes || {}), h: m.fuente_h, b: m.fuente, hw: m.fuente_h === 'Lora' ? 600 : 700 } };
-  const config = { ...c, ...(m.logo ? { logo: LOGO_MARCA } : {}), brief: { ...c.brief, contenido: m.contenido, referencias: m.referencias, tono: m.tono, trato: m.trato }, contacto: { ...c.contacto, ...m.contacto }, seo: m.seo };
+  const fo = m.forma || {};   // la forma (estilo, portada, espacio, botones, menú, animaciones) también sale de Marca
+  const diseno = { ...d, ...(m.forma ? { estilo: fo.estilo, portada: fo.portada, animaciones: fo.animaciones, ajustes: { ...(d.ajustes || {}), ...fo.ajustes } } : {}), usa_marca: true, colores: { ...(d.colores || {}), ...col }, fuentes: { ...(d.fuentes || {}), h: m.fuente_h, b: m.fuente, hw: m.fuente_h === 'Lora' ? 600 : 700 } };
+  const config = { ...c, ...(m.logo ? { logo: LOGO_MARCA } : {}), brief: { ...c.brief, contenido: m.contenido, referencias: m.referencias, gusta: m.gusta, no_gusta: m.no_gusta, tono: m.tono, trato: m.trato }, contacto: { ...c.contacto, ...m.contacto }, seo: m.seo, avisos: conAvisos(c.avisos, m) };
   return { ...s, name: m.nombre || s.name, frase: (marco ? s.frase || m.lema : m.lema || s.frase) || '', diseno: texto ? JSON.stringify(diseno) : diseno, config: texto ? JSON.stringify(config) : config, marca: m };
 }
 
