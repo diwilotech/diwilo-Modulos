@@ -1,7 +1,7 @@
 {
   "id": "sitios",
   "nombre": "Sitio web",
-  "version": "1.10.0",
+  "version": "1.10.1",
   "descripcion": "Páginas y sitios web completos para cualquier negocio: la persona sube su logo y fotos y elige estilo, colores, fuentes de Google, tono de voz, portada, animaciones y secciones del catálogo; la IA (Claude) escribe las páginas con su contenido real; se editan con un clic desde el dashboard, se ven en borrador y se publican con versiones. Incluye visitas y mapa de calor de los clics. También se exporta como HTML listo para cualquier hosting. Cada sitio puede tener BLOG (entradas en Markdown con portada, categorías, programadas y lecturas, servido vivo en <sitio>/blog con el diseño del sitio) y DOMINIO PROPIO conectado con Cloudflare. Además: formulario de contacto que llega a Marketing como lead, SEO por sitio (redes, Google, robots.txt y sitemap.xml), redirecciones 301, «me gusta» y suscripción por correo en el blog, biblioteca de medios, avisos (barra, ventana emergente, WhatsApp y cookies), varios idiomas y copia de seguridad en .zip. Cada negocio tiene UN sitio web (con su blog); el panel de Diwilo ve y edita los de todos. El logo, los colores, la letra y el tono salen de Marca (fuente única) si el sitio usa la marca. Blog y Medios tienen su propia entrada en el menú y las tarjetas de presentación viven en Sitio web.",
   "icono": "bi-window-stack",
   "menu": {

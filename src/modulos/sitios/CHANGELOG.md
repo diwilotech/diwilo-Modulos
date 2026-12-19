@@ -1,5 +1,9 @@
 # Sitios web — cambios
 
+## 1.10.1 — 2026-12-18
+- `partes.prefijo` ('a-', 'd-'…): las clases del sitio que chocan con Bootstrap (`btn`, `card`, `nav`, `container`, `row`, `h1`…) van con prefijo y el módulo se lo pone también al blog (`conPrefijo` en `kit.js`).
+- El JS del sitio que espera `DOMContentLoaded` (como el de diwilo.com) corre igual dentro del sitio por partes; JS hasta 120 KB.
+
 ## 1.10.0 — 2026-12-18
 - **Estándar de sitios** (`kit.js`): `config.partes.kit = 'bootstrap'` pone Bootstrap 5.3.8 y Bootstrap Icons 1.13.1 antes del estilo del sitio, su JS al final y el kit Diwilo (variables `--dw-*`, `btn-dw`, `dw-sec`, `dw-card`, `dw-hero`, `dw-reveal`, cifras `data-dw-count`). Catálogo de bloques (portada, texto y foto, tarjetas, cifras, galería, testimonios, preguntas, llamado, contacto, precios) para la IA: `sitios.bloques`; `sitios.partes` acepta `kit`.
 - «Traer HTML» reconoce Bootstrap en el archivo y usa el estándar.

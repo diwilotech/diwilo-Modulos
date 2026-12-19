@@ -18,6 +18,7 @@ import { esc, renderMarco, siteCss } from './render.js';
 import { fontsUrl, estiloDe } from './diseno.js';
 import { conMarca } from './marca.js';
 import { vistaPanel, DIWILO } from './aislado.js';
+import { conPrefijo } from './kit.js';
 import { avisosHtml, AVISOS_CSS, AVISOS_JS, hayAvisos, textos, idiomasDe } from './extras.js';
 import { suscribir, darDeBaja, avisarSuscriptores, emailOk, cuantos } from '../marketing/suscripciones.js';
 
@@ -147,7 +148,7 @@ export function documento(X, { titulo, desc, ruta, cuerpo, headExtra = '', ogImg
   const avisos = hayAvisos(config) ? avisosHtml(config, { t, pagina: 'blog' }) : '';
   // Marco de un negocio (no diwilo.com, que trae su propio CSS del blog): el CSS del blog del módulo y los íconos, con los colores del sitio (--p, --ink…)
   const propio = marco && s.business_id !== DIWILO ? `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/light/style.css"><style>${BLOG_CSS}</style>` : '';
-  if (marco) return renderMarco({ ...s, config }, { titulo, desc, ruta, cuerpo, headExtra: `${headExtra}${propio}<style>${MARCO_CSS}${avisos ? AVISOS_CSS : ''}</style>`, ogImg, ogType,
+  if (marco) return renderMarco({ ...s, config }, { titulo, desc, ruta, cuerpo: conPrefijo(cuerpo, config.partes?.prefijo), headExtra: `${headExtra}${propio}<style>${MARCO_CSS}${avisos ? AVISOS_CSS : ''}</style>`, ogImg, ogType,
     extra: `<script src="${esc(base)}blog/blog.js" defer></script>${avisos ? `\n${avisos}\n<script>${AVISOS_JS}</script>` : ''}` });
   const d = parse(s.diseno, {}), e = (d.colores && estiloDe(d)) || { tx: 'none', al: 'left' };
   // Sitio del catálogo: misma cabecera y pie de sus páginas (enlaces relativos resueltos con <base>)

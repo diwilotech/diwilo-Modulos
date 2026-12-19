@@ -3,6 +3,10 @@
 // El estilo del sitio solo agrega lo propio (colores en --dw-*, fuentes y lo que Bootstrap no trae); los contenedores usan
 // clases de Bootstrap (container, row, col-*, btn, card, ratio…) y del kit (dw-*). La IA pide el catálogo con sitios.bloques.
 export const BOOTSTRAP = '5.3.8';
+// Clases de Bootstrap que un sitio propio suele usar con otro sentido: con partes.prefijo ('a-', 'd-'…) el sitio las lleva con prefijo
+// y el módulo se lo pone también a lo que él genera (blog), así el estilo del sitio sigue aplicando.
+export const BS_CHOCAN = ['badge', 'btn', 'card', 'carousel', 'container', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'lead', 'map', 'nav', 'pagination', 'progress', 'row'];
+export const conPrefijo = (html, pre) => (!pre ? html : String(html).replace(/class="([^"]*)"/g, (m, c) => `class="${c.split(/\s+/).map((t) => (BS_CHOCAN.includes(t) ? pre + t : t)).join(' ')}"`));
 export const KIT_HEAD = `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@${BOOTSTRAP}/dist/css/bootstrap.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">`;
 export const KIT_JS_SRC = `https://cdn.jsdelivr.net/npm/bootstrap@${BOOTSTRAP}/dist/js/bootstrap.bundle.min.js`;
