@@ -117,10 +117,13 @@ export function avisosOk(x) {
 }
 // Sitios con marco (diwilo.com): WhatsApp y asistente los dibuja su propio script; aquí se le dice cómo (window.DW_SITIO).
 // Sin configurar, no se dice nada y el sitio sigue como siempre (los dos activos).
+// Sin cambios en el número ni el mensaje, el botón de WhatsApp de diwilo.com manda el resumen de la charla con la IA (openHandoff de su main.js)
+const WA_DIWILO = { numero: '573207445260', mensaje: 'Hola Diwilo, vengo del chat de diwilo.com. Quiero información sobre sus servicios.' };
 export function marcoAvisos(config = {}) {
   const a = config.avisos || {};
   if (!a.whatsapp && !a.chat) return '';
   const o = { wa: { activo: a.whatsapp ? !!a.whatsapp.activo : true, numero: String(a.whatsapp?.numero || config.contacto?.whatsapp || '').replace(/\D/g, '').slice(0, 15), mensaje: T(a.whatsapp?.mensaje, 300) }, chat: { activo: a.chat ? !!a.chat.activo : true } };
+  if (!a.whatsapp?.numero || (o.wa.numero === WA_DIWILO.numero && [WA_DIWILO.mensaje, ''].includes(o.wa.mensaje))) o.wa.numero = '';
   return `<script>window.DW_SITIO=${JSON.stringify(o).replace(/</g, '\\u003c')};</script>`;
 }
 // Origen del chat de IA (para la CSP del sitio publicado) o null

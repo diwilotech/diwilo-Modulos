@@ -249,6 +249,19 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   check('Sitios: la gestión de DNS es solo de Diwilo', (await A.app(`${P}/cloudflare/zonas`)).status === 403);
   check('Sitios: quitar el dominio', (await A.app(`${S}/${id}/dominio`, { method: 'DELETE' })).status === 200 && (await A.app(`${S}/${id}/dominio`)).data.estado === 'sin_dominio');
 
+  {
+  // Estadísticas, medidor y pie común (1.11)
+  const M = await import(new URL(`file://${process.env.DIWILO_MODULOS}/src/modulos/sitios/estadisticas.js`)), F = await import(new URL(`file://${process.env.DIWILO_MODULOS}/src/modulos/sitios/firma.js`));
+  const ev = M.eventosValidos(JSON.stringify({ p: 'blog/una-entrada.html', w: 'm', r: 'www.Google.com', u: ['ig', 'social', 'dic'], e: [['v'], ['w', 'Escríbenos'], ['x']] }));
+  check('Sitios 1.11: el medidor acepta blog, origen, campaña y WhatsApp', ev?.ref === 'google.com' && ev.utm === 'ig / dic' && ev.eventos.length === 2 && ev.eventos[1][3] === 'Escríbenos', JSON.stringify(ev));
+  check('Sitios 1.11: el medidor rechaza páginas raras', M.eventosValidos(JSON.stringify({ p: '../x', w: 'm', e: [['v']] })) === null);
+  const es = await A.app(`${S}/${id}/estadisticas?dias=7`), vv = await A.app(`${S}/${id}/envivo`);
+  check('Sitios 1.11: estadísticas completas y en vivo', es.status === 200 && ['pages', 'refs', 'utm', 'countries', 'devices', 'series', 'por_pagina'].every((k) => Array.isArray(es.data[k])) && vv.status === 200 && Array.isArray(vv.data.events) && Array.isArray(vv.data.live), JSON.stringify([es.data, vv.data]).slice(0, 300));
+  check('Sitios 1.11: otro negocio no ve esas estadísticas', (await B.app(`${S}/${id}/estadisticas`)).status === 404 && (await B.app(`${S}/${id}/envivo`)).status === 404);
+  const y = new Date(Date.now() - 18000000).getUTCFullYear(), f1 = F.conFirma('<body><footer><p>x</p></footer></body>', 'Mi & Co', { politica_url: 'https://a.co/p' }), f2 = F.conFirma('<body><footer>Copyright 2020 Z. Diseñado por DIWILO IA Automation.</footer></body>', 'Z');
+  check('Sitios 1.11: el pie lleva copyright, frase y política, sin repetir', f1.includes(`Copyright © ${y} Mi &amp; Co`) && /Engineering the future/.test(f1) && /https:\/\/a\.co\/p/.test(f1) && f2.includes(`Copyright © ${y} Z`) && !/dw-firma/.test(f2) && F.conFirma(f1, 'Mi & Co', { politica_url: 'https://a.co/p' }) === f1, f1 + f2);
+  }
+
   // Módulo inactivo = 403
   await diwilo('PUT', `/businesses/${A.id}/modules`, { modules: [{ modulo: 'sitios', activo: false }] });
   check('Sitios: módulo inactivo responde 403', (await A.app(S)).status === 403);

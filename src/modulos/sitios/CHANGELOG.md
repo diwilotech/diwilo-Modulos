@@ -1,5 +1,13 @@
 # Sitios web — cambios
 
+## 1.11.0 — 2026-12-18
+- **Estadísticas completas para todos los sitios** (`estadisticas.js`, migración 0058): el mismo tablero de diwilo.com (en línea, visitas por día, tiempo real, páginas, de dónde llegan, campañas, países, dispositivos) sale del medidor del sitio. Sin cookies: el visitante es una huella que cambia cada día. La app que sirve `/s/` manda `ip` y `pais` en las opciones del RPC.
+- Corregido: los sitios con HTML propio en `/s/<sitio>/` pedían el medidor en `/js/analitica.js` (no existía) y no contaban nada. Ahora sale de la raíz del sitio y se entrega siempre el actual, también en el blog, sin volver a publicar.
+- Corregido: en «Editar» y «Mapa de calor» una portada con alto en `vh` crecía sin parar (se veía solo el fondo). «Editar» conserva su propio desplazamiento y el mapa usa medidas fijas (`altoFijo`).
+- **Pie común** (`firma.js`) en todas las páginas: Copyright © año actual + negocio, frase de Diwilo y enlaces de política y términos (Avisos → Pie de página). No repite lo que el pie ya traiga.
+- Avisos de diwilo.com: muestra sus dos botones flotantes reales (WhatsApp con número y mensaje, y chat de IA).
+- «Ver y editar» también muestra el blog.
+
 ## 1.10.1 — 2026-12-18
 - `partes.prefijo` ('a-', 'd-'…): las clases del sitio que chocan con Bootstrap (`btn`, `card`, `nav`, `container`, `row`, `h1`…) van con prefijo y el módulo se lo pone también al blog (`conPrefijo` en `kit.js`).
 - El JS del sitio que espera `DOMContentLoaded` (como el de diwilo.com) corre igual dentro del sitio por partes; JS hasta 120 KB.

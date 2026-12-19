@@ -196,7 +196,7 @@ export function renderPagina(sitio, pagina, paginas, { inline = true, modo = '',
     const cls = config.marco.clases?.[pagina.slug];
     if (config.partes && modo) sitio = { ...sitio, config: { ...config, marco: marcoDePartes(config.partes, { modo, lang }) } };
     return renderMarco(sitio, { titulo: pagina.seo_title || pagina.title, desc: pagina.seo_desc || sitio.frase || '', ruta: rutaLimpia(pagina.slug), headExtra: avisos ? `<style>${AVISOS_CSS}</style>` : '',
-      cuerpo: `<main id="main"${cls ? ` class="${esc(cls)}"` : ''}>\n${cuerpo}\n</main>`, extra: (analitica ? '<script src="/js/analitica.js" defer></script>' : '') + (modo ? `<script>${EDITOR_JS(modo)}</script>` : '') + marcoAvisos(config) + (avisos ? `${avisos}\n<script>${AVISOS_JS}</script>` : '') });
+      cuerpo: `<main id="main"${cls ? ` class="${esc(cls)}"` : ''}>\n${cuerpo}\n</main>`, extra: (analitica ? '<script src="__BASE__js/analitica.js" data-base="__BASE__" defer></script>' : '') + (modo ? `<script>${EDITOR_JS(modo)}</script>` : '') + marcoAvisos(config) + (avisos ? `${avisos}\n<script>${AVISOS_JS}</script>` : '') });
   }
   const usaIconos = /bi-[a-z]/.test(JSON.stringify(secciones));
   // Con modo (editar/calor) cada sección lleva su número para que la pantalla sepa cuál se tocó; el índice es el de la lista guardada
@@ -258,13 +258,16 @@ export function archivosDe(sitio, paginas, { analitica = false } = {}) {
   if (avisos) { out['css/avisos.css'] = AVISOS_CSS; out['js/avisos.js'] = AVISOS_JS; }
   return out;
 }
-// Medidor de visitas del sitio PUBLICADO: sin cookies ni datos personales. Envía visita, clics (posición) y hasta dónde bajó a «_e» (junto a las páginas).
-export const ANALITICA_JS = `(function(){var P=location.pathname.split('/').pop()||'index.html';if(!/\\.html$/.test(P))P+='.html';var M=innerWidth<700?'m':'d',E=location.pathname.replace(/[^/]*$/,'')+'_e',Q=[['v']],mx=0,n=0;
+// Medidor de visitas del sitio PUBLICADO: sin cookies ni datos personales. Envía visita (de dónde llega y campaña), clics (posición, WhatsApp y botones) y hasta dónde bajó a «_e» en la raíz del sitio (data-base).
+export const ANALITICA_JS = `(function(){var C=document.currentScript,B=C&&C.getAttribute('data-base')||location.pathname.replace(/[^/]*$/,''),P=location.pathname.indexOf(B)===0?location.pathname.slice(B.length):location.pathname.split('/').pop();P=P.replace(/\\/+$/,'')||'index.html';if(!/\\.html$/.test(P))P+='.html';
+var M=innerWidth<700?'m':'d',E=B+'_e',Q=[['v']],mx=0,n=0,t=0,R='',U=[];
+try{R=new URL(document.referrer).hostname}catch(x){}if(R===location.hostname)R='';try{var q=new URLSearchParams(location.search);U=['utm_source','utm_medium','utm_campaign'].map(function(k){return(q.get(k)||'').slice(0,60)})}catch(x){}
 function dw(){return Math.max(document.documentElement.scrollWidth,innerWidth)}
-function env(){if(!Q.length)return;var b=JSON.stringify({p:P,w:M,e:Q.splice(0,20)});try{if(!(navigator.sendBeacon&&navigator.sendBeacon(E,b)))fetch(E,{method:'POST',body:b,keepalive:true})}catch(x){}}
-addEventListener('click',function(e){if(n++>=40)return;Q.push(['c',Math.round((e.pageX/dw())*1000)/1000,Math.round(e.pageY)]);if(Q.length>=10)env()},true);
+function env(){if(!Q.length)return;var b=JSON.stringify({p:P,w:M,r:R,u:U,e:Q.splice(0,20)});try{if(!(navigator.sendBeacon&&navigator.sendBeacon(E,b)))fetch(E,{method:'POST',body:b,keepalive:true})}catch(x){}}
+addEventListener('click',function(e){if(n++>=40)return;Q.push(['c',Math.round((e.pageX/dw())*1000)/1000,Math.round(e.pageY)]);var a=e.target.closest&&e.target.closest('a,button');
+if(a)Q.push([/wa\\.me|whatsapp/i.test(a.getAttribute('href')||'')?'w':'b',(a.getAttribute('aria-label')||a.textContent||'').replace(/\\s+/g,' ').trim().slice(0,60)]);clearTimeout(t);t=setTimeout(env,1200);if(Q.length>=10)env()},true);
 addEventListener('scroll',function(){var h=document.documentElement.scrollHeight-innerHeight;if(h>0)mx=Math.max(mx,Math.min(100,Math.round((scrollY/h)*100)))},{passive:true});
-addEventListener('pagehide',function(){if(mx)Q.push(['s',0,mx]);env()});document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'){if(mx)Q.push(['s',0,mx]);env()}});
+function fin(){if(mx)Q.push(['s',0,mx]);mx=0;env()}addEventListener('pagehide',fin);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')fin()});
 setTimeout(env,1500)})();`;
 
 // Script del modo editar/calor (solo en la vista previa dentro de la pantalla del módulo): etiqueta los textos, avisa qué se tocó y aplica colores y fuentes al instante.
@@ -276,7 +279,7 @@ document.querySelectorAll('[data-ed]').forEach(function(e){e.removeAttribute('da
 document.querySelectorAll('main [data-sec]').forEach(function(sec){var w=document.createTreeWalker(sec,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){var t=norm(n.nodeValue);if(!t)continue;var k=sec.dataset.sec+'|'+t,l=by[k];if(l&&l.length&&n.parentElement&&!n.parentElement.hasAttribute('data-ed')){n.parentElement.setAttribute('data-ed',l.shift())}}})}
 function hv(c){c=c.replace('#','');var r=parseInt(c.substr(0,2),16),g=parseInt(c.substr(2,2),16),b=parseInt(c.substr(4,2),16);return (0.299*r+0.587*g+0.114*b)>150?'#10151f':'#ffffff'}
 addEventListener('message',function(e){if(e.origin!==O)return;var d=e.data||{};
-if(d.t==='mapa')tag(d.items||[]);
+if(d.t==='mapa'){tag(d.items||[]);if(d.y)scrollTo({top:d.y,behavior:'instant'})}
 else if(d.t==='sel'){document.querySelectorAll('.ed-sel').forEach(function(x){x.classList.remove('ed-sel')});var s=document.querySelector('[data-sec="'+d.sec+'"]');if(s){s.classList.add('ed-sel');if(d.ir)s.scrollIntoView({behavior:'smooth',block:'center'})}if(d.ed){var x=document.querySelector('[data-ed="'+d.ed+'"]');if(x)x.classList.add('ed-sel')}}
 else if(d.t==='vars'){var r=document.documentElement.style;Object.keys(d.vars||{}).forEach(function(k){r.setProperty(k,d.vars[k])});if(d.vars&&d.vars['--p'])r.setProperty('--on-p',hv(d.vars['--p']));if(d.vars&&d.vars['--s'])r.setProperty('--on-s',hv(d.vars['--s']));
 (d.fuentes||[]).forEach(function(f){if(!document.querySelector('link[data-f="'+f+'"]')){var l=document.createElement('link');l.rel='stylesheet';l.dataset.f=f;l.href='https://fonts.googleapis.com/css2?family='+f.replace(/ /g,'+')+':wght@400;600;700;800&display=swap';document.head.appendChild(l)}})}});
@@ -286,9 +289,9 @@ function txt(el){return [].filter.call(el.childNodes,function(n){return n.nodeTy
 function pieza(r,t){var o={},x=t;document.querySelectorAll('.ed-pz').forEach(function(z){z.classList.remove('ed-pz')});if(t.tagName==='IMG')o.img={r:ruta(r,t),src:t.getAttribute('src')||'',alt:t.getAttribute('alt')||''};
 while(x&&x!==r&&!txt(x))x=x.parentElement;if(x&&x!==r)o.tx={r:ruta(r,x),v:txt(x)};var a=t.closest('a');if(a&&r.contains(a)&&a!==r)o.a={r:ruta(r,a),href:a.getAttribute('href')||''};(x&&x!==r?x:t).classList.add('ed-pz');return o}
 
-function alto(){parent.postMessage({t:'alto',h:Math.max(document.documentElement.scrollHeight,document.body.scrollHeight)},O)}
+function alto(){if(MODO!=='calor')return;parent.postMessage({t:'alto',h:Math.max(document.documentElement.scrollHeight,document.body.scrollHeight)},O)}
 try{new ResizeObserver(alto).observe(document.documentElement)}catch(x){}addEventListener('load',function(){alto();parent.postMessage({t:'listo'},O);var y=null;try{y=sessionStorage.getItem(K)}catch(x){}if(y&&MODO==='editar')scrollTo(0,+y)});
-if(MODO==='editar')addEventListener('scroll',function(){try{sessionStorage.setItem(K,scrollY)}catch(x){}},{passive:true})})();`;
+if(MODO==='editar')addEventListener('scroll',function(){parent.postMessage({t:'baja',y:scrollY},O);try{sessionStorage.setItem(K,scrollY)}catch(x){}},{passive:true})})();`;
 
 export const SECCION_TIPOS = Object.keys(SECCIONES).filter((k) => !k.startsWith('_'));
 export { urlPag };
