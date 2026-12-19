@@ -3,6 +3,7 @@
 ## 1.13.0 — 2026-12-19
 - **Cada dato en un solo lugar**: nombre, qué hace el negocio, contenido real, referencias, contacto, imagen al compartir, ícono y lo de Google pasan a **Marca** (migración 0059). El sitio los toma al leerse. La pestaña queda como «Páginas y estilo».
 - **Dirección y dominio** los maneja Diwilo desde su panel (Negocios → Sitio web); la app responde 403. Se quitaron `GET /sitios/todos` y la herramienta `sitios.dominio_conectar`.
+- Sitios por partes: la imagen al compartir, el ícono, la verificación y los datos para Google de Marca salen en vivo en cada página (`conSeo`); antes no salían.
 - **Listo para agentes de IA** (`agentes.js`, pruebas de isitagentready.com), en vivo y sin volver a publicar: robots.txt con bots de IA y Content-Signal, llms.txt, páginas en Markdown, cabecera Link, buscador `/.well-known/search`, MCP de solo lectura `/mcp`, catálogos en `/.well-known`, `auth.md` y WebMCP.
 
 ## 1.12.0 — 2026-12-19

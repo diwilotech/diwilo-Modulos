@@ -61,12 +61,12 @@ async function buscar(X, q) {
   const palabras = [...new Set(sinTildes(q).match(/[a-z0-9]{2,}/g) || [])].filter((w, _, l) => w.length > 3 || l.length < 3).slice(0, 8);
   const todo = [...X.paginas().map((p) => ({ ...p, md: aMarkdown(p.html) })), ...await entradasDe(X.env, X.s, X.config, true)];
   const hallados = todo.map((p) => {
-    const t = sinTildes(p.md), cab = sinTildes(`${p.titulo} ${p.desc} ${p.ruta}`);
+    const limpio = p.md.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[#*>\s]+/g, ' ').trim(), t = sinTildes(limpio), cab = sinTildes(`${p.titulo} ${p.desc} ${p.ruta}`);
     const puntos = palabras.reduce((n, w) => n + (cab.includes(w) ? 10 : 0) + Math.min(5, t.split(w).length - 1), 0);
-    const en = Math.max(0, Math.min(...palabras.map((w) => t.indexOf(w)).filter((i) => i >= 0), p.md.length) - 120);
-    return { ...p, puntos, trozo: p.md.slice(en === p.md.length - 120 ? 0 : en, en + 420).replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/[#\s]+/g, ' ').trim() };
+    const donde = palabras.map((w) => t.indexOf(w)).filter((i) => i >= 0), en = donde.length ? Math.max(0, Math.min(...donde) - 100) : 0;
+    return { ...p, puntos, trozo: limpio.slice(en).replace(/^\S*\s/, en ? '' : '$&').slice(0, 320).replace(/\s\S*$/, '') };
   }).filter((p) => p.puntos).sort((a, b) => b.puntos - a.puntos).slice(0, 8);
-  return `# Search results\n\nConsulta: ${String(q).slice(0, 200).replace(/\s+/g, ' ')} · ${hallados.length} ${hallados.length === 1 ? 'resultado' : 'resultados'} en ${X.s.name}\n\n${hallados.map((p) => `## [${p.titulo || X.s.name}](${X.raiz}${p.ruta})\n\n${p.desc ? `${p.desc}\n\n` : ''}${p.trozo}…\n`).join('\n') || `Nada con esas palabras. Mira las páginas en ${X.raiz}llms.txt\n`}`;
+  return `# Search results\n\nConsulta: ${String(q).slice(0, 200).replace(/\s+/g, ' ')} · ${hallados.length} ${hallados.length === 1 ? 'resultado' : 'resultados'} en ${X.s.name}\n\n${hallados.map((p) => `## [${p.titulo || X.s.name}](${X.raiz}${p.ruta})\n\n${p.desc ? `${p.desc}\n\n` : ''}${p.trozo}…\n`).join('\n') || `Nada con esas palabras. Mira las páginas en ${X.raiz}llms.txt\n`}\n## Contacto\n\n${contacto(X)}\n`;
 }
 const contacto = (X) => { const k = X.config.contacto || {}; return [['Correo', k.correo], ['Teléfono', k.telefono], ['WhatsApp', k.whatsapp], ['Dirección', k.direccion]].filter(([, v]) => v).map(([n, v]) => `- ${n}: ${v}`).join('\n') || '- El sitio no publica datos de contacto.'; };
 
@@ -104,10 +104,10 @@ async function mcp(X, cuerpo) {
   return fallo(-32602, 'Herramienta no disponible');
 }
 
-// Las rutas para agentes; null si la ruta no es de aquí. files: función que da los archivos publicados (solo se leen si hace falta)
+// Las rutas para agentes; null si la ruta no es de aquí. files: archivos publicados; raiz: dirección completa del sitio
 export const esDeAgentes = (r) => r === 'llms.txt' || r === 'auth.md' || r === 'mcp' || r.startsWith('.well-known/');
-export async function rutaAgentes(env, s, config, r, { base, dom, files, query = '', method, body }) {
-  const raiz = dom ? `${dom}/` : base, X = { env, s, config, raiz, paginas: () => paginasDe(files) };
+export async function rutaAgentes(env, s, config, r, { raiz, dom, files, query = '', method, body }) {
+  const X = { env, s, config, raiz, paginas: () => paginasDe(files) };
   if (r === 'mcp') return method === 'POST' ? mcp(X, body) : { status: method === 'OPTIONS' ? 200 : 405, headers: { allow: 'POST', 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type, accept, mcp-protocol-version' }, body: '' };
   if (method !== 'GET') return null;
   if (r === 'llms.txt') return listo(await llms(X), 'text/plain; charset=utf-8');

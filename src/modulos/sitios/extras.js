@@ -184,13 +184,33 @@ export function seoHead(sitio, pagina, { idioma, titulo, desc, archivo }) {
     for (const l of [I.principal, ...I.otros]) out.push(`<link rel="alternate" hreflang="${l}" href="${esc(dom ? `${dom}/${ruta(l)}` : enlaceIdioma(lang, l, I.principal, archivo))}">`);
     out.push(`<link rel="alternate" hreflang="x-default" href="${esc(dom ? `${dom}/${ruta(I.principal)}` : enlaceIdioma(lang, I.principal, I.principal, archivo))}">`);
   }
-  if (pagina.slug === 'inicio') {
-    const k = c.contacto || {}, redes = (c.footer?.redes || []).map((r) => r.href).filter((h) => /^https:\/\//.test(h || ''));
-    const ld = { '@context': 'https://schema.org', '@type': s.tipo || 'Organization', name: sitio.name, description: sitio.frase || undefined, url: dom || undefined, logo: c.logo ? abs(dom, c.logo) : undefined,
-      email: k.correo || undefined, telephone: k.telefono || undefined, address: k.direccion || undefined, sameAs: redes.length ? redes : undefined, image: og || undefined };
-    out.push(`<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`);
-  }
+  if (pagina.slug === 'inicio') out.push(datosEstructurados(sitio, c, dom, og));
   return out.filter(Boolean).join('');
+}
+// Datos estructurados del negocio (JSON-LD) para la página de inicio
+function datosEstructurados(sitio, c, dom, imagen) {
+  const k = c.contacto || {}, redes = (c.footer?.redes || []).map((r) => r.href).filter((h) => /^https:\/\//.test(h || ''));
+  const ld = { '@context': 'https://schema.org', '@type': c.seo?.tipo || 'Organization', name: sitio.name, description: sitio.marca?.descripcion || sitio.frase || undefined, url: dom || undefined, logo: c.logo ? abs(dom, c.logo) : undefined,
+    email: k.correo || undefined, telephone: k.telefono || undefined, address: k.direccion || undefined, sameAs: redes.length ? redes : undefined, image: imagen || undefined };
+  return `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`;
+}
+// Sitios con marco propio (por partes): lo de Google y redes de Marca se pone EN VIVO al entregar (los del catálogo lo llevan desde seoHead).
+// La imagen al compartir y el ícono de Marca mandan sobre los del sitio; lo demás solo si falta. raiz = dirección completa del sitio, ruta = dirección corta
+export function conSeo(html, sitio, config, { raiz, ruta = '', blog = false }) {
+  const fin = html.indexOf('</head>'), s = config.seo || {};
+  if (fin < 0 || !config.marco?.head) return html;
+  const u = raiz.replace(/\/$/, ''), img1 = s.imagen ? `${u}/${s.imagen}` : '', out = [];
+  let h = html.slice(0, fin);
+  const hay = (re) => re.test(h), OG = /<meta\s[^>]*property="og:image"[^>]*>\s*/gi, ICONO = /<link\s[^>]*rel="(?:shortcut )?icon"[^>]*>\s*/gi;
+  if (img1 && !(blog && hay(OG))) { h = h.replace(OG, ''); out.push(`<meta property="og:image" content="${esc(img1)}">`); }
+  if (s.favicon) { h = h.replace(ICONO, ''); out.push(`<link rel="icon" href="${esc(`${u}/${s.favicon}`)}">`); }
+  if (!hay(/property="og:site_name"/i)) out.push(`<meta property="og:site_name" content="${esc(sitio.name)}">`);
+  if (!hay(/name="twitter:card"/i)) out.push(`<meta name="twitter:card" content="summary_large_image">`);
+  if (/^https:/.test(u) && !hay(/rel="canonical"/i)) out.push(`<link rel="canonical" href="${esc(`${u}/${ruta}`)}">`);
+  if (s.google && !hay(/name="google-site-verification"/i)) out.push(`<meta name="google-site-verification" content="${esc(s.google)}">`);
+  if (s.indexar === false) out.push('<meta name="robots" content="noindex, nofollow">');
+  if (!ruta && !/application\/ld\+json/i.test(html)) out.push(datosEstructurados(sitio, config, u, img1));
+  return `${h}${out.join('')}${html.slice(fin)}`;
 }
 
 // Revisión SEO del borrador (lo que falta o sobra), para la pantalla y la IA

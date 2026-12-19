@@ -34,7 +34,7 @@ import { rutasBlog, blogPublico, BLOG_CSS } from './blog.js';
 import { conFirma, LEGALES } from './firma.js';
 import { legalOk, legalesDe, paginaLegal, cualLegal, archivosLegales } from './legal.js';
 import { registrarEventos, estadisticas, enVivo, analitica, calor } from './estadisticas.js';
-import { avisosOk, redireccionesOk, formularioOk, idiomasOk, traduccionesOk, redireccion, sitemapXml, revisarSeo, idiomasDe, IDIOMAS, chatOrigen } from './extras.js';
+import { avisosOk, redireccionesOk, formularioOk, idiomasOk, traduccionesOk, redireccion, sitemapXml, conSeo, revisarSeo, idiomasDe, IDIOMAS, chatOrigen } from './extras.js';
 import { recibirFormulario, rutasFormulario } from './formulario.js';
 import { copiaSitio } from './copia.js';
 import { rutasDominios, quitarDominio } from './dominios.js';
@@ -360,7 +360,7 @@ async function entregar(env, s0, ruta, opciones = {}) {
 }
 // El medidor se pide desde la raíz del sitio (/s/<sitio>/ o /): antes iba a /js/… y en /s/ no existía, así que no contaba nada
 const MEDIDOR = '<script src="__BASE__js/analitica.js" data-base="__BASE__" defer></script>';
-async function entregar0(env, s0, ruta, { method = 'GET', body = '', query = '', accept = '', ua = '', ip = '', pais = '', base = '/', host = '' } = {}) {
+async function entregar0(env, s0, ruta, { method = 'GET', body = '', query = '', accept = '', ua = '', ip = '', pais = '', base = '/', host = '', origen = '' } = {}) {
   if (!s0) return noEncontrado();
   const s = await conMarca(env, s0);   // si el sitio usa la marca: color, letra, logo y tono de Marca (el blog vivo los toma al instante)
   const r0 = String(ruta || '').replace(/^\/+/, '');
@@ -368,11 +368,13 @@ async function entregar0(env, s0, ruta, { method = 'GET', body = '', query = '',
   if (/(^|\/)_e$/.test(r0)) return method === 'POST' ? registrarEventos(env, s, body, { ua, ip, pais }) : noEncontrado();
   if (/(^|\/)_f$/.test(r0)) return method === 'POST' ? recibirFormulario(env, s, body, { base, host }) : noEncontrado();
   const config = parse(s.config, {});
+  // Dirección completa del sitio: su dominio; si no tiene, la de la app (origen) + /s/<sitio>/
+  const dom = host ? `https://${host}` : s.dominio ? `https://${s.dominio}` : '', raiz = dom ? `${dom}/` : `${/^https?:\/\/[a-z0-9.:-]+$/i.test(origen) ? origen : ''}${base}`;
   const rd = method === 'GET' ? redireccion(config, r0, base) : null;
   if (rd) return rd;
   // Blog: vivo (no espera a volver a publicar el sitio)
   const blog = await blogPublico(env, s, r0.replace(/\/+$/, ''), { base, host, query, accept, ua, method, body });
-  if (blog) return method === 'GET' && blog.status === 200 && /text\/html/.test(blog.headers?.['content-type'] || '') && typeof blog.body === 'string' ? { ...blog, body: conColores(conFirma(blog.body, s.name, config), s).replace('</body>', () => `${MEDIDOR}</body>`) } : blog;
+  if (blog) return method === 'GET' && blog.status === 200 && /text\/html/.test(blog.headers?.['content-type'] || '') && typeof blog.body === 'string' ? { ...blog, body: conSeo(conColores(conFirma(blog.body, s.name, config), s), s, config, { raiz, ruta: r0.replace(/\/+$/, ''), blog: true }).replace('</body>', () => `${MEDIDOR}</body>`) } : blog;
   const deAgentes = esDeAgentes(r0);
   if (method !== 'GET' && !deAgentes) return noEncontrado();
   let r = r0.replace(/\/+$/, '') || 'index.html';
@@ -383,9 +385,9 @@ async function entregar0(env, s0, ruta, { method = 'GET', body = '', query = '',
   }
   if (r === 'js/analitica.js') return { status: 200, headers: { 'content-type': TIPOS.js, 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' }, body: ANALITICA_JS };   // siempre el actual, sin volver a publicar
   const v = await env.DB.prepare('SELECT archivos FROM sw_versiones WHERE site_id = ? AND version = ?').bind(s.id, s.version).first();
-  const files = parse(v?.archivos, {}), dom = host ? `https://${host}` : s.dominio ? `https://${s.dominio}` : '';
+  const files = parse(v?.archivos, {});
   // Para agentes de IA (agentes.js): llms.txt, buscador, MCP, /.well-known y cada página en Markdown
-  if (deAgentes) return (files[r] == null && await rutaAgentes(env, s, config, r, { base, dom, files, query, method, body })) || noEncontrado();
+  if (deAgentes) return (files[r] == null && await rutaAgentes(env, s, config, r, { raiz, dom, files, query, method, body })) || noEncontrado();
   const esMd = /\.md$/.test(r) && files[r] == null, enMd = esMd || quiereMd(accept);
   if (esMd) r = `${r.slice(0, -3)}.html`;
   // robots.txt y sitemap.xml vivos (con las entradas del blog), salvo que el sitio traiga los suyos
@@ -402,7 +404,8 @@ async function entregar0(env, s0, ruta, { method = 'GET', body = '', query = '',
   if (/<\/body>/.test(cuerpo)) cuerpo = conColores(conFirma(cuerpo, s.name, config), s);
   const ext = (r.match(/\.([a-z]+)$/) || [, 'html'])[1], marco = !!config.marco?.head;
   const corta = r.replace(/(^|\/)index(\.html)?$|\.html$/, '$1'), esHtml = /<\/body>/.test(cuerpo);
-  if (esHtml && enMd) return paginaMd(cuerpo, { url: `${dom ? `${dom}/` : base}${corta}`, raiz: dom ? `${dom}/` : base, seo: config.seo });
+  if (esHtml) cuerpo = conSeo(cuerpo, s, config, { raiz, ruta: corta });
+  if (esHtml && enMd) return paginaMd(cuerpo, { url: `${raiz}${corta}`, raiz, seo: config.seo });
   // Con marco propio (sitios de Diwilo, HTML de confianza) no se aplica la CSP estricta: trae sus propios scripts (chat, analítica)
   return { status: 200, headers: { 'content-type': TIPOS[ext] || TIPOS.html, 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff', ...(marco ? {} : { 'content-security-policy': CSP(config) }), 'referrer-policy': 'strict-origin-when-cross-origin', ...(esHtml ? { link: enlacesAgentes(base, `${corta.replace(/\/$/, '/index') || 'index'}.md`), vary: 'Accept' } : {}) }, body: cuerpo };
 }
