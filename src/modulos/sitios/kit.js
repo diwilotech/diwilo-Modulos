@@ -7,6 +7,8 @@ export const BOOTSTRAP = '5.3.8';
 // y el módulo se lo pone también a lo que él genera (blog), así el estilo del sitio sigue aplicando.
 export const BS_CHOCAN = ['badge', 'btn', 'card', 'carousel', 'container', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'lead', 'map', 'nav', 'pagination', 'progress', 'row'];
 export const conPrefijo = (html, pre) => (!pre ? html : String(html).replace(/class="([^"]*)"/g, (m, c) => `class="${c.split(/\s+/).map((t) => (BS_CHOCAN.includes(t) ? pre + t : t)).join(' ')}"`));
+// Lo mismo para las reglas CSS del blog (.container → .a-container)
+export const cssPrefijo = (css, pre) => (!pre ? css : String(css).replace(new RegExp(`\\.(${BS_CHOCAN.join('|')})(?![\\w-])`, 'g'), `.${pre}$1`));
 export const KIT_HEAD = `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@${BOOTSTRAP}/dist/css/bootstrap.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">`;
 export const KIT_JS_SRC = `https://cdn.jsdelivr.net/npm/bootstrap@${BOOTSTRAP}/dist/js/bootstrap.bundle.min.js`;

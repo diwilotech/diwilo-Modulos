@@ -262,6 +262,11 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   check('Sitios 1.11: el pie lleva copyright, frase y política, sin repetir', f1.includes(`Copyright © ${y} Mi &amp; Co`) && /Engineering the future/.test(f1) && /https:\/\/a\.co\/p/.test(f1) && f2.includes(`Copyright © ${y} Z`) && !/dw-firma/.test(f2) && F.conFirma(f1, 'Mi & Co', { politica_url: 'https://a.co/p' }) === f1, f1 + f2);
   }
 
+  {
+    const BL = await import(new URL(`file://${process.env.DIWILO_MODULOS}/src/modulos/sitios/blog.js`)), az = BL.marcaBlog({ marca: { p: '#1f2441', s: '#f1d46a', bg: '#1f2441', ink: '#f8f6f0' } });
+    check('Sitios 1.11.1: el blog a mano toma el fondo de Marca y el acento si el principal no contrasta', az.includes('--bg:#1f2441') && az.includes('--p:#f1d46a') && BL.marcaBlog({ marca: null }) === '', az.slice(0, 200));
+  }
+
   // Módulo inactivo = 403
   await diwilo('PUT', `/businesses/${A.id}/modules`, { modules: [{ modulo: 'sitios', activo: false }] });
   check('Sitios: módulo inactivo responde 403', (await A.app(S)).status === 403);

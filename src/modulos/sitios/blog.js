@@ -18,7 +18,7 @@ import { esc, renderMarco, siteCss } from './render.js';
 import { fontsUrl, estiloDe } from './diseno.js';
 import { conMarca } from './marca.js';
 import { vistaPanel, DIWILO } from './aislado.js';
-import { conPrefijo } from './kit.js';
+import { conPrefijo, cssPrefijo } from './kit.js';
 import { avisosHtml, AVISOS_CSS, AVISOS_JS, hayAvisos, textos, idiomasDe } from './extras.js';
 import { suscribir, darDeBaja, avisarSuscriptores, emailOk, cuantos } from '../marketing/suscripciones.js';
 
@@ -143,11 +143,28 @@ export function ctxPub(env, s, { base = '/', host = '' }) {
   return { env, s, config, marco, base, dom, ic, b: config.blog || {}, url: (p = '') => `${base}blog${p}` };
 }
 
+// Blog de un sitio hecho a mano: fondo, textos y acentos de Marca (Color y letra), para que se vea como el resto del sitio.
+// Si el principal no se distingue del fondo (azul sobre azul), los botones y etiquetas usan el acento.
+const lum = (h) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+export const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+export function marcaBlog(s) {
+  const m = s.marca, hex = (c) => /^#[0-9a-f]{6}$/i.test(c || '');
+  if (!m || ![m.bg, m.ink, m.p].every(hex) || contraste(m.bg, m.ink) < 4.5) return '';
+  const ac = contraste(m.p, m.bg) >= 3 || !hex(m.s) ? m.p : m.s, on = contraste(ac, m.bg) >= 4.5 ? m.bg : m.ink;
+  const sf = hex(m.sf) ? m.sf : `color-mix(in srgb,${m.bg} 94%,${m.ink})`, mu = hex(m.mu) ? m.mu : `color-mix(in srgb,${m.ink} 78%,${m.bg})`, M = 'main#main#main';
+  return `${M}{--bg:${m.bg};--ink:${m.ink};--p:${ac};--on-p:${on};--surface:${sf};--muted:${mu};--linea:color-mix(in srgb,${ac} 60%,transparent);background:${m.bg};color:${m.ink}}
+${M} .post-card,${M} .side-card{border:1.5px solid var(--linea)}${M} .post-card{box-shadow:none;transition:transform .3s,border-color .3s}${M} .post-card:hover{transform:translateY(-4px);border-color:var(--p)}
+${M} .btn--primary{background:var(--p);color:var(--on-p);border-color:var(--p)}${M} .post-card__excerpt{color:var(--muted);margin:0}${M} .post-card__title a:hover,${M} .prose a{color:var(--p)}
+${M} .blog-hero{text-align:center;padding-top:clamp(12px,3vw,32px)}${M} .blog-hero .blog-search{margin-inline:auto}${M} .blog-hero .blog-cats{justify-content:center}${M} .blog-hero [class*=lead]{margin-inline:auto}
+${M} .pill{border:1px solid var(--linea)}${M} .side-title,${M} .eyebrow{color:var(--p)}${M} .input::placeholder{color:var(--muted);opacity:1}${M} .post-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+${M} .post-head{max-width:1180px;padding-top:clamp(12px,3vw,32px)}${M} .post-lead{max-width:70ch}${M} .post-card__body .btn{margin-top:16px}${M} .side-thumb{flex:none}${M} .post-cover--sm{width:64px;height:48px}${M} .section{max-width:1180px;margin-inline:auto;padding-inline:clamp(18px,4vw,40px)}`;
+}
+
 export function documento(X, { titulo, desc, ruta, cuerpo, headExtra = '', ogImg = '', ogType = 'website' }) {
   const { s, config, marco, base } = X, I = idiomasDe(config), t = textos(I.principal);
   const avisos = hayAvisos(config) ? avisosHtml(config, { t, pagina: 'blog' }) : '';
   // Marco de un negocio (no diwilo.com, que trae su propio CSS del blog): el CSS del blog del módulo y los íconos, con los colores del sitio (--p, --ink…)
-  const propio = marco && s.business_id !== DIWILO ? `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/light/style.css"><style>${BLOG_CSS}</style>` : '';
+  const propio = marco && s.business_id !== DIWILO ? `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/light/style.css"><style>${cssPrefijo(BLOG_CSS, config.partes?.prefijo)}${marcaBlog(s)}</style>` : '';
   if (marco) return renderMarco({ ...s, config }, { titulo, desc, ruta, cuerpo: conPrefijo(cuerpo, config.partes?.prefijo), headExtra: `${headExtra}${propio}<style>${MARCO_CSS}${avisos ? AVISOS_CSS : ''}</style>`, ogImg, ogType,
     extra: `<script src="${esc(base)}blog/blog.js" defer></script>${avisos ? `\n${avisos}\n<script>${AVISOS_JS}</script>` : ''}` });
   const d = parse(s.diseno, {}), e = (d.colores && estiloDe(d)) || { tx: 'none', al: 'left' };
@@ -255,8 +272,8 @@ async function indice(X, q0, comoMd) {
       <form class="blog-search hero-in" style="--d:650" action="${X.url()}" role="search">${X.ic('magnifying-glass')}
         <input class="input" type="search" name="q" value="${esc(q)}" placeholder="Buscar artículos…" aria-label="Buscar artículos">${cat ? `<input type="hidden" name="cat" value="${esc(cat)}">` : ''}
       </form>
-      <nav class="blog-cats hero-in" style="--d:750" aria-label="Categorías"><a class="pill pill--sm${!cat ? ' is-active' : ''}" href="${X.url()}">Todas</a>
-        ${side.cats.map((c) => `<a class="pill pill--sm${c.category === cat ? ' is-active' : ''}" href="${X.url(`?cat=${encodeURIComponent(c.category)}`)}">${esc(c.category)}</a>`).join('')}</nav>
+      ${side.cats.length > 1 || cat ? `<nav class="blog-cats hero-in" style="--d:750" aria-label="Categorías"><a class="pill pill--sm${!cat ? ' is-active' : ''}" href="${X.url()}">Todas</a>
+        ${side.cats.map((c) => `<a class="pill pill--sm${c.category === cat ? ' is-active' : ''}" href="${X.url(`?cat=${encodeURIComponent(c.category)}`)}">${esc(c.category)}</a>`).join('')}</nav>` : ''}
     </section>
     <section class="container blog-layout section--last">
       <div class="blog-main">

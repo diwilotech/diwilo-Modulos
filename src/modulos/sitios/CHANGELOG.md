@@ -1,5 +1,8 @@
 # Sitios web — cambios
 
+## 1.11.1 — 2026-12-18
+- Blog de los sitios hechos a mano: toma fondo, texto y acentos de Marca → Color y letra (`marcaBlog`), y sus márgenes funcionan también con `partes.prefijo` (`cssPrefijo`). El filtro de categorías solo sale si hay más de una.
+
 ## 1.11.0 — 2026-12-18
 - **Estadísticas completas para todos los sitios** (`estadisticas.js`, migración 0058): el mismo tablero de diwilo.com (en línea, visitas por día, tiempo real, páginas, de dónde llegan, campañas, países, dispositivos) sale del medidor del sitio. Sin cookies: el visitante es una huella que cambia cada día. La app que sirve `/s/` manda `ip` y `pais` en las opciones del RPC.
 - Corregido: los sitios con HTML propio en `/s/<sitio>/` pedían el medidor en `/js/analitica.js` (no existía) y no contaban nada. Ahora sale de la raíz del sitio y se entrega siempre el actual, también en el blog, sin volver a publicar.
