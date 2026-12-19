@@ -1,5 +1,8 @@
 # Sitios web — cambios
 
+## 1.11.3 — 2026-12-18
+- El pie común es igual en todos los sitios: un solo bloque al final (copyright, frase de Diwilo y enlaces legales si existen); lo que el pie del sitio traía de eso pasa a ese bloque.
+
 ## 1.11.2 — 2026-12-18
 - Blog de un sitio hecho a mano: portada propia arriba de la lista (`config.blog.portada_html`, HTML sin código, `__BASE__` = raíz).
 

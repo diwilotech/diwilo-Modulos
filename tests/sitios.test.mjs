@@ -258,8 +258,8 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   const es = await A.app(`${S}/${id}/estadisticas?dias=7`), vv = await A.app(`${S}/${id}/envivo`);
   check('Sitios 1.11: estadísticas completas y en vivo', es.status === 200 && ['pages', 'refs', 'utm', 'countries', 'devices', 'series', 'por_pagina'].every((k) => Array.isArray(es.data[k])) && vv.status === 200 && Array.isArray(vv.data.events) && Array.isArray(vv.data.live), JSON.stringify([es.data, vv.data]).slice(0, 300));
   check('Sitios 1.11: otro negocio no ve esas estadísticas', (await B.app(`${S}/${id}/estadisticas`)).status === 404 && (await B.app(`${S}/${id}/envivo`)).status === 404);
-  const y = new Date(Date.now() - 18000000).getUTCFullYear(), f1 = F.conFirma('<body><footer><p>x</p></footer></body>', 'Mi & Co', { politica_url: 'https://a.co/p' }), f2 = F.conFirma('<body><footer>Copyright 2020 Z. Diseñado por DIWILO IA Automation.</footer></body>', 'Z');
-  check('Sitios 1.11: el pie lleva copyright, frase y política, sin repetir', f1.includes(`Copyright © ${y} Mi &amp; Co`) && /Engineering the future/.test(f1) && /https:\/\/a\.co\/p/.test(f1) && f2.includes(`Copyright © ${y} Z`) && !/dw-firma/.test(f2) && F.conFirma(f1, 'Mi & Co', { politica_url: 'https://a.co/p' }) === f1, f1 + f2);
+  const y = new Date(Date.now() - 18000000).getUTCFullYear(), f1 = F.conFirma('<body><footer><p>x</p></footer></body>', 'Mi & Co', { politica_url: 'https://a.co/p' }), f2 = F.conFirma('<body><footer><p>Copyright 2020 Z.</p><small>Diseñado por DIWILO IA Automation.</small></footer></body>', 'Z');
+  check('Sitios 1.11: el pie lleva copyright, frase y política, sin repetir', f1.includes(`Copyright © ${y} Mi &amp; Co`) && /Engineering the future/.test(f1) && /https:\/\/a\.co\/p/.test(f1) && f2.includes(`Copyright © ${y} Z`) && f2.match(/DIWILO IA Automation/g).length === 1 && f2.match(/Copyright/g).length === 1 && F.conFirma(f1, 'Mi & Co', { politica_url: 'https://a.co/p' }) === f1, f1 + f2);
   }
 
   {
