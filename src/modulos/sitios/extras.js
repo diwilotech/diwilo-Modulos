@@ -143,7 +143,7 @@ export function avisosHtml(config, { t = TX.es, pagina = 'inicio', marco = false
   if (!marco && w?.activo && num.length >= 8) out.push(`<a class="dwa-wa${ch?.activo && ch.src ? ' dwa-alto' : ''}" href="https://wa.me/${num}${w.mensaje ? `?text=${encodeURIComponent(T(w.mensaje, 300))}` : ''}" target="_blank" rel="noopener" aria-label="${esc(t.wa)}" title="${esc(t.wa)}">${WA_SVG}</a>`);
   const fh = flotantesHtml(config); if (fh) out.push(fh);
   const k = a.cookies || {};
-  if (k.activo !== false) out.push(`<div class="dwa-ck" data-dwa="c${hash(k.texto || '')}" data-dwa-frec="una" role="region" aria-label="Cookies" hidden><p>${esc(T(k.texto, 400) || t.cookies)}${config.politica_url ? ` <a href="${href(config.politica_url)}">${esc(t.politica)}</a>` : ''}</p><button type="button" class="btn" data-dwa-cerrar>${esc(t.aceptar)}</button></div>`);
+  if (k.activo !== false) out.push(`<div class="dwa-ck" data-dwa="c${hash(k.texto || '')}" data-dwa-frec="una" role="region" aria-label="Cookies" hidden><p>${esc(T(k.texto, 400) || t.cookies)} <a href="${config.politica_url ? href(config.politica_url) : config.marco?.head ? '__BASE__privacidad' : 'privacidad.html'}">${esc(t.politica)}</a></p><button type="button" class="btn" data-dwa-cerrar>${esc(t.aceptar)}</button></div>`);
   return out.join('\n');
 }
 export const AVISOS_CSS = FLOT_CSS + `
@@ -206,7 +206,7 @@ export function revisarSeo(s, entradas = []) {
   if (!s.dominio) add('aviso', 'Sitio', 'No tiene dominio propio: los buscadores lo encuentran mejor en su propio dominio.');
   if (seo.indexar === false) add('error', 'Sitio', 'Está marcado para que los buscadores NO lo muestren.');
   if (!seo.imagen && !c.logo) add('aviso', 'Sitio', 'Falta la imagen para compartir en redes (o al menos el logo).');
-  if (!c.politica_url) add('aviso', 'Sitio', 'Falta el enlace a la política de tratamiento de datos (lo pide la ley si hay formulario).');
+  if (!c.politica_url && !c.legal?.privacidad?.texto) add('aviso', 'Sitio', 'La política de privacidad usa el texto base: revísala y guárdala en «Uso de imagen».');
   if (!s.frase) add('aviso', 'Sitio', 'Falta la frase corta: se usa como descripción cuando una página no tiene la suya.');
   const titulos = new Map();
   for (const pg of s.paginas || []) {

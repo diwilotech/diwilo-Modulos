@@ -1,5 +1,10 @@
 # Sitios web — cambios
 
+## 1.12.0 — 2026-12-19
+- **Pie común en 3 partes** (copyright, frase de Diwilo y, en letra muy pequeña, Política de privacidad y Términos de uso), igual en todas las páginas; en celular, una debajo de la otra.
+- **Todos los sitios tienen `/privacidad` y `/terminos`** (`legal.js`), con el diseño del sitio y sin volver a publicar. Traen un texto base con los datos de contacto del negocio y se editan en la pestaña nueva **Uso de imagen** (`config.legal`). Un enlace propio (`politica_url`, `terminos_url`) o una página con esa dirección mandan sobre el texto.
+- El formulario de contacto y el aviso de cookies siempre enlazan la política (en las páginas, al volver a publicar).
+
 ## 1.11.4 — 2026-12-19
 - Sitios por partes: toman EN VIVO los colores y letras de Marca (`conColores`): al entregar cada página y el blog se ponen `--mc-p`, `--mc-s`, `--mc-bg`, `--mc-ink`, `--mc-sf`, `--mc-mu`, `--mc-h` y `--mc-b`; el estilo del sitio los usa con respaldo, `var(--mc-p,#1e8a3b)`. Si la letra elegida no está en el sitio, se carga sola.
 - Aviso de cookies, barra y ventana emergente: ya salen también en `/s/<sitio>/` (en la dirección de Diwilo el navegador no deja guardar datos y el aviso fallaba).

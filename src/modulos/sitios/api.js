@@ -7,6 +7,7 @@
 //   PUT    /api/sitios/sitios/:id/config            logo, menú, botón, pie, contacto, política de datos
 //   PUT    /api/sitios/sitios/:id/paginas/:slug     crea o reemplaza una página { titulo, secciones: [{tipo, datos}], seo_title?, seo_desc?, orden? }
 //   DELETE /api/sitios/sitios/:id/paginas/:slug
+//   GET    /api/sitios/sitios/:id/legal             textos de Política de privacidad y Términos de uso (se guardan en config.legal; vacío = texto base)
 //   GET    /api/sitios/sitios/:id/vista[?pagina=]   la página en HTML (para abrir o imprimir)
 //   GET    /api/sitios/sitios/:id/exportar          todos los archivos del sitio { ruta: contenido }
 //   GET    /api/sitios/sitios/:id/imagenes          logos y fotos subidas (nombre, tamaño)
@@ -29,7 +30,8 @@ import { normalizarDiseno, catalogoPublico } from './diseno.js';
 import { renderPagina, renderTraducida, archivosDe, ANALITICA_JS, SECCION_TIPOS, urlPag, href, img, siteCss } from './render.js';
 import { FORMATO, TONOS, TRATOS } from './formato.js';
 import { rutasBlog, blogPublico, BLOG_CSS } from './blog.js';
-import { conFirma } from './firma.js';
+import { conFirma, LEGALES } from './firma.js';
+import { legalOk, legalesDe, paginaLegal, cualLegal, archivosLegales } from './legal.js';
 import { registrarEventos, estadisticas, enVivo, analitica, calor } from './estadisticas.js';
 import { seoOk, avisosOk, redireccionesOk, formularioOk, idiomasOk, traduccionesOk, redireccion, robotsTxt, sitemapXml, revisarSeo, idiomasDe, IDIOMAS, chatOrigen } from './extras.js';
 import { recibirFormulario, rutasFormulario } from './formulario.js';
@@ -74,6 +76,7 @@ export function configOk(x = {}, { confianza = false } = {}) {
       ...(a ? { autor: { nombre: T(a.nombre, 80), foto: img(a.foto) ? T(a.foto, 500) : '', bio: T(a.bio, 300) } } : {}) };
     if (confianza) for (const k of ['lateral_html', 'cierre_html', 'portada_html']) if (typeof b[k] === 'string') o.blog[k] = b[k].slice(0, 20000);
   }
+  if (x.legal !== undefined) { const v = legalOk(x.legal); if (v) o.legal = v; }
   // Complementos (extras.js): SEO, avisos y cookies, redirecciones, formulario, idiomas y textos traducidos
   for (const [k, f] of [['seo', seoOk], ['avisos', avisosOk], ['redirecciones', redireccionesOk], ['formulario', formularioOk], ['idiomas', idiomasOk], ['traducciones', traduccionesOk]]) if (x[k] !== undefined) { const v = f(x[k]); if (v !== undefined) o[k] = v; }
   if (x.marco !== undefined) {
@@ -138,7 +141,7 @@ export async function cambiarDiseno(c, id, cambios) {
 export async function cambiarConfig(c, id, cambios, { nombre, frase } = {}) {
   const s = await api.get(c, 'sitios', id), previa = parse(s.config, {}), nueva = configOk(cambios || {}, { confianza: true });
   const junta = (k) => (nueva[k] ? { [k]: { ...(previa[k] || {}), ...nueva[k] } } : {});   // objetos que se completan (solo cambia lo que llega)
-  const cfg = { ...previa, ...nueva, ...junta('brief'), ...junta('blog'), ...junta('seo'), ...junta('avisos'), ...junta('formulario'),
+  const cfg = { ...previa, ...nueva, ...junta('brief'), ...junta('blog'), ...junta('seo'), ...junta('avisos'), ...junta('formulario'), ...junta('legal'),
     ...(nueva.traducciones ? { traducciones: { ...(previa.traducciones || {}), ...Object.fromEntries(Object.entries(nueva.traducciones).map(([l, v]) => [l, { ...(previa.traducciones?.[l] || {}), ...v }])) } } : {}) };
   if (cfg.marco === null) delete cfg.marco;
   if (JSON.stringify(cfg).length > 400000) throw new HttpError(400, 'La configuración es demasiado grande');   // con partes guarda también el marco derivado
@@ -222,6 +225,10 @@ export async function vista(c, id, slug, modo = '', idioma = '') {
       .replace('<link rel="stylesheet" href="css/sitio.css"><link rel="stylesheet" href="blog/blog.css">', () => `<style>${siteCss(s.diseno)}\n${BLOG_CSS}</style>`).replace(/<base href="[^"]*">/, '');
   }
   const p = s.paginas.find((x) => x.slug === (slug || 'inicio')) || (slug ? null : s.paginas[0]);
+  if (!p && cualLegal(slug)) {   // Política de privacidad y Términos de uso (legal.js)
+    const h = await paginaLegal(c.env, s, cualLegal(slug));
+    if (h) return conColores(conFirma(h, s.name, s.config), s).replace('<link rel="stylesheet" href="css/sitio.css"><link rel="stylesheet" href="blog/blog.css">', () => `<style>${siteCss(s.diseno)}\n${BLOG_CSS}</style>`).replace(/<base href="[^"]*">/, '');
+  }
   if (!p) throw new HttpError(404, 'Esa página no existe');
   if (idioma && idioma !== idiomasDe(s.config).principal && IDIOMAS[idioma]) return renderTraducida(s, p, s.paginas, idioma, { inline: true });
   const m = ['editar', 'calor'].includes(modo) ? modo : '', html = conColores(renderPagina(s, p, s.paginas, { inline: true, modo: m }), s);
@@ -235,8 +242,8 @@ export function altoFijo(html) {
 export async function exportar(c, id) {
   const s = await sitioCompleto(c, id);
   if (!s.paginas.length) throw new HttpError(404, 'El sitio aún no tiene páginas');
-  const files = archivosDe(s, s.paginas);
-  for (const k of Object.keys(files)) if (k.endsWith('.html')) files[k] = conColores(conFirma(files[k], s.name, s.config), s);
+  const files = { ...(await archivosLegales(c.env, s)), ...archivosDe(s, s.paginas) }, suelto = !s.config.marco?.head;
+  for (const k of Object.keys(files)) if (k.endsWith('.html')) files[k] = conColores(conFirma(files[k], s.name, s.config, suelto ? { base: k.includes('/') ? '../' : '', ext: '.html' } : {}), s);
   for (const i of await all(c.env, 'SELECT nombre, data_url FROM sw_imagenes WHERE site_id = ? AND business_id = ? ORDER BY nombre', id, c.businessId)) files[`img/${i.nombre}`] = i.data_url;   // imágenes como data URL
   if (s.config.logo === LOGO_MARCA) { const lm = await logoMarca(c.env, c.businessId); if (lm) files[LOGO_MARCA] = lm.data_url; }   // el logo de Marca
   return files;
@@ -365,7 +372,9 @@ async function entregar0(env, s0, ruta, { method = 'GET', body = '', query = '',
     return { status: 200, headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=600' }, body: sitemapXml(dom, files, ents, { blog: !!config.blog?.activo, base }) };
   }
   let cuerpo = files[r] ?? (files[`${r}.html`] ?? (/\/$|^[a-z]{2}$/.test(r) ? files[`${r.replace(/\/$/, '')}/index.html`] : null) ?? null);
+  if (cuerpo == null && cualLegal(r)) cuerpo = await paginaLegal(env, s, cualLegal(r), { base, host });
   if (cuerpo == null) return noEncontrado();
+  if (cualLegal(r) && !/analitica\.js/.test(cuerpo)) cuerpo = cuerpo.replace('</body>', () => `${MEDIDOR}</body>`);
   cuerpo = cuerpo.replace(/<script src="[^"]*js\/analitica\.js"[^>]*><\/script>/, MEDIDOR);
   if (/<\/body>/.test(cuerpo)) cuerpo = conColores(conFirma(cuerpo, s.name, config), s);
   const ext = (r.match(/\.([a-z]+)$/) || [, 'html'])[1], marco = !!config.marco?.head;
@@ -414,6 +423,7 @@ export function routes(r) {
   });
   r.put(`${B}/sitios/:id/diseno`, `tenant:${MOD}`, async (c) => json({ diseno: await cambiarDiseno(c, idOf(c), await readJson(c.req)) }));
   r.put(`${B}/sitios/:id/config`, `tenant:${MOD}`, async (c) => json({ config: await cambiarConfig(c, idOf(c), await readJson(c.req)) }));
+  r.get(`${B}/sitios/:id/legal`, `tenant:${MOD}`, async (c) => { const s = await sitioCompleto(c, idOf(c)), l = legalesDe(s); for (const k of Object.keys(LEGALES)) l[k].pagina = s.paginas.some((p) => p.slug === k); return json(l); });
   r.put(`${B}/sitios/:id/paginas/:slug`, `tenant:${MOD}`, async (c) => json(await guardarPagina(c, idOf(c), c.params.slug, await readJson(c.req))));
   r.delete(`${B}/sitios/:id/paginas/:slug`, `manager:${MOD}`, async (c) => json(await borrarPagina(c, idOf(c), c.params.slug)));
   r.get(`${B}/sitios/:id/vista`, `tenant:${MOD}`, async (c) => {

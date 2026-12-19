@@ -266,6 +266,11 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   }
 
   {
+    const F2 = await import(new URL(`file://${process.env.DIWILO_MODULOS}/src/modulos/sitios/firma.js`)), g = F2.conFirma('<body><footer><small><a href="/mi-politica">x</a></small></footer></body>', 'Z'), g2 = F2.conFirma('<body><footer></footer></body>', 'Z', {}, { base: '../', ext: '.html' });
+    check('Sitios 1.12: el pie trae privacidad y términos siempre, y respeta el enlace que el sitio ya tenía', g.includes('href="/mi-politica"') && g.includes('href="__BASE__terminos"') && g2.includes('href="../privacidad.html"') && !/derechos/.test(g), g);
+  }
+
+  {
     const BL = await import(new URL(`file://${process.env.DIWILO_MODULOS}/src/modulos/sitios/blog.js`)), az = BL.marcaBlog({ marca: { p: '#1f2441', s: '#f1d46a', bg: '#1f2441', ink: '#f8f6f0' } });
     check('Sitios 1.11.1: el blog a mano toma el fondo de Marca y el acento si el principal no contrasta', az.includes('--bg:#1f2441') && az.includes('--p:#f1d46a') && BL.marcaBlog({ marca: null }) === '', az.slice(0, 200));
   }

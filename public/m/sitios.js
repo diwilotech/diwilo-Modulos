@@ -83,7 +83,7 @@ DW.ready.then((me) => {
   // ───────── Editor ─────────
   // En vivo y Ver y editar primero; luego «Contenido, estilo y SEO» (datos, páginas, portada y tono, estilo y Google en UNA pestaña con un solo Guardar),
   // avisos, tarjetas, medios, blog y publicar. Los colores y las letras salen de Marca → Colores y letras. Los idiomas van dentro de «Ver y editar».
-  const PESTANAS = [['vivo', 'bi-broadcast', 'En vivo'], ['ver', 'bi-eye', 'Ver y editar'], ['contenido', 'bi-ui-checks-grid', 'Contenido, estilo y SEO'], ['avisos', 'bi-megaphone', 'Avisos y formulario'],
+  const PESTANAS = [['vivo', 'bi-broadcast', 'En vivo'], ['ver', 'bi-eye', 'Ver y editar'], ['contenido', 'bi-ui-checks-grid', 'Contenido, estilo y SEO'], ['avisos', 'bi-megaphone', 'Avisos y formulario'], ['uso', 'bi-shield-check', 'Uso de imagen'],
     ['tarjetas', 'bi-person-vcard', 'Tarjetas'], ['marca', 'bi-images', 'Medios'], ['blog', 'bi-journal-text', 'Blog'], ['publicar', 'bi-globe', 'Publicar y dominio']];
   // Enlaces viejos (#datos, #seo, #voz…) llevan a la pestaña donde quedó esa parte
   const ANTES = { datos: 'contenido', paginas: 'contenido', seo: 'contenido', look: 'contenido', estilo: 'contenido', voz: 'contenido', idiomas: 'ver', visitas: 'vivo', dominio: 'publicar', negocios: 'vivo' };
@@ -118,6 +118,7 @@ DW.ready.then((me) => {
       vivo: (el) => panelVivo(el, s),
       ver: (el) => panelVer(el, s, () => recargar('ver')),
       tarjetas: (el) => panelTarjetas(el),
+      uso: (el) => panelUso(el, s, () => recargar('uso')),
       avisos: (el) => panelAvisos(el, s, () => recargar('avisos')),
       contenido: (el) => (nuevo ? panelDatos(el, s, C, (nuevoId) => editor(nuevoId, 'contenido')) : panelContenido(el, s, C, () => recargar('contenido'))),
       marca: (el) => panelMedios(el, s, () => recargar('marca')),
@@ -232,6 +233,27 @@ DW.ready.then((me) => {
     <div class="col-4 col-md-1">${RO ? '' : '<button class="btn btn-sm btn-link text-danger" data-quitar-red aria-label="Quitar"><i class="bi bi-trash"></i></button>'}</div></div>`;
   async function imagenesOpc(s) { try { return (await api(`${B}/sitios/${s.id}/imagenes`)).rows; } catch (_) { return []; } }
   const opcImg = (imgs, v) => `<option value="">— Ninguna —</option>${imgs.map((i) => opt(`img/${i.nombre}`, i.nombre, v)).join('')}${v && !v.startsWith('img/') ? opt(v, v, v) : ''}`;
+  // Uso de imagen: el pie de todas las páginas y los textos de Política de privacidad y Términos de uso (/privacidad y /terminos)
+  async function panelUso(el, s, listo) {
+    let L; try { L = await api(`${B}/sitios/${s.id}/legal`); } catch (x) { el.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
+    const ver = (k) => (L[k].enlace && /^(https?:|\/)/.test(L[k].enlace) ? (L[k].enlace[0] === '/' && s.dominio ? `https://${s.dominio}${L[k].enlace}` : L[k].enlace) : `${B}/sitios/${s.id}/vista?pagina=${k}`);
+    const caja = (k) => { const l = L[k]; return `<div class="col-lg-6"><div class="card h-100"><div class="card-body d-flex flex-column gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2"><h3 class="h6 mb-0 me-auto">${esc(l.titulo)}</h3><a class="btn btn-sm btn-outline-secondary" href="${esc(ver(k))}" target="_blank" rel="noopener"><i class="bi bi-eye"></i> Ver página</a></div>
+        ${l.pagina ? `<div class="alert alert-warning small py-2 mb-0">Este sitio ya tiene su propia página «${k}»: se muestra esa y no este texto.</div>` : l.enlace ? '<div class="alert alert-info small py-2 mb-0">Hoy se muestra la página del enlace de abajo. Borra el enlace para usar este texto.</div>' : ''}
+        <textarea class="form-control" rows="20" maxlength="30000" data-legal="${k}" aria-label="Texto de ${esc(l.titulo)}"${RO ? ' disabled' : ''}>${esc(l.texto)}</textarea>
+        <div class="form-text mt-0">Empieza un renglón con ## para un título, con - para una lista, y pon **doble asterisco** para negrita.${RO ? '' : ' <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-base="' + k + '">Volver al texto base</button>'}</div>
+        <div><label class="form-label small mb-1" for="uso_${k}">Enlace propio (opcional)</label><input class="form-control form-control-sm" id="uso_${k}" data-enlace="${k}" maxlength="300" value="${esc(l.enlace)}" placeholder="https://…"${RO ? ' disabled' : ''}></div></div></div></div>`; };
+    el.innerHTML = `${ia('Todas las páginas llevan al final el copyright, la frase de Diwilo y estos dos enlaces. Los textos base son una guía: revísalos y ajústalos a tu negocio. Al guardar, el cambio sale de una vez.')}
+      <div class="border rounded-3 px-3 py-2 mb-3 d-grid align-items-center gap-2 text-center small" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))"><span>Copyright © ${new Date().getFullYear()} ${esc(s.name)}</span><span>Diseñado y automatizado por DIWILO IA Automation. Engineering the future.</span><span style="font-size:.7rem;line-height:1.4">Política de privacidad<br>Términos de uso</span></div>
+      <div class="row g-3">${caja('privacidad')}${caja('terminos')}</div>${guardarBtn('Guardar textos')}`;
+    el.onclick = (e) => { const b = e.target.closest('[data-base]'); if (b) $(`[data-legal="${b.dataset.base}"]`, el).value = L[b.dataset.base].base; };
+    alGuardar(el, async () => {
+      const texto = (k) => { const v = $(`[data-legal="${k}"]`, el).value.trim(); return { texto: v === L[k].base.trim() ? '' : v }; }, url = (k) => $(`[data-enlace="${k}"]`, el).value.trim();
+      const legal = Object.fromEntries(['privacidad', 'terminos'].filter((k) => $(`[data-legal="${k}"]`, el).value.trim() !== L[k].texto.trim()).map((k) => [k, texto(k)]));   // solo lo que cambió
+      await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: { ...(Object.keys(legal).length ? { legal } : {}), politica_url: url('privacidad'), terminos_url: url('terminos') } });
+      listo();
+    });
+  }
   // Avisos (barra, ventana emergente, WhatsApp, cookies) y formulario de contacto con sus mensajes
   async function panelAvisos(el, s, listo) {
     const a = s.config.avisos || {}, b = a.barra || {}, e = a.emergente || {}, w = a.whatsapp || {}, k = a.cookies || {}, ch = a.chat || {}, f = s.config.formulario || {}, imgs = await imagenesOpc(s);
@@ -277,10 +299,7 @@ DW.ready.then((me) => {
           <select class="form-select form-select-sm w-auto ms-auto" name="fl_lado" aria-label="Lado">${opt('derecha', 'A la derecha', fl.lado || 'derecha')}${opt('izquierda', 'A la izquierda', fl.lado || 'derecha')}</select></div>`)}
         ${tarjeta('Botón de idiomas', 'bi-translate', `${sw('ib_activo', 'Botón flotante para traducir el sitio (Google)', ib.activo)}<div class="row g-2">${campo('Idiomas', `<input class="form-control form-control-sm" name="ib_idiomas" value="${esc((ib.idiomas || ['en', 'fr', 'de', 'it', 'pt']).join(', '))}">`, 'col-12', 'Códigos separados por coma: en, fr, de, it, pt, ru, ar, zh-CN…')}
           ${[['ib_fondo', 'Fondo', ib.fondo], ['ib_texto', 'Letra', ib.texto], ['ib_resalte', 'Al pasar', ib.resalte]].map(([n, t, v]) => campo(t, `<div class="input-group input-group-sm"><span class="input-group-text p-1"><input type="checkbox" class="form-check-input m-0" name="${n}_on"${v ? ' checked' : ''} title="Usar este color"></span><input type="color" class="form-control form-control-color" name="${n}" value="${esc(v || '#1f2441')}"></div>`, 'col-4')).join('')}</div><p class="small text-body-secondary mb-0">Traduce del todo cuando el sitio está en su dominio propio.</p>`)}
-        ${tarjeta('Aviso de cookies', 'bi-cookie', `${sw('k_activo', 'Mostrar (recomendado)', k.activo !== false)}${campo('Texto', `<textarea class="form-control" name="k_texto" rows="2" maxlength="400" placeholder="Usamos solo lo necesario para que el sitio funcione y para contar visitas sin datos personales. Al seguir navegando lo aceptas.">${esc(k.texto || '')}</textarea>`, 'col-12', s.config.politica_url ? 'Lleva el enlace a tu política de datos.' : 'Pon el enlace a tu política en «Pie de página» para que salga aquí.')}`)}
-        ${tarjeta('Pie de página', 'bi-c-circle', `<p class="small mb-2">Copyright © ${new Date().getFullYear()} ${esc(s.name)}<br>Diseñado y automatizado por DIWILO IA Automation. Engineering the future.</p>
-          <div class="row g-2">${campo('Política de privacidad', `<input class="form-control" name="p_politica" maxlength="300" value="${esc(s.config.politica_url || '')}" placeholder="https://… o privacidad">`)}${campo('Términos de uso', `<input class="form-control" name="p_terminos" maxlength="300" value="${esc(s.config.terminos_url || '')}" placeholder="https://… o terminos">`)}</div>
-          <p class="small text-body-secondary mt-2 mb-0">Sale en todas las páginas; el año cambia solo. Los enlaces aparecen cuando los escribes.</p>`)}
+        ${tarjeta('Aviso de cookies', 'bi-cookie', `${sw('k_activo', 'Mostrar (recomendado)', k.activo !== false)}${campo('Texto', `<textarea class="form-control" name="k_texto" rows="2" maxlength="400" placeholder="Usamos solo lo necesario para que el sitio funcione y para contar visitas sin datos personales. Al seguir navegando lo aceptas.">${esc(k.texto || '')}</textarea>`, 'col-12', 'Lleva el enlace a tu política de privacidad.')}`)}
         ${tarjeta('Formulario de contacto', 'bi-envelope-paper', `${sw('f_activo', 'Formulario en la sección «Contacto»', f.activo !== false)}<p class="small text-body-secondary">Lo que escriban llega abajo y a <b>Marketing</b> como lead (si el negocio usa Marketing), con la etiqueta que pongas.</p>
           <div class="row g-2">${campo('Mensaje de gracias', `<input class="form-control" name="f_gracias" maxlength="300" value="${esc(f.gracias || '')}" placeholder="¡Gracias! Recibimos tu mensaje y te responderemos pronto.">`, 'col-md-8')}${campo('Etiqueta en Marketing', `<input class="form-control" name="f_etiqueta" maxlength="40" value="${esc(f.etiqueta || '')}" placeholder="sitio-web">`, 'col-md-4')}</div>`)}
       </div>${guardarBtn('Guardar avisos y formulario')}
@@ -300,7 +319,6 @@ DW.ready.then((me) => {
           flotantes: DW ? a.flotantes : { activo: v.fl_activo, lado: v.fl_lado, items: [...el.querySelectorAll('[data-fl-fila]')].map((f) => Object.fromEntries([...f.querySelectorAll('[data-k]')].map((x) => [x.dataset.k, x.value.trim()]))).filter((i) => i.valor) },
           idiomas_boton: { activo: v.ib_activo, idiomas: String(v.ib_idiomas || '').split(',').map((x) => x.trim()).filter(Boolean), ...Object.fromEntries(['fondo', 'texto', 'resalte'].filter((k) => v[`ib_${k}_on`]).map((k) => [k, v[`ib_${k}`]])) },
           ...(DW ? { chat: { activo: v.c_propio, propio: true } } : v.c_slug ? { chat: { activo: v.c_activo, slug: v.c_slug, src: `${location.origin}/chat/${v.c_slug}/widget.js` } } : {}) },
-        politica_url: v.p_politica || '', terminos_url: v.p_terminos || '',
         formulario: { activo: v.f_activo, gracias: v.f_gracias, etiqueta: v.f_etiqueta } } });
       listo();
     });
