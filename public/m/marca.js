@@ -60,7 +60,7 @@ DW.ready.then((me) => {
     // Los 4 colores y las letras van en «web» (Marca = fuente única de la app, el sitio, las tarjetas y el chat). Sin elegir, salen del tema de la app.
     const st = { tema: base.tema, fondo: m.fondo, tono: m.tono, tono_notas: m.tono_notas || '', web: copia() };
     const COL = ['p', 's', 'bg', 'ink', 'sf', 'mu'], HEX = /^#[0-9a-f]{6}$/i;
-    const PAPEL = [['p', 'Principal', 'Botones, menú y encabezados'], ['s', 'Acento', 'Detalles y lo que está activo'], ['bg', 'Fondo', 'El fondo del sitio y de la app'], ['ink', 'Texto', 'Títulos y párrafos']];
+    const PAPEL = [['p', 'Principal', 'Botones y lo seleccionado, también en tu app'], ['s', 'Acento', 'Detalles de tu sitio web'], ['bg', 'Fondo', 'El fondo de tu sitio web'], ['ink', 'Texto', 'Títulos y párrafos']];
     const temaX = () => O.temas.find((t) => t.id === st.tema) || O.temas[0];
     const deTema = (t) => ({ p: t.color, s: t.card, bg: t.paleta.fondo, ink: t.paleta.texto });
     const letra0 = O.fuentes.find((x) => x.id === m.tipografia)?.nombre.replace(/ \(.*\)$/, '') || 'Inter';
@@ -94,17 +94,21 @@ DW.ready.then((me) => {
       .mc-pal>span:first-child{display:block;border-radius:12px;overflow:hidden;border:1px solid var(--dw-borde,var(--bs-border-color))}
       .mc-pal i{display:block;height:22px}.mc-pal i:first-child{height:38px}
       .mc-pal[aria-pressed=true]>span:first-child{outline:3px solid var(--dw-p);outline-offset:2px}
+      .mc-pers{display:block;width:100%;padding:4px}.mc-pers>span:first-child{display:flex!important}.mc-pers span i,.mc-pers span i:first-child{flex:1;height:38px}
       .mc-pal:focus-visible{outline:2px solid var(--dw-p);outline-offset:2px;border-radius:12px}
       .mc-pal>span:last-child{display:block;font-size:.78rem;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       @media(min-width:992px){.mc-vivo{position:sticky;top:12px}}
     </style>`);
 
     el.innerHTML = `<div class="row g-3"><div class="col-lg-7"><div class="dw-card">
-        <section class="mc-sec"><h2 class="h6 mb-1">Colores de marca</h2><p class="small text-body-secondary mb-3">${CAN ? 'Pintan tu app, tu sitio web, tus tarjetas y tu chat. Toca un color para cambiarlo, o escoge una paleta si aún no tienes.' : 'Solo el propietario o un administrador pueden cambiarlos.'}</p>
+        <section class="mc-sec"><h2 class="h6 mb-1">Colores de marca</h2><p class="small text-body-secondary mb-3">${CAN ? 'Pintan tu sitio web, tus tarjetas y tu chat. Tu app solo usa el principal. Toca un color para cambiarlo, o escoge una paleta si aún no tienes.' : 'Solo el propietario o un administrador pueden cambiarlos.'}</p>
           <div class="row g-3"><div class="col-sm-6"><div class="small fw-semibold mb-2">Tus 4 colores</div>
             <div class="mc-pila" data-pila>${PAPEL.map(([k, n, d]) => `<label class="mc-tira" data-tira="${k}"><input type="color" data-w="${k}" aria-label="${n}" ${dis}><span class="flex-grow-1"><b>${n}</b><small>${d}</small></span><input type="text" class="mc-hex" data-x="${k}" maxlength="7" spellcheck="false" aria-label="Código del color ${n.toLowerCase()}" ${dis}></label>`).join('')}</div>
             <div class="small text-danger mt-2" data-aviso hidden></div></div>
-          <div class="col-sm-6"><div class="small fw-semibold mb-2">Paletas para escoger</div><div class="mc-pals" data-pals></div></div></div></section>
+          <div class="col-sm-6"><div class="small fw-semibold mb-2">Paletas para escoger</div><div class="mc-pals" data-pals></div>
+            <button type="button" class="mc-pal mc-pers mt-2" data-pers aria-pressed="false" aria-expanded="false" aria-controls="mcPers" ${dis}><span data-pers-c></span><span>Personalizado</span></button>
+            <div id="mcPers" class="mt-2" hidden><p class="small mb-2">Busca una paleta en <a href="https://colorhunt.co" target="_blank" rel="noopener">Color Hunt <i class="bi bi-box-arrow-up-right"></i></a>, copia su link y pégalo aquí. También sirven 4 códigos de color.</p>
+              <input class="form-control form-control-sm" data-pers-x autocomplete="off" spellcheck="false" placeholder="https://colorhunt.co/palette/…" aria-label="Link de Color Hunt o 4 códigos de color"><div class="small text-danger mt-1" data-pers-err role="alert"></div></div></div></div></section>
         <section class="mc-sec"><h2 class="h6 mb-1">Letras</h2><p class="small text-body-secondary mb-3">Las usan tu sitio web, tus tarjetas, tu chat y tus documentos.</p>
           <div class="row g-2"><div class="col-12"><label class="form-label small mb-1" for="mcPar">Combinaciones listas</label><select class="form-select form-select-sm" id="mcPar" ${dis}><option value="">— Elegir —</option>${W.pares.map((p) => `<option value="${esc(p.id)}">${esc(p.nombre)}${p.ambiente ? ` — ${esc(p.ambiente)}` : ''}</option>`).join('')}</select></div>
             <div class="col-6"><label class="form-label small mb-1" for="mcH">Títulos</label><input class="form-control form-control-sm" id="mcH" data-l="h" list="mcFuentesW" ${dis}></div>
@@ -131,7 +135,7 @@ DW.ready.then((me) => {
           <div class="p-3"><div style="${f(w.h)};font-weight:700;font-size:1.45rem;line-height:1.15">${esc(m.lema || nombre)}</div><div style="width:44px;height:3px;background:${w.s};margin:10px 0"></div><p class="small mb-3">${esc((m.descripcion || 'Así se leen los textos de tu sitio web y tu blog.').slice(0, 130))}</p>${btn('Contáctanos')}</div></div>
         <div class="small text-body-secondary mb-1">Tu tarjeta</div>
         <div class="rounded-4 p-3 text-center border" style="background:${cf};color:${ct};${f(w.b)}"><div class="fw-semibold" style="font-size:1.1rem">${esc(nombre)}</div><div class="small mb-3" style="opacity:.75">${esc(m.lema || 'Tarjeta de presentación')}</div><span style="display:inline-block;background:${contraste(w.p, '#ffffff') < 4.5 ? mezcla(w.p, '#000000', 0.35) : w.p};color:#fff;border-radius:999px;padding:7px 16px;font-size:.82rem">Guardar contacto</span></div>
-        <p class="small text-body-secondary mt-3 mb-0">Tu app ya se está viendo con estos colores. Quedan para todos al guardar.</p>`;
+        <p class="small text-body-secondary mt-3 mb-0">Los botones de tu app ya usan el color principal. Queda para todos al guardar.</p>`;
     }
     const pintar = () => {
       const w = ef(); gf(w.h); gf(w.b);
@@ -143,6 +147,8 @@ DW.ready.then((me) => {
       const av = $('[data-aviso]', el), poco = contraste(w.ink, w.bg) < 4.5;
       av.hidden = !poco; av.textContent = poco ? 'El texto casi no se lee sobre ese fondo: escoge uno más claro o más oscuro.' : '';
       $$('[data-pal]', el).forEach((b) => b.setAttribute('aria-pressed', esActiva(PALETAS[+b.dataset.pal])));
+      $('[data-pers]', el).setAttribute('aria-pressed', !PALETAS.some(esActiva));   // Personalizado = colores que no son de ninguna paleta de la lista
+      $('[data-pers-c]', el).innerHTML = ['p', 's', 'bg', 'ink'].map((k) => `<i style="background:${esc(w[k])}"></i>`).join('');
       $$('[data-l]', el).forEach((i) => { if (i !== document.activeElement) i.value = w[i.dataset.l]; });
       $('#mcPar', el).value = st.web?.par || '';
       $$('[data-fo]', el).forEach((b) => b.classList.toggle('active', b.dataset.fo === st.fondo));
@@ -165,6 +171,28 @@ DW.ready.then((me) => {
       if (k === 'p') st.tema = temaCercano(v);
       pintar();
     };
+    // Personalizado: un link de Color Hunt (colorhunt.co/palette/ + 4 códigos pegados) o 4 códigos sueltos. Cada color va solo a su lugar:
+    // el más claro = fondo, el más oscuro = texto, el más vivo de los otros dos = principal y el que queda = acento.
+    const leer4 = (t) => {
+      const junto = t.match(/(?:^|[^0-9a-f])([0-9a-f]{24})(?![0-9a-f])/i);
+      const l = junto ? junto[1].match(/.{6}/g) : (t.match(/(?:^|[^0-9a-f])[0-9a-f]{6}(?![0-9a-f])/gi) || []).map((x) => x.slice(-6));
+      return l.length === 4 ? l.map((x) => `#${x.toLowerCase()}`) : null;
+    };
+    const viveza = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return Math.max(...c) - Math.min(...c); };
+    const repartir = (l) => {
+      const o = [...l].sort((a, b) => luz(b) - luz(a)), [p, s] = [o[1], o[2]].sort((a, b) => viveza(b) - viveza(a)), bg = o[0]; let ink = o[3];
+      for (let i = 0; i < 40 && contraste(ink, bg) < 7; i++) ink = mezcla(ink, luz(bg) > 0.18 ? '#000000' : '#ffffff', 0.08);   // el texto siempre se lee
+      return { p, s, bg, ink };
+    };
+    $('[data-pers]', el).onclick = (e) => { const c = $('#mcPers', el); c.hidden = !c.hidden; e.currentTarget.setAttribute('aria-expanded', !c.hidden); if (!c.hidden) $('[data-pers-x]', el).focus(); };
+    $('[data-pers-x]', el).addEventListener('input', (e) => {
+      const t = e.target.value.trim(), l = leer4(t);
+      $('[data-pers-err]', el).textContent = !t || l ? '' : 'Ahí no veo 4 colores. Abre la paleta en Color Hunt y copia la dirección completa.';
+      if (!l) return;
+      const c = repartir(l), w = { ...(st.web || {}) }; delete w.paleta;
+      st.web = { ...w, ...c, sf: mezcla(c.bg, c.ink, 0.06), mu: mezcla(c.ink, c.bg, 0.3) }; st.tema = temaCercano(c.p);
+      pintar();
+    });
     $('[data-pila]', el).addEventListener('input', (e) => {
       if (e.target.dataset.w) ponColor(e.target.dataset.w, e.target.value);
       else if (e.target.dataset.x) { const v = e.target.value.trim().replace(/^#?/, '#'); if (HEX.test(v)) ponColor(e.target.dataset.x, v); }

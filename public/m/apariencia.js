@@ -1,4 +1,4 @@
-// Apariencia común de las apps Diwilo: pinta la app con los colores de marca del negocio (Marca → Colores de marca) y pone
+// Apariencia común de las apps Diwilo: pone en la app el color principal de la marca (Marca → Colores de marca) y pone
 // el botón claro/oscuro de la barra de arriba, junto al usuario ([data-modo-slot]). Lo carga el shell de cada app.
 //   El shell avisa con el evento «dw-tema» ({ tema, modo, web? }); web = { p, s, bg, ink, sf, mu } o null (= el tema de la app).
 //   Los colores quedan guardados en el navegador (dw_colores) para que la app abra ya pintada.
@@ -10,31 +10,26 @@
   const luz = (h) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const contraste = (a, b) => { const [x, y] = [luz(a), luz(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ');
-  const NOMBRES = ['--dw-p', '--dw-p-rgb', '--dw-p-osc', '--dw-acento', '--dw-activo-texto', '--dw-fondo', '--dw-tarjeta', '--bs-body-bg', '--bs-body-bg-rgb', '--bs-body-color', '--bs-body-color-rgb'];
+  // Las que ya no se usan siguen en la lista para quitarlas de los navegadores que las tenían guardadas
+  const NOMBRES = ['--dw-p', '--dw-p-rgb', '--dw-p-osc', '--dw-barra-activo', '--dw-acento', '--dw-activo-texto', '--dw-fondo', '--dw-tarjeta', '--bs-body-bg', '--bs-body-bg-rgb', '--bs-body-color', '--bs-body-color-rgb'];
 
-  // De los 4 colores a las variables de la app. El principal se ajusta lo justo para que el texto blanco encima se lea; el fondo
-  // y el texto de la marca se usan en el modo que les toca (fondo claro → modo claro; fondo oscuro → modo oscuro).
+  // La app solo toma el color principal de la marca: botones (--dw-p) y lo seleccionado en los menús (--dw-barra-activo). Los menús son
+  // siempre oscuros (diwilo.css) y el fondo es neutro; los otros 3 colores son del sitio, las tarjetas y el chat.
+  // El principal se ajusta lo justo: el texto blanco encima se lee (4.5) y el botón se distingue del fondo oscuro.
+  const BARRA = '#14161f';
   function variables(w, modo) {
     if (!w || !HEX.test(w.p || '')) return {};
-    const osc = modo === 'dark', v = {}, hex = (x) => (HEX.test(x || '') ? x : null), bg = hex(w.bg), ink = hex(w.ink);
-    let tarjeta = osc ? '#171a23' : '#ffffff';
-    if (bg && (osc ? luz(bg) < 0.1 : luz(bg) > 0.7)) {
-      v['--dw-fondo'] = bg;
-      if (osc) { tarjeta = mezcla(bg, '#ffffff', 0.07); v['--dw-tarjeta'] = tarjeta; v['--bs-body-bg'] = mezcla(bg, '#ffffff', 0.04); v['--bs-body-bg-rgb'] = rgb(v['--bs-body-bg']); }
-    }
-    if (ink && contraste(ink, tarjeta) >= 7) { v['--bs-body-color'] = ink; v['--bs-body-color-rgb'] = rgb(ink); }
     let p = w.p;
     for (let i = 0; i < 40 && contraste(p, '#ffffff') < 4.5; i++) p = mezcla(p, '#000000', 0.06);
-    if (osc) for (let i = 0; i < 40 && contraste(p, tarjeta) < 1.8; i++) { const q = mezcla(p, '#ffffff', 0.05); if (contraste(q, '#ffffff') < 4.5) break; p = q; }
-    v['--dw-p'] = p; v['--dw-p-rgb'] = rgb(p); v['--dw-p-osc'] = mezcla(p, '#000000', 0.2);
-    const s = hex(w.s);
-    if (s) { v['--dw-acento'] = s; if (contraste(s, tarjeta) >= 4.5) v['--dw-activo-texto'] = s; }
-    return v;
+    let act = p;
+    for (let i = 0; i < 40 && contraste(act, BARRA) < 2; i++) { const q = mezcla(act, '#ffffff', 0.05); if (contraste(q, '#ffffff') < 4.5) break; act = q; }
+    const b = modo === 'dark' ? act : p;
+    return { '--dw-p': b, '--dw-p-rgb': rgb(b), '--dw-p-osc': mezcla(b, '#000000', 0.2), '--dw-barra-activo': act };
   }
   function poner(w, modo) {
     const v = variables(w, modo);
     for (const n of NOMBRES) if (v[n]) root.style.setProperty(n, v[n]); else root.style.removeProperty(n);
-    const meta = document.querySelector('meta[name="theme-color"]'); if (meta && modo !== 'dark' && v['--dw-p']) meta.content = v['--dw-p'];
+    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = BARRA;
   }
   const modoAct = () => (root.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light');
   const API = window.DwApariencia = { web: undefined, variables, contraste, mezcla, luz, pintar: () => poner(API.web, modoAct()), botones };

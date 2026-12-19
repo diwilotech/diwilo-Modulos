@@ -1,5 +1,9 @@
 # Marca e IA — cambios
 
+## 2.12.0 — 2026-12-19
+- **La app ya no toma el fondo ni el texto de la marca**: solo el color principal, en botones y en lo seleccionado. Los menús (arriba, lateral y el de abajo en celular) son siempre oscuros con íconos blancos (`diwilo.css` de cada app). Los otros 3 colores son del sitio, las tarjetas y el chat.
+- **Personalizado**, al final de las paletas: link a Color Hunt y un campo para pegar el link de la paleta (o 4 códigos); cada color va solo a su lugar y el texto siempre queda legible.
+
 ## 2.11.0 — 2026-12-18
 - **Colores y letras en una sola pantalla**: «Colores de marca» (4 franjas una bajo otra: principal, acento, fondo y texto) con paletas para escoger de 2 en 2, «Letras» (una sola elección para sitio, tarjetas, chat y documentos), «Fondo de tarjetas y chat» y «Tono», con vista en vivo al lado. Salen «Color de tu app», «Paleta y letras» y «Letra de tus tarjetas».
 - Los 4 colores (`mc_marca.web`) ahora también pintan la app, las tarjetas, el chat y los documentos (`temaDe`, `fuenteDe` en `src/lib/marca.js`). Sin colores propios, todo sigue el tema de la app como antes. Al elegir colores se guarda además el tema más parecido (`/api/settings/apariencia`) para las pantallas que solo conocen temas.
