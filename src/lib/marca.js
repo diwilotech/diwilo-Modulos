@@ -59,7 +59,16 @@ export const STARTERS = {
 };
 
 // Logos por uso (además del logo único de la app): se suben en Marca → Logos.
-export const LOGOS = { horizontal: 'Horizontal (ícono y nombre)', vertical: 'Vertical (ícono arriba)', icono: 'Solo ícono', letras: 'Solo letras', oscuro: 'Para fondo oscuro' };
+export const LOGOS = { horizontal: 'Horizontal (ícono y nombre)', vertical: 'Vertical (ícono arriba)', icono: 'Solo ícono', letras: 'Solo letras', oscuro: 'Para fondo oscuro', compartir: 'Imagen al compartir (WhatsApp y redes)' };
+
+// Qué es el negocio para Google (datos estructurados de su sitio)
+export const TIPOS_ORG = { Organization: 'Empresa u organización', LocalBusiness: 'Negocio local', NGO: 'Fundación u ONG', EducationalOrganization: 'Educación', ProfessionalService: 'Servicios profesionales',
+  Restaurant: 'Restaurante', Store: 'Tienda', MedicalBusiness: 'Salud', SportsClub: 'Club deportivo', LodgingBusiness: 'Hospedaje' };
+
+// Ficha del negocio (mc_marca.ficha): campo → máximo de letras. Aquí y solo aquí viven su contacto y su contenido real; el sitio web, la IA y el kit los leen.
+export const FICHA = { nombre: 120, contenido: 4000, referencias: 4000, correo: 200, telefono: 200, whatsapp: 20, direccion: 200, tipo: 40, google: 80 };
+export const CONTACTO = ['correo', 'telefono', 'whatsapp', 'direccion'];
+const objeto = (t) => { try { const x = JSON.parse(t || 'null'); return x && typeof x === 'object' ? x : null; } catch { return null; } };
 
 // chat = asistente de la app · mcp = asistente externo · agente = automatizaciones y agentes de IA
 export const CANALES = ['chat', 'mcp', 'agente'];
@@ -69,8 +78,8 @@ export const FONDOS = { oscuro: 'Negro', claro: 'Blanco', app: 'Igual que mi app
 
 // La marca efectiva de un negocio (org = «<app>:<id>»). Sin registro propio: color de la app, Inter y tono cercano.
 export async function brandOf(env, org) {
-  const row = await one(env, 'SELECT color, tipografia, tono, tono_notas, fondo, descripcion, lema, web, logo IS NOT NULL AS tiene_logo FROM mc_marca WHERE business_id = ?', org);
-  const o = await one(env, 'SELECT tema, modo FROM orgs WHERE id = ?', org);
+  const row = await one(env, 'SELECT color, tipografia, tono, tono_notas, fondo, descripcion, lema, web, ficha, logo IS NOT NULL AS tiene_logo FROM mc_marca WHERE business_id = ?', org);
+  const o = await one(env, 'SELECT name, tema, modo FROM orgs WHERE id = ?', org);
   const tema_app = TEMAS[o?.tema] ? o.tema : 'violeta';
   const color = COLORES.includes(row?.color) ? row.color : 'app';
   const fondo = FONDOS[row?.fondo] ? row.fondo : 'oscuro', modo_app = o?.modo === 'dark' ? 'oscuro' : 'claro';
@@ -80,7 +89,8 @@ export async function brandOf(env, org) {
     tipografia: FUENTES[row?.tipografia] ? row.tipografia : 'inter',
     tono: TONOS[row?.tono] ? row.tono : 'cercano', tono_notas: row?.tono_notas || '', tiene_logo: !!row?.tiene_logo,
     descripcion: row?.descripcion || '', lema: row?.lema || '',
-    web: (() => { try { const w = JSON.parse(row?.web || 'null'); return w && typeof w === 'object' ? w : null; } catch { return null; } })(),   // paleta y letras del sitio (null = del color de la app)
+    nombre: objeto(row?.ficha)?.nombre || o?.name || '', ficha: objeto(row?.ficha) || {},
+    web: objeto(row?.web),   // paleta y letras del sitio (null = del color de la app)
   };
 }
 
@@ -129,7 +139,7 @@ export async function kitOf(env, org, nombre = null, { logo = false } = {}) {
   const googleUrl = `https://fonts.googleapis.com/css2?family=${f.google}&display=swap`;
   const prompts = Object.fromEntries(CANALES.map((k) => [k, [tonoPrompt(b), ...results.filter((r) => r.canal === k).map((r) => `## ${r.nombre}\n${r.instrucciones}`)].join('\n\n')]));
   return {
-    version: 1, negocio: nombre,
+    version: 1, negocio: b.ficha.nombre || nombre,
     color: { id: b.color_efectivo, nombre: t.nombre, sigue_a_la_app: b.color === 'app', principal: t.ui, principal_rgb: rgbDe(t.ui), claro: t.card[1], brillo_rgb: t.card[2], texto_sobre_principal: '#ffffff', paleta: pal,
       marca: { principal: w.p || t.ui, acento: w.s || t.card[0], fondo: w.bg || pal.fondo, texto: w.ink || pal.texto } },
     fondo: { elegido: b.fondo, efectivo: b.fondo_efectivo, color: b.fondo_efectivo === 'claro' ? pal.fondo : pal.fondo_oscuro, tinta: b.fondo_efectivo === 'claro' ? pal.texto : pal.texto_oscuro },
@@ -137,7 +147,7 @@ export async function kitOf(env, org, nombre = null, { logo = false } = {}) {
     css: `:root{--marca-acento:${w.s || t.card[0]};--marca-sitio-fondo:${w.bg || pal.fondo};--marca-sitio-texto:${w.ink || pal.texto};--marca:${t.ui};--marca-rgb:${rgbDe(t.ui)};--marca-claro:${t.card[1]};--marca-texto:#ffffff;${[50, 100, 200, 300, 400, 500, 600, 700, 800, 900].map((n) => `--marca-${n}:${pal[n]}`).join(';')};--marca-fondo:${pal.fondo};--marca-fondo-oscuro:${pal.fondo_oscuro};--marca-tinta:${pal.texto};--marca-tinta-oscura:${pal.texto_oscuro};--marca-fondo-actual:${b.fondo_efectivo === 'claro' ? pal.fondo : pal.fondo_oscuro};--marca-tinta-actual:${b.fondo_efectivo === 'claro' ? pal.texto : pal.texto_oscuro};--marca-fuente:${f.familia}}\nbody{font-family:var(--marca-fuente);background:var(--marca-fondo-actual);color:var(--marca-tinta-actual)}`,
     tono: { id: b.tono, nombre: TONOS[b.tono].nombre, regla: TONOS[b.tono].regla, notas: b.tono_notas || null },
     logo: lg?.logo ? { disponible: true, formato: /^data:image\/([a-z+]+);/.exec(lg.logo)?.[1] || null, ...(logo ? { data_url: lg.logo } : { nota: 'Pídelo con ?logo=1 (API), en la pestaña «Usar en otros lados» o con el RPC marca()' }) } : null,
-    identidad: { descripcion: b.descripcion || null, lema: b.lema || null },
+    identidad: { descripcion: b.descripcion || null, lema: b.lema || null, contenido: b.ficha.contenido || null, contacto: Object.fromEntries(CONTACTO.filter((k) => b.ficha[k]).map((k) => [k, b.ficha[k]])) },
     logos: lgs.map((l) => ({ tipo: l.tipo, nombre: LOGOS[l.tipo] || l.tipo, formato: /^data:image\/([a-z+]+);/.exec(l.data_url)?.[1] || null, ...(logo ? { data_url: l.data_url } : {}) })),
     prompts, plantillas: results,
   };

@@ -71,7 +71,7 @@ const cfgDe = (s) => { if (typeof s.config !== 'string') return s.config || {}; 
 export function legalesDe(s) {
   const c = cfgDe(s);
   return Object.fromEntries(Object.entries(LEGALES).map(([k, l]) => {
-    const base = BASE[k](s.name, contactoDe(s.contacto_sitio)), x = c.legal?.[k];
+    const base = BASE[k](s.name, contactoDe(c.contacto)), x = c.legal?.[k];
     return [k, { titulo: l.titulo, texto: x?.texto || base, base, propio: !!x?.texto, enlace: c[l.config] || '', actualizado: x?.texto ? x.actualizado || null : null }];
   }));
 }

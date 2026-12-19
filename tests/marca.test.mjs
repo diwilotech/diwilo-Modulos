@@ -115,7 +115,7 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp, APP
   check('Marca: logo de un tipo que no existe se rechaza', (await A.app(`${M}/logos/inventado`, { method: 'PUT', body: { dataUrl: PNG } })).status === 400);
   check('Marca: guarda un logo horizontal y uno oscuro', (await A.app(`${M}/logos/horizontal`, { method: 'PUT', body: { dataUrl: PNG } })).status === 200 && (await A.app(`${M}/logos/oscuro`, { method: 'PUT', body: { dataUrl: PNG } })).status === 200);
   const lg = (await A.app(`${M}/logos`)).data;
-  check('Marca: lista los logos por uso y los 5 tipos', lg.logos.length === 2 && lg.tipos.length === 5 && lg.logos.every((x) => x.data_url === PNG));
+  check('Marca: lista los logos por uso y los 6 tipos', lg.logos.length === 2 && lg.tipos.length === 6 && lg.logos.every((x) => x.data_url === PNG));
   const kl2 = (await A.app(`${M}/kit?logo=1`)).data;
   check('Marca: el kit trae los logos (con imagen solo si se pide)', kl2.logos.length === 2 && kl2.logos[0].data_url === PNG && !(await A.app(`${M}/kit`)).data.logos[0].data_url);
   check('Marca: B no ve los logos de A', (await B.app(`${M}/logos`)).data.logos.length === 0);

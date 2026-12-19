@@ -1,7 +1,7 @@
 {
   "id": "sitios",
   "nombre": "Sitio web",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "descripcion": "Páginas y sitios web completos para cualquier negocio: la persona sube su logo y fotos y elige estilo, colores, fuentes de Google, tono de voz, portada, animaciones y secciones del catálogo; la IA (Claude) escribe las páginas con su contenido real; se editan con un clic desde el dashboard, se ven en borrador y se publican con versiones. Incluye visitas y mapa de calor de los clics. También se exporta como HTML listo para cualquier hosting. Cada sitio puede tener BLOG (entradas en Markdown con portada, categorías, programadas y lecturas, servido vivo en <sitio>/blog con el diseño del sitio) y DOMINIO PROPIO conectado con Cloudflare. Además: formulario de contacto que llega a Marketing como lead, SEO por sitio (redes, Google, robots.txt y sitemap.xml), redirecciones 301, «me gusta» y suscripción por correo en el blog, biblioteca de medios, avisos (barra, ventana emergente, WhatsApp y cookies), varios idiomas y copia de seguridad en .zip. Cada negocio tiene UN sitio web (con su blog); el panel de Diwilo ve y edita los de todos. El logo, los colores, la letra y el tono salen de Marca (fuente única) si el sitio usa la marca. Blog y Medios tienen su propia entrada en el menú y las tarjetas de presentación viven en Sitio web.",
   "icono": "bi-window-stack",
   "menu": {
@@ -40,7 +40,6 @@
     "sitios.blog_ver_entrada",
     "sitios.blog_guardar_entrada",
     "sitios.dominio_estado",
-    "sitios.dominio_conectar",
     "sitios.revisar_seo",
     "sitios.medios",
     "sitios.mensajes"
@@ -62,7 +61,7 @@
   "pagina": "/m/sitios.js",
   "central": true,
   "mcp": {
-    "guia": "Sitios web: un SITIO tiene un diseño (estilo, paleta, fuentes de Google, portada, animaciones, ajustes) y PÁGINAS hechas de SECCIONES. Se crea siempre en este orden: (1) sitios.catalogo_diseno para ver las opciones con sus ids (o recibe el brief del selector del skill diwilo-sitio-web y pásalo en `brief`), y CONFIRMA con la persona el estilo, los colores, las fuentes, la portada y las animaciones antes de crear; (2) sitios.crear_sitio (queda en borrador); (3) sitios.ver_sitio: lee el BRIEF que dejó la persona (qué debe decir, páginas, referencias, tono y trato: escribe en ese tono y trato) y sitios.listar_imagenes (usa sus logos y fotos como `img/<nombre>`); sitios.configurar_sitio con logo, menú, pie y contacto; (4) sitios.formato_secciones para ver qué lleva cada sección y sitios.guardar_pagina para cada página (la principal es «inicio», con un `hero` primero); (5) sitios.vista_previa para que la persona la vea; (6) con su visto bueno, sitios.publicar (pide confirmación; deja el sitio en /s/<dirección>/). Un solo estilo manda: no mezcles. Usa SOLO contenido real que la persona dio (textos, cifras, nombres, contacto, fotos con https://): lo que no se sabe no se inventa, se pregunta o se deja fuera; nada de testimonios, cifras ni correos de relleno. Para cambiar el diseño después usa sitios.editar_diseno (solo lo que pases). Lo ya publicado no cambia hasta volver a publicar. sitios.exportar entrega los archivos si el sitio va a otro hosting. Los clubes Rotary llevan Royal Blue #17458F y Gold #F7A81B (paleta `rotary`). Después de publicar, sitios.visitas muestra qué páginas se ven y hasta dónde bajan. BLOG: es una función del sitio. Actívalo con sitios.blog_configurar (aparece «Blog» en el menú y se sirve en <sitio>/blog sin volver a publicar); escribe con sitios.blog_guardar_entrada en Markdown (queda en borrador; publicar o programar con `fecha` pide confirmación). DOMINIO: sitios.dominio_conectar conecta miclub.org; si el dominio no está en la cuenta de Cloudflare de Diwilo, devuelve el CNAME hacia sitios.diwilo.com y los TXT que la persona pone donde compró el dominio; sitios.dominio_estado dice si ya quedó activo con https. Los sitios de Diwilo (diwilo.com) usan un marco propio y secciones `html`: edítalas cambiando solo el texto necesario dentro del HTML, sin romper etiquetas ni clases. EXTRAS (sitios.configurar_sitio, solo lo que pases): `seo` (imagen para redes, favicon, verificación de Google, indexar), `avisos` (barra, ventana emergente, botón de WhatsApp; el aviso de cookies va activo en todos los sitios), `redirecciones` 301 de direcciones viejas, `formulario` (el de la sección contacto llega a Marketing como lead) e `idiomas`. Para otro idioma guarda cada página otra vez con sitios.guardar_pagina e `idioma` (mismas secciones traducidas) y los textos comunes en `traducciones`; se publica en <sitio>/en/. sitios.revisar_seo dice qué falta. Todo esto se ve al volver a publicar.",
+    "guia": "Sitios web: un SITIO tiene un diseño (estilo, paleta, fuentes de Google, portada, animaciones, ajustes) y PÁGINAS hechas de SECCIONES. Se crea siempre en este orden: (1) sitios.catalogo_diseno para ver las opciones con sus ids (o recibe el brief del selector del skill diwilo-sitio-web y pásalo en `brief`), y CONFIRMA con la persona el estilo, los colores, las fuentes, la portada y las animaciones antes de crear; (2) sitios.crear_sitio (queda en borrador); (3) sitios.ver_sitio: lee el BRIEF que dejó la persona (qué debe decir, páginas, referencias, tono y trato: escribe en ese tono y trato) y sitios.listar_imagenes (usa sus logos y fotos como `img/<nombre>`); sitios.configurar_sitio con menú y pie (logo y contacto salen de Marca); (4) sitios.formato_secciones para ver qué lleva cada sección y sitios.guardar_pagina para cada página (la principal es «inicio», con un `hero` primero); (5) sitios.vista_previa para que la persona la vea; (6) con su visto bueno, sitios.publicar (pide confirmación; deja el sitio en /s/<dirección>/). Un solo estilo manda: no mezcles. Usa SOLO contenido real que la persona dio (textos, cifras, nombres, contacto, fotos con https://): lo que no se sabe no se inventa, se pregunta o se deja fuera; nada de testimonios, cifras ni correos de relleno. Para cambiar el diseño después usa sitios.editar_diseno (solo lo que pases). Lo ya publicado no cambia hasta volver a publicar. sitios.exportar entrega los archivos si el sitio va a otro hosting. Los clubes Rotary llevan Royal Blue #17458F y Gold #F7A81B (paleta `rotary`). Después de publicar, sitios.visitas muestra qué páginas se ven y hasta dónde bajan. BLOG: es una función del sitio. Actívalo con sitios.blog_configurar (aparece «Blog» en el menú y se sirve en <sitio>/blog sin volver a publicar); escribe con sitios.blog_guardar_entrada en Markdown (queda en borrador; publicar o programar con `fecha` pide confirmación). DOMINIO y dirección: los maneja Diwilo (panel → Negocios → Sitio web); sitios.dominio_estado dice cómo va. DATOS DEL NEGOCIO (nombre, qué hace, contenido real, contacto, imagen al compartir, ícono y Google): viven SOLO en Marca; cámbialos con marca.cambiar_identidad. AGENTES DE IA: todo sitio trae solo llms.txt, versión Markdown, buscador y MCP de lectura; para que se lean bien cada página necesita un H1, título y descripción. Los sitios de Diwilo (diwilo.com) usan un marco propio y secciones `html`: edítalas cambiando solo el texto necesario dentro del HTML, sin romper etiquetas ni clases. EXTRAS (sitios.configurar_sitio, solo lo que pases): `avisos` (barra, ventana emergente, botón de WhatsApp; el aviso de cookies va activo en todos los sitios), `redirecciones` 301 de direcciones viejas, `formulario` (el de la sección contacto llega a Marketing como lead) e `idiomas`. Para otro idioma guarda cada página otra vez con sitios.guardar_pagina e `idioma` (mismas secciones traducidas) y los textos comunes en `traducciones`; se publica en <sitio>/en/. sitios.revisar_seo dice qué falta. Todo esto se ve al volver a publicar.",
     "ejemplos": [
       "Crea un sitio para el Club Rotario Envigado con el estilo corporativo y la paleta Rotary",
       "Hazle la página «Nuestro club» con quiénes somos, cifras y línea de tiempo",
@@ -70,7 +69,7 @@
       "Muéstrame cómo va quedando el inicio y, si me gusta, publícalo",
       "Mira cómo va la página de inicio de Club Demo en visitas y dime qué mejorarías",
       "Activa el blog del sitio de Club Demo y escribe un borrador sobre la jornada de salud",
-      "Conecta el dominio clubdemo.org al sitio y dime qué registros DNS debo poner",
+      "Revisa si el dominio del sitio ya quedó activo",
       "Revisa el SEO del sitio de Club Demo y arregla lo que falte",
       "Traduce el sitio de Club Demo al inglés",
       "Pon una ventana emergente con la inscripción a la carrera y el botón de WhatsApp"
@@ -112,10 +111,9 @@
       },
       {
         "id": "dominio",
-        "nombre": "Poner el sitio en su dominio",
-        "descripcion": "Conectar el dominio y revisar el DNS.",
+        "nombre": "Revisar el dominio",
+        "descripcion": "Ver si el dominio que conectó Diwilo ya está activo.",
         "pasos": [
-          "sitios.dominio_conectar",
           "sitios.dominio_estado"
         ]
       }

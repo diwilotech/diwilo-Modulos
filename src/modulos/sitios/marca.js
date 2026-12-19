@@ -1,10 +1,11 @@
 // El sitio usa la MARCA del negocio (módulo Marca = fuente única): paleta (principal, acento, fondo, texto), letras de títulos y textos, logo, tono y lema.
 // Se aplica AL LEER el sitio (vista previa, publicación, exportación, copia y blog vivo), SIEMPRE (salvo sitios con marco propio):
 // no se copia nada, así que un cambio en Marca se ve en el sitio (el blog al instante; las páginas al volver a publicar).
-// El logo de Marca se sirve como la imagen virtual img/_marca.png (horizontal si existe; si no, el logo de la app).
-import { brandOf, TEMAS } from '../../lib/marca.js';
+// También salen de Marca el nombre, el contenido real, el contacto y lo que ve Google (tipo, verificación, imagen al compartir e ícono): el sitio no los guarda.
+// Los logos de Marca se sirven como imágenes virtuales: img/_marca.png (horizontal; si no, el de la app), img/_icono.png e img/_compartir.png.
+import { brandOf, TEMAS, CONTACTO } from '../../lib/marca.js';
 
-export const LOGO_MARCA = 'img/_marca.png';
+export const LOGO_MARCA = 'img/_marca.png', IMAGENES_MARCA = { [LOGO_MARCA]: 'horizontal', 'img/_icono.png': 'icono', 'img/_compartir.png': 'compartir' };
 const GOOGLE = { inter: 'Inter', poppins: 'Poppins', montserrat: 'Montserrat', nunito: 'Nunito', lora: 'Lora', space: 'Space Grotesk', opensans: 'Open Sans' };
 // Tono de Marca → [tono del sitio, trato]
 const TONO = { cercano: ['cercano', 'tu'], formal: ['formal', 'usted'], amable: ['calido', 'tu'], directo: ['directo', 'tu'], divertido: ['juvenil', 'tu'] };
@@ -13,16 +14,15 @@ const obj = (v) => { if (v && typeof v === 'object') return v; try { return JSON
 // Lo que el sitio toma de Marca (también lo muestra la pantalla)
 export async function marcaParaSitio(env, businessId) {
   const b = await brandOf(env, businessId), t = TEMAS[b.color_efectivo] || TEMAS.violeta;
-  const lg = await env.DB.prepare("SELECT (SELECT 1 FROM mc_logos WHERE business_id = ?1 AND tipo = 'horizontal') h, (SELECT logo IS NOT NULL FROM mc_marca WHERE business_id = ?1) a").bind(businessId).first();
+  const hay = new Set((await env.DB.prepare('SELECT tipo FROM mc_logos WHERE business_id = ?').bind(businessId).all()).results.map((x) => x.tipo));
   const [tono, trato] = TONO[b.tono] || TONO.cercano;
-  // El contacto sale de la tarjeta de presentación del negocio (Marketing), si existe
-  const card = await env.DB.prepare('SELECT phone, whatsapp, email FROM mk_cards WHERE business_id = ? ORDER BY predeterminada DESC, id LIMIT 1').bind(businessId).first().catch(() => null);
-  const contacto = card ? Object.fromEntries([['telefono', card.phone], ['whatsapp', String(card.whatsapp || '').replace(/\D/g, '')], ['correo', card.email]].filter(([, v]) => v)) : null;
   // Paleta y letras: las que se eligieron en Marca → Colores y letras; si no, del color de la app y la tipografía
   const w = b.web || {}, base = GOOGLE[b.tipografia] || 'Inter';
   return { color: b.color_efectivo, color_nombre: t.nombre, p: w.p || t.ui, s: w.s || t.card[0], bg: w.bg || null, ink: w.ink || null, sf: w.sf || null, mu: w.mu || null,
     fuente: w.b || base, fuente_h: w.h || w.b || base, tipografia: b.tipografia, propia: !!b.web,
-    tono, trato, tono_marca: b.tono, lema: b.lema, descripcion: b.descripcion, logo: !!(lg?.h || lg?.a), contacto };
+    tono, trato, tono_marca: b.tono, lema: b.lema, descripcion: b.descripcion, logo: hay.has('horizontal') || b.tiene_logo, nombre: b.nombre,
+    contenido: b.ficha.contenido || '', referencias: b.ficha.referencias || '', contacto: Object.fromEntries(CONTACTO.filter((k) => b.ficha[k]).map((k) => [k, b.ficha[k]])),
+    seo: { indexar: b.ficha.indexar !== false, tipo: b.ficha.tipo || 'Organization', google: b.ficha.google || '', imagen: hay.has('compartir') ? 'img/_compartir.png' : '', favicon: hay.has('icono') ? 'img/_icono.png' : '' } };
 }
 
 // El sitio con su marca. Respeta la forma de entrada: diseno/config como texto (fila de la BD) o como objeto (sitioCompleto).
@@ -36,8 +36,8 @@ export async function conMarca(env, s) {
   if (!m) return s;
   const col = Object.fromEntries(['p', 's', 'bg', 'ink', 'sf', 'mu'].filter((k) => m[k]).map((k) => [k, m[k]]));
   const diseno = { ...d, usa_marca: true, colores: { ...(d.colores || {}), ...col }, fuentes: { ...(d.fuentes || {}), h: m.fuente_h, b: m.fuente, hw: m.fuente_h === 'Lora' ? 600 : 700 } };
-  const config = { ...c, ...(m.logo ? { logo: LOGO_MARCA } : {}), brief: { ...(c.brief || {}), tono: m.tono, trato: m.trato }, ...(m.contacto ? { contacto: { ...(c.contacto || {}), ...m.contacto } } : {}) };
-  return { ...s, frase: (marco ? s.frase || m.lema : m.lema || s.frase) || '', diseno: texto ? JSON.stringify(diseno) : diseno, config: texto ? JSON.stringify(config) : config, marca: m, contacto_sitio: c.contacto || {} };   // contacto_sitio: el escrito en el sitio, sin lo de la tarjeta (puede ser un correo personal)
+  const config = { ...c, ...(m.logo ? { logo: LOGO_MARCA } : {}), brief: { ...c.brief, contenido: m.contenido, referencias: m.referencias, tono: m.tono, trato: m.trato }, contacto: { ...c.contacto, ...m.contacto }, seo: m.seo };
+  return { ...s, name: m.nombre || s.name, frase: (marco ? s.frase || m.lema : m.lema || s.frase) || '', diseno: texto ? JSON.stringify(diseno) : diseno, config: texto ? JSON.stringify(config) : config, marca: m };
 }
 
 // Sitios por partes: los colores y letras de Marca EN VIVO, al entregar la página (sin volver a publicar). Su estilo los toma con
@@ -56,10 +56,16 @@ export function conColores(html, s) {
   return `${head}${link}<style id="dw-marca">:root{${v.join(';')}}</style>\n${h.slice(fin)}`;
 }
 
-// La imagen del logo de Marca ({ mime, data_url } o null)
-export async function logoMarca(env, businessId) {
-  const r = await env.DB.prepare("SELECT data_url FROM mc_logos WHERE business_id = ? AND tipo = 'horizontal'").bind(businessId).first()
-    || await env.DB.prepare('SELECT logo AS data_url FROM mc_marca WHERE business_id = ? AND logo IS NOT NULL').bind(businessId).first();
-  if (!r?.data_url) return null;
-  return { mime: /^data:([^;,]+)/.exec(r.data_url)?.[1] || 'image/png', data_url: r.data_url };
+// Una imagen de Marca por su ruta virtual ({ mime, data_url } o null)
+export async function imagenMarca(env, businessId, ruta) {
+  const tipo = IMAGENES_MARCA[ruta]; if (!tipo) return null;
+  const r = await env.DB.prepare('SELECT data_url FROM mc_logos WHERE business_id = ? AND tipo = ?').bind(businessId, tipo).first()
+    || (tipo === 'horizontal' ? await env.DB.prepare('SELECT logo AS data_url FROM mc_marca WHERE business_id = ? AND logo IS NOT NULL').bind(businessId).first() : null);
+  return r?.data_url ? { mime: /^data:([^;,]+)/.exec(r.data_url)?.[1] || 'image/png', data_url: r.data_url } : null;
+}
+// Las que usa este sitio, para exportarlo o descargar su copia: { ruta: data_url }
+export async function imagenesDeMarca(env, businessId) {
+  const out = {};
+  for (const ruta of Object.keys(IMAGENES_MARCA)) { const im = await imagenMarca(env, businessId, ruta); if (im) out[ruta] = im.data_url; }
+  return out;
 }

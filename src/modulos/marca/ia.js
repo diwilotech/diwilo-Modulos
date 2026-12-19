@@ -31,11 +31,11 @@ export default [
   },
   {
     name: 'marca.cambiar_identidad', modulo: 'marca', rol: 'admin', tipo: 'escritura',
-    description: 'Cambia la descripción de lo que hace el negocio (máx. 600 letras) y/o su lema (máx. 80). La lee el chat y los asistentes al hablar con los clientes.',
-    inputSchema: S({ descripcion: { type: 'string', description: 'Qué hace el negocio, en pocas frases' }, lema: { type: 'string', description: 'Frase corta de la marca' } }),
+    description: 'Cambia los datos del negocio: descripción, lema, contenido real y contacto. De aquí los toman el sitio web, el chat y los asistentes.',
+    inputSchema: S({ descripcion: { type: 'string', description: 'Qué hace el negocio, en pocas frases' }, lema: { type: 'string', description: 'Frase corta de la marca' }, contenido: { type: 'string', description: 'Servicios, historia, cifras, horarios, precios (máx. 4000)' }, correo: { type: 'string' }, telefono: { type: 'string' }, whatsapp: { type: 'string' }, direccion: { type: 'string' } }),
     run: async (c, a) => {
-      const m = await saveMarca(c, { ...(a.descripcion !== undefined ? { descripcion: a.descripcion } : {}), ...(a.lema !== undefined ? { lema: a.lema } : {}) });
-      return { descripcion: m.descripcion || null, lema: m.lema || null };
+      const m = await saveMarca(c, { ...(a.descripcion !== undefined ? { descripcion: a.descripcion } : {}), ...(a.lema !== undefined ? { lema: a.lema } : {}), ficha: a });
+      return { descripcion: m.descripcion || null, lema: m.lema || null, ...m.ficha };
     },
   },
   {

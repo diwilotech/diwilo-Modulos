@@ -268,7 +268,10 @@ addEventListener('click',function(e){if(n++>=40)return;Q.push(['c',Math.round((e
 if(a)Q.push([/wa\\.me|whatsapp/i.test(a.getAttribute('href')||'')?'w':'b',(a.getAttribute('aria-label')||a.textContent||'').replace(/\\s+/g,' ').trim().slice(0,60)]);clearTimeout(t);t=setTimeout(env,1200);if(Q.length>=10)env()},true);
 addEventListener('scroll',function(){var h=document.documentElement.scrollHeight-innerHeight;if(h>0)mx=Math.max(mx,Math.min(100,Math.round((scrollY/h)*100)))},{passive:true});
 function fin(){if(mx)Q.push(['s',0,mx]);mx=0;env()}addEventListener('pagehide',fin);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')fin()});
-setTimeout(env,1500)})();`;
+setTimeout(env,1500);
+var MC=document.modelContext||navigator.modelContext;if(MC&&MC.registerTool){var tx=function(t){return{content:[{type:'text',text:t}]}},W=function(x){try{MC.registerTool(x)}catch(e){}};
+W({name:'buscar_en_el_sitio',description:'Busca en las páginas y el blog de este sitio.',inputSchema:{type:'object',properties:{consulta:{type:'string'}},required:['consulta']},execute:function(a){return fetch(B+'.well-known/search?q='+encodeURIComponent(a.consulta)).then(function(r){return r.text()}).then(tx)}});
+W({name:'abrir_pagina',description:'Abre una página de este sitio por su dirección corta (por ejemplo: contacto).',inputSchema:{type:'object',properties:{pagina:{type:'string'}},required:['pagina']},execute:function(a){var p=String(a.pagina||'').replace(/[^a-z0-9\\/-]/gi,'').replace(/^\\/+/,'');location.href=B+(p==='inicio'?'':p);return tx('Abriendo '+(p||'inicio'))}})}})();`;
 
 // Script del modo editar/calor (solo en la vista previa dentro de la pantalla del módulo): etiqueta los textos, avisa qué se tocó y aplica colores y fuentes al instante.
 const EDITOR_JS = (modo) => `(function(){var MODO=${JSON.stringify(modo)},O=location.origin,K='sw_scroll_'+location.search;

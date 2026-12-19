@@ -4,7 +4,7 @@
 //   GET    /api/sitios/catalogo[?seccion=]          catálogo de diseño (tipos, estilos, paletas, pares, portadas, animaciones, secciones, fuentes)
 //   GET    /api/sitios/sitios/:id/detalle           sitio + diseño + páginas + versiones
 //   PUT    /api/sitios/sitios/:id/diseno            cambia solo lo que llega (estilo, paleta, colores, fuentes, portada, animaciones, secciones, ajustes)
-//   PUT    /api/sitios/sitios/:id/config            logo, menú, botón, pie, contacto, política de datos
+//   PUT    /api/sitios/sitios/:id/config            menú, botón, pie, avisos, idiomas, redirecciones (lo del negocio va a Marca)
 //   PUT    /api/sitios/sitios/:id/paginas/:slug     crea o reemplaza una página { titulo, secciones: [{tipo, datos}], seo_title?, seo_desc?, orden? }
 //   DELETE /api/sitios/sitios/:id/paginas/:slug
 //   GET    /api/sitios/sitios/:id/legal             textos de Política de privacidad y Términos de uso (se guardan en config.legal; vacío = texto base)
@@ -28,18 +28,22 @@ import { audit } from '../../lib/audit.js';
 import { Router } from '../../router.js';
 import { normalizarDiseno, catalogoPublico } from './diseno.js';
 import { renderPagina, renderTraducida, archivosDe, ANALITICA_JS, SECCION_TIPOS, urlPag, href, img, siteCss } from './render.js';
-import { FORMATO, TONOS, TRATOS } from './formato.js';
+import { FORMATO, TONOS } from './formato.js';
+import { robotsTxt, rutaAgentes, esDeAgentes, paginaMd, enlacesAgentes, quiereMd } from './agentes.js';
 import { rutasBlog, blogPublico, BLOG_CSS } from './blog.js';
 import { conFirma, LEGALES } from './firma.js';
 import { legalOk, legalesDe, paginaLegal, cualLegal, archivosLegales } from './legal.js';
 import { registrarEventos, estadisticas, enVivo, analitica, calor } from './estadisticas.js';
-import { seoOk, avisosOk, redireccionesOk, formularioOk, idiomasOk, traduccionesOk, redireccion, robotsTxt, sitemapXml, revisarSeo, idiomasDe, IDIOMAS, chatOrigen } from './extras.js';
+import { avisosOk, redireccionesOk, formularioOk, idiomasOk, traduccionesOk, redireccion, sitemapXml, revisarSeo, idiomasDe, IDIOMAS, chatOrigen } from './extras.js';
 import { recibirFormulario, rutasFormulario } from './formulario.js';
 import { copiaSitio } from './copia.js';
 import { rutasDominios, quitarDominio } from './dominios.js';
-import { conMarca, logoMarca, LOGO_MARCA, conColores } from './marca.js';
+import { conMarca, imagenMarca, imagenesDeMarca, IMAGENES_MARCA, conColores } from './marca.js';
+import { guardarFicha } from '../marca/api.js';
+import { CONTACTO } from '../../lib/marca.js';
+import { esDiwilo } from '../../lib/contexto.js';
 
-import { publica, vistaPanel, DIWILO } from './aislado.js';
+import { publica, vistaPanel } from './aislado.js';
 import { partesOk, marcoDePartes, limpiarHtml } from './partes.js';
 const MOD = 'sitios', B = '/api/sitios';   // la organización de Diwilo puede usar HTML propio (marco y secciones html)
 const SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/, RESERVADOS = ['admin', 'api', 'm', 'c', 'l', 'chat', 'v1', 'wa', 'validar', 'staff', 'login', 's'];
@@ -63,11 +67,8 @@ export function configOk(x = {}, { confianza = false } = {}) {
   if (x.menu) o.menu = L(x.menu).map((m) => ({ texto: T(m.texto, 40), href: T(m.href, 300) })).filter((m) => m.texto);
   if (x.cta?.texto) o.cta = { texto: T(x.cta.texto, 30), href: T(x.cta.href, 300) };
   if (x.footer) o.footer = { texto: T(x.footer.texto, 300), legal: T(x.footer.legal, 300), redes: L(x.footer.redes).map((r) => ({ nombre: T(r.nombre, 30), href: T(r.href, 300) })).filter((r) => /^https:\/\//.test(r.href)) };
-  if (x.contacto) o.contacto = Object.fromEntries(['correo', 'telefono', 'whatsapp', 'direccion', 'accion'].filter((k) => x.contacto[k]).map((k) => [k, T(x.contacto[k], 200)]));
-  if (x.brief) {
-    o.brief = Object.fromEntries(['contenido', 'paginas', 'referencias', 'notas'].filter((k) => x.brief[k]).map((k) => [k, T(x.brief[k], 4000)]));
-    for (const [k, lista] of [['tono', TONOS], ['trato', TRATOS]]) if (x.brief[k]) { if (!lista.some((o2) => o2[0] === x.brief[k])) throw new HttpError(400, `${k} no válido: ${lista.map((o2) => o2[0]).join(', ')}`); o.brief[k] = x.brief[k]; }
-  }
+  if (x.contacto?.accion) o.contacto = { accion: T(x.contacto.accion, 200) };   // correo, teléfono, WhatsApp y dirección van en Marca (fichaDe)
+  if (x.brief) o.brief = Object.fromEntries(['paginas', 'notas'].filter((k) => x.brief[k] !== undefined).map((k) => [k, T(x.brief[k], 4000)]));
   for (const k of ['politica_url', 'terminos_url']) if (x[k] != null) o[k] = !x[k] || href(x[k]) === '#' ? '' : T(x[k], 300);
   if (x.blog && typeof x.blog === 'object') {
     const b = x.blog, a = b.autor && typeof b.autor === 'object' ? b.autor : null;
@@ -78,7 +79,7 @@ export function configOk(x = {}, { confianza = false } = {}) {
   }
   if (x.legal !== undefined) { const v = legalOk(x.legal); if (v) o.legal = v; }
   // Complementos (extras.js): SEO, avisos y cookies, redirecciones, formulario, idiomas y textos traducidos
-  for (const [k, f] of [['seo', seoOk], ['avisos', avisosOk], ['redirecciones', redireccionesOk], ['formulario', formularioOk], ['idiomas', idiomasOk], ['traducciones', traduccionesOk]]) if (x[k] !== undefined) { const v = f(x[k]); if (v !== undefined) o[k] = v; }
+  for (const [k, f] of [['avisos', avisosOk], ['redirecciones', redireccionesOk], ['formulario', formularioOk], ['idiomas', idiomasOk], ['traducciones', traduccionesOk]]) if (x[k] !== undefined) { const v = f(x[k]); if (v !== undefined) o[k] = v; }
   if (x.marco !== undefined) {
     o.marco = x.marco && typeof x.marco === 'object' && x.marco.head ? { head: String(x.marco.head).slice(0, 120000), cabecera: String(x.marco.cabecera || '').slice(0, 60000), pie: String(x.marco.pie || '').slice(0, 60000),
       clases: Object.fromEntries(Object.entries(x.marco.clases || {}).filter(([k, v]) => /^[a-z0-9-]{1,40}$/.test(k) && /^[a-z0-9 _-]{1,60}$/i.test(v))) } : null;
@@ -88,21 +89,38 @@ export function configOk(x = {}, { confianza = false } = {}) {
   return o;
 }
 
+// Lo que llega del sitio pero es del NEGOCIO (nombre, contenido real, contacto, Google): se guarda en Marca, que es la única que lo tiene
+function fichaDe(x, nombre) {
+  const o = {}, pon = (de, claves) => { for (const k of claves) if (de?.[k] !== undefined) o[k] = de[k]; };
+  if (nombre) o.nombre = nombre;
+  pon(x?.brief, ['contenido', 'referencias']); pon(x?.contacto, CONTACTO); pon(x?.seo, ['tipo', 'google', 'indexar']);
+  return Object.keys(o).length ? o : null;
+}
+async function aMarca(c, x, nombre, opciones) {
+  const f = fichaDe(x, nombre); if (!f) return;
+  if (!['owner', 'admin'].includes(c.role)) throw new HttpError(403, 'Los datos del negocio los cambia un administrador en Marca');
+  await guardarFicha(c, f, opciones);
+}
+
 export const ENTITIES = {
   sitios: { table: 'sw_sitios', label: 'el sitio', title: 'name', search: ['name', 'slug', 'frase'], order: "CASE status WHEN 'publicado' THEN 0 WHEN 'borrador' THEN 1 ELSE 2 END, id DESC",
     fields: { name: 'text!', slug: 'text', tipo: 'text', frase: 'text' },   // el dominio se cambia en /dominio (conecta con Cloudflare)
     async beforeCreate(c, row, body) {
-      // Un negocio = un sitio web (con su blog). Diwilo ve y edita los de todos desde su panel (GET /todos).
+      // Un negocio = un sitio web (con su blog). El nombre, el contacto y lo que hace el negocio salen de Marca.
       if (await one(c.env, 'SELECT 1 FROM sw_sitios WHERE business_id = ?', c.businessId)) throw new HttpError(409, 'Este negocio ya tiene su sitio web: cada negocio tiene uno solo (ábrelo y edítalo)');
-      row.app = c.app; row.slug = slugOk(row.slug || row.name); await slugLibre(c, row.slug);
-      const d = normalizarDiseno({ ...body, tipo: typeof body.tipo === 'string' ? body.tipo : undefined, usa_marca: body.usa_marca !== false });
+      row.app = c.app; row.slug = slugOk(row.slug || row.name);
+      if (!body.slug) { const base = row.slug.slice(0, 37); for (let i = 2; i < 30 && await one(c.env, 'SELECT 1 FROM sw_sitios WHERE app = ? AND slug = ?', c.app, row.slug); i++) row.slug = `${base}-${i}`; }   // sin dirección escrita: se busca una libre
+      await slugLibre(c, row.slug);
+      const d = normalizarDiseno({ ...body, tipo: typeof body.tipo === 'string' ? body.tipo : undefined });
       row.tipo = d.tipo; row.diseno = JSON.stringify(d);
       row.config = JSON.stringify(configOk(body.config || {}, { confianza: true }));
+      await aMarca(c, body.config, row.name === c.ctx?.business?.name ? '' : row.name, { soloVacios: true });   // completa Marca sin pisar lo que ya tenga
     },
     async beforeUpdate(c, row, before) {
+      if ('name' in row && row.name !== before.name) await aMarca(c, null, row.name);
       if ('slug' in row) {
         row.slug = slugOk(row.slug);
-        if (row.slug !== before.slug) { if (before.status === 'publicado') throw new HttpError(409, 'No se cambia la dirección de un sitio publicado: despublícalo primero'); await slugLibre(c, row.slug, before.id); }
+        if (row.slug !== before.slug) { if (!esDiwilo(c)) throw new HttpError(403, 'La dirección del sitio la cambia Diwilo'); if (before.status === 'publicado') throw new HttpError(409, 'No se cambia la dirección de un sitio publicado: despublícalo primero'); await slugLibre(c, row.slug, before.id); }
       }
     },
     async beforeDelete(c, before) { if (before.dominio) await quitarDominio(c, before.id, { silencioso: true }).catch(() => null); },
@@ -141,9 +159,10 @@ export async function cambiarDiseno(c, id, cambios) {
 export async function cambiarConfig(c, id, cambios, { nombre, frase } = {}) {
   const s = await api.get(c, 'sitios', id), previa = parse(s.config, {}), nueva = configOk(cambios || {}, { confianza: true });
   const junta = (k) => (nueva[k] ? { [k]: { ...(previa[k] || {}), ...nueva[k] } } : {});   // objetos que se completan (solo cambia lo que llega)
-  const cfg = { ...previa, ...nueva, ...junta('brief'), ...junta('blog'), ...junta('seo'), ...junta('avisos'), ...junta('formulario'), ...junta('legal'),
+  const cfg = { ...previa, ...nueva, ...junta('brief'), ...junta('blog'), ...junta('avisos'), ...junta('formulario'), ...junta('legal'),
     ...(nueva.traducciones ? { traducciones: { ...(previa.traducciones || {}), ...Object.fromEntries(Object.entries(nueva.traducciones).map(([l, v]) => [l, { ...(previa.traducciones?.[l] || {}), ...v }])) } } : {}) };
   if (cfg.marco === null) delete cfg.marco;
+  await aMarca(c, cambios, nombre);
   if (JSON.stringify(cfg).length > 400000) throw new HttpError(400, 'La configuración es demasiado grande');   // con partes guarda también el marco derivado
   const nm = nombre ? T(nombre, 120) : s.name, fr = frase !== undefined ? T(frase, 200) || null : s.frase;
   await c.env.DB.prepare('UPDATE sw_sitios SET config = ?, name = ?, frase = ?, updated_at = ? WHERE id = ? AND business_id = ?').bind(JSON.stringify(cfg), nm, fr, now(), id, c.businessId).run();
@@ -245,8 +264,7 @@ export async function exportar(c, id) {
   const files = { ...(await archivosLegales(c.env, s)), ...archivosDe(s, s.paginas) }, suelto = !s.config.marco?.head;
   for (const k of Object.keys(files)) if (k.endsWith('.html')) files[k] = conColores(conFirma(files[k], s.name, s.config, suelto ? { base: k.includes('/') ? '../' : '', ext: '.html' } : {}), s);
   for (const i of await all(c.env, 'SELECT nombre, data_url FROM sw_imagenes WHERE site_id = ? AND business_id = ? ORDER BY nombre', id, c.businessId)) files[`img/${i.nombre}`] = i.data_url;   // imágenes como data URL
-  if (s.config.logo === LOGO_MARCA) { const lm = await logoMarca(c.env, c.businessId); if (lm) files[LOGO_MARCA] = lm.data_url; }   // el logo de Marca
-  return files;
+  return { ...files, ...await imagenesDeMarca(c.env, c.businessId) };   // logo, ícono e imagen al compartir
 }
 export async function publicar(c, id, nota) {
   const s = await sitioCompleto(c, id);
@@ -292,7 +310,7 @@ export async function subirImagen(c, id, nombre, dataUrl, alt) {
 export async function medios(c, id) {
   const s = await sitioCompleto(c, id), usa = (txt) => s.paginas.filter((p) => JSON.stringify([p.secciones, p.traducciones]).includes(txt)).map((p) => p.title);
   const sitio = (await all(c.env, 'SELECT nombre, mime, bytes, alt, updated_at FROM sw_imagenes WHERE site_id = ? AND business_id = ? ORDER BY nombre', id, c.businessId))
-    .map((i) => { const r = `img/${i.nombre}`, cfg = JSON.stringify([s.config.seo, s.config.avisos, s.config.blog?.autor]); return { ...i, ruta: r, usos: [...(s.config.logo === r ? ['Logo'] : []), ...(cfg.includes(r) ? ['Ajustes'] : []), ...usa(r)] }; });
+    .map((i) => { const r = `img/${i.nombre}`, cfg = JSON.stringify([s.config.avisos, s.config.blog?.autor]); return { ...i, ruta: r, usos: [...(cfg.includes(r) ? ['Ajustes'] : []), ...usa(r)] }; });
   const ents = await all(c.env, 'SELECT id, title, content FROM sw_entradas WHERE site_id = ? AND business_id = ?', id, c.businessId);
   const blog = (await all(c.env, 'SELECT id, entrada_id, nombre, alt, bytes, created_at FROM sw_blog_imagenes WHERE site_id = ? AND business_id = ? ORDER BY id DESC LIMIT 500', id, c.businessId))
     .map((i) => { const re = new RegExp(`/blog/img/${i.id}(?!\\d)`); return { ...i, ruta: `/blog/img/${i.id}`, usos: ents.filter((e) => re.test(e.content || '')).map((e) => e.title) }; });
@@ -355,9 +373,10 @@ async function entregar0(env, s0, ruta, { method = 'GET', body = '', query = '',
   // Blog: vivo (no espera a volver a publicar el sitio)
   const blog = await blogPublico(env, s, r0.replace(/\/+$/, ''), { base, host, query, accept, ua, method, body });
   if (blog) return method === 'GET' && blog.status === 200 && /text\/html/.test(blog.headers?.['content-type'] || '') && typeof blog.body === 'string' ? { ...blog, body: conColores(conFirma(blog.body, s.name, config), s).replace('</body>', () => `${MEDIDOR}</body>`) } : blog;
-  if (method !== 'GET') return noEncontrado();
-  const r = r0.replace(/\/+$/, '') || 'index.html';
-  if (r === LOGO_MARCA) { const lm = await logoMarca(env, s.business_id); return lm ? { status: 200, headers: { ...cabImg(lm.mime), 'cache-control': 'public, max-age=300' }, body: aBytes(lm.data_url) } : noEncontrado(); }
+  const deAgentes = esDeAgentes(r0);
+  if (method !== 'GET' && !deAgentes) return noEncontrado();
+  let r = r0.replace(/\/+$/, '') || 'index.html';
+  if (IMAGENES_MARCA[r]) { const lm = await imagenMarca(env, s.business_id, r); return lm ? { status: 200, headers: { ...cabImg(lm.mime), 'cache-control': 'public, max-age=300' }, body: aBytes(lm.data_url) } : noEncontrado(); }
   if (r.startsWith('img/')) {
     const im = await env.DB.prepare('SELECT mime, data_url FROM sw_imagenes WHERE site_id = ? AND nombre = ?').bind(s.id, r.slice(4)).first();
     return im ? { status: 200, headers: { ...cabImg(im.mime), 'cache-control': 'public, max-age=300' }, body: aBytes(im.data_url) } : noEncontrado();
@@ -365,6 +384,10 @@ async function entregar0(env, s0, ruta, { method = 'GET', body = '', query = '',
   if (r === 'js/analitica.js') return { status: 200, headers: { 'content-type': TIPOS.js, 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' }, body: ANALITICA_JS };   // siempre el actual, sin volver a publicar
   const v = await env.DB.prepare('SELECT archivos FROM sw_versiones WHERE site_id = ? AND version = ?').bind(s.id, s.version).first();
   const files = parse(v?.archivos, {}), dom = host ? `https://${host}` : s.dominio ? `https://${s.dominio}` : '';
+  // Para agentes de IA (agentes.js): llms.txt, buscador, MCP, /.well-known y cada página en Markdown
+  if (deAgentes) return (files[r] == null && await rutaAgentes(env, s, config, r, { base, dom, files, query, method, body })) || noEncontrado();
+  const esMd = /\.md$/.test(r) && files[r] == null, enMd = esMd || quiereMd(accept);
+  if (esMd) r = `${r.slice(0, -3)}.html`;
   // robots.txt y sitemap.xml vivos (con las entradas del blog), salvo que el sitio traiga los suyos
   if (r === 'robots.txt' && files[r] == null) return { status: 200, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' }, body: robotsTxt(config, dom) };
   if (r === 'sitemap.xml' && files[r] == null) {
@@ -378,8 +401,10 @@ async function entregar0(env, s0, ruta, { method = 'GET', body = '', query = '',
   cuerpo = cuerpo.replace(/<script src="[^"]*js\/analitica\.js"[^>]*><\/script>/, MEDIDOR);
   if (/<\/body>/.test(cuerpo)) cuerpo = conColores(conFirma(cuerpo, s.name, config), s);
   const ext = (r.match(/\.([a-z]+)$/) || [, 'html'])[1], marco = !!config.marco?.head;
+  const corta = r.replace(/(^|\/)index(\.html)?$|\.html$/, '$1'), esHtml = /<\/body>/.test(cuerpo);
+  if (esHtml && enMd) return paginaMd(cuerpo, { url: `${dom ? `${dom}/` : base}${corta}`, raiz: dom ? `${dom}/` : base, seo: config.seo });
   // Con marco propio (sitios de Diwilo, HTML de confianza) no se aplica la CSP estricta: trae sus propios scripts (chat, analítica)
-  return { status: 200, headers: { 'content-type': TIPOS[ext] || TIPOS.html, 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff', ...(marco ? {} : { 'content-security-policy': CSP(config) }), 'referrer-policy': 'strict-origin-when-cross-origin' }, body: cuerpo };
+  return { status: 200, headers: { 'content-type': TIPOS[ext] || TIPOS.html, 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff', ...(marco ? {} : { 'content-security-policy': CSP(config) }), 'referrer-policy': 'strict-origin-when-cross-origin', ...(esHtml ? { link: enlacesAgentes(base, `${corta.replace(/\/$/, '/index') || 'index'}.md`), vary: 'Accept' } : {}) }, body: cuerpo };
 }
 
 export async function resumen(c) {
@@ -394,14 +419,6 @@ export function routes(r) {
   rutasBlog(r);
   rutasDominios(r);
   rutasFormulario(r, B, MOD);
-  // El panel de Diwilo ve los sitios de TODOS los negocios y los abre en su organización (org = la de /admin/m/sitios?org=…)
-  r.get(`${B}/todos`, `tenant:${MOD}`, async (c) => {
-    if (c.businessId !== DIWILO) throw new HttpError(403, 'Solo el panel de Diwilo ve los sitios de todos los negocios');
-    const rows = await all(c.env, `SELECT s.id, s.business_id, s.app, s.name, s.slug, s.status, s.dominio, s.version, s.updated_at, o.name negocio,
-      (SELECT COUNT(*) FROM sw_paginas p WHERE p.site_id = s.id) paginas, (SELECT COUNT(*) FROM sw_entradas e WHERE e.site_id = s.id) entradas
-      FROM sw_sitios s LEFT JOIN orgs o ON o.id = s.business_id ORDER BY s.business_id = ? DESC, s.updated_at DESC LIMIT 1000`, DIWILO);
-    return json({ rows: rows.map((x) => ({ ...x, org: x.business_id === DIWILO ? 'diwilo' : `${String(x.app).replace(/^cd/, '')}:${String(x.business_id).split(':').slice(1).join(':')}` })) });
-  });
   r.get(`${B}/sitios/:id/seo`, `tenant:${MOD}`, async (c) => {
     const s = await sitioCompleto(c, idOf(c));
     const ents = await all(c.env, 'SELECT title, excerpt, seo_desc, status, cover_data IS NOT NULL has_cover FROM sw_entradas WHERE site_id = ? AND business_id = ?', s.id, c.businessId);
@@ -414,7 +431,7 @@ export function routes(r) {
     const s = await sitioCompleto(c, idOf(c)), z = await copiaSitio(c, s, archivosDe);
     return new Response(z, { headers: { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="sitio-${s.slug}-${new Date(Date.now() - 18000000).toISOString().slice(0, 10)}.zip"`, 'cache-control': 'no-store' } });
   });
-  r.get(`${B}/catalogo`, `tenant:${MOD}`, async (c) => json(c.url.searchParams.get('seccion') === 'todo' ? { ...catalogoPublico('todo'), formatos: FORMATO, tonos: TONOS, tratos: TRATOS } : catalogoPublico(c.url.searchParams.get('seccion') || undefined)));
+  r.get(`${B}/catalogo`, `tenant:${MOD}`, async (c) => json(c.url.searchParams.get('seccion') === 'todo' ? { ...catalogoPublico('todo'), formatos: FORMATO, tonos: TONOS } : catalogoPublico(c.url.searchParams.get('seccion') || undefined)));
   r.get(`${B}/sitios/:id`, `tenant:${MOD}`, async (c) => json(await sitioCompleto(c, idOf(c))));
   r.get(`${B}/sitios/:id/detalle`, `tenant:${MOD}`, async (c) => {
     const s = await sitioCompleto(c, idOf(c));
@@ -422,7 +439,7 @@ export function routes(r) {
     return json({ ...s, paginas: s.paginas.map(({ id, slug, title, orden, secciones, seo_title, seo_desc, updated_at, traducciones }) => ({ id, slug, title, orden, secciones: secciones.map((x) => x.tipo), seo_title, seo_desc, updated_at, idiomas: Object.keys(traducciones || {}) })), versiones });
   });
   r.put(`${B}/sitios/:id/diseno`, `tenant:${MOD}`, async (c) => json({ diseno: await cambiarDiseno(c, idOf(c), await readJson(c.req)) }));
-  r.put(`${B}/sitios/:id/config`, `tenant:${MOD}`, async (c) => json({ config: await cambiarConfig(c, idOf(c), await readJson(c.req)) }));
+  r.put(`${B}/sitios/:id/config`, `tenant:${MOD}`, async (c) => { const id = idOf(c); await cambiarConfig(c, id, await readJson(c.req)); return json({ config: (await sitioCompleto(c, id)).config }); });
   r.get(`${B}/sitios/:id/legal`, `tenant:${MOD}`, async (c) => { const s = await sitioCompleto(c, idOf(c)), l = legalesDe(s); for (const k of Object.keys(LEGALES)) l[k].pagina = s.paginas.some((p) => p.slug === k); return json(l); });
   r.put(`${B}/sitios/:id/paginas/:slug`, `tenant:${MOD}`, async (c) => json(await guardarPagina(c, idOf(c), c.params.slug, await readJson(c.req))));
   r.delete(`${B}/sitios/:id/paginas/:slug`, `manager:${MOD}`, async (c) => json(await borrarPagina(c, idOf(c), c.params.slug)));
@@ -436,7 +453,7 @@ export function routes(r) {
   r.delete(`${B}/sitios/:id/imagenes/:nombre`, `manager:${MOD}`, async (c) => json(await borrarImagen(c, idOf(c), c.params.nombre)));
   r.get(`${B}/sitios/:id/img/:nombre`, `tenant:${MOD}`, async (c) => {
     await api.get(c, 'sitios', idOf(c));
-    const im = `img/${c.params.nombre}` === LOGO_MARCA ? await logoMarca(c.env, c.businessId) : await one(c.env, 'SELECT mime, data_url FROM sw_imagenes WHERE site_id = ? AND business_id = ? AND nombre = ?', idOf(c), c.businessId, c.params.nombre);
+    const im = IMAGENES_MARCA[`img/${c.params.nombre}`] ? await imagenMarca(c.env, c.businessId, `img/${c.params.nombre}`) : await one(c.env, 'SELECT mime, data_url FROM sw_imagenes WHERE site_id = ? AND business_id = ? AND nombre = ?', idOf(c), c.businessId, c.params.nombre);
     if (!im) throw new HttpError(404, 'Esa imagen no existe');
     return new Response(aBytes(im.data_url), { headers: { ...cabImg(im.mime), 'cache-control': 'private, max-age=60' } });
   });

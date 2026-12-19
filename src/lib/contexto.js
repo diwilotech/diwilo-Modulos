@@ -12,6 +12,9 @@ export function checkCtx(ctx) {
   return ctx;
 }
 
+// ¿La llamada viene del panel de Diwilo (Negocios)? Ese usuario llega como «diwilo:<correo>». Dominio y dirección del sitio solo los cambia Diwilo.
+export const esDiwilo = (c) => String(c.session?.user_id || '').startsWith('diwilo:');
+
 // Guarda el nombre del negocio y sus módulos activos (solo si cambiaron; se recuerda en memoria del isolate).
 const seen = new Map();
 export async function syncOrg(env, ctx) {

@@ -1,4 +1,4 @@
-// Marca (pantalla del menú): Identidad (nombre, descripción, lema y todos los logos), colores de marca, letras, fondo y tono en una sola pantalla, tarjetas de presentación
+// Marca (pantalla del menú): Identidad (nombre, qué hace, contenido real, contacto, Google y todos los logos: el ÚNICO lugar con los datos del negocio), colores de marca, letras, fondo y tono en una sola pantalla, tarjetas de presentación
 // (con sus links de rastreo) y el kit de marca para webs, apps y agentes. La app puede sumar pestañas propias con
 // window.DwMarcaTabs.push({ id, label, icon, mount(host, { me, can }) }) antes de cargar este archivo.
 // Ver: todo el equipo; cambiar: propietario y administrador. Los 4 colores van en el módulo (web) y el tema más parecido en la app (/api/settings/apariencia); el modo claro/oscuro se cambia en la barra de arriba;
@@ -39,6 +39,13 @@ DW.ready.then((me) => {
     img.onerror = () => reject(new Error('No pude abrir esa imagen'));
     img.src = URL.createObjectURL(file);
   });
+  // Foto para compartir en redes: recortada a 1200×630 y liviana
+  const paraCompartir = async (file) => {
+    const im = await createImageBitmap(file), cv = document.createElement('canvas'), k = Math.max(1200 / im.width, 630 / im.height);
+    cv.width = 1200; cv.height = 630; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 1200, 630);
+    x.drawImage(im, (1200 - im.width * k) / 2, (630 - im.height * k) / 2, im.width * k, im.height * k);
+    return cv.toDataURL('image/jpeg', 0.82);
+  };
   const toDataUrl = (blob) => new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
   // Un negocio que ya tenía logo en la app: se copia al módulo (una sola vez) para que el kit lo traiga.
   let espejando = false;
@@ -326,7 +333,7 @@ DW.ready.then((me) => {
     };
   }
 
-  /* ---------- Identidad: nombre, qué hace el negocio y todos sus logos ---------- */
+  /* ---------- Identidad: los datos del negocio (nombre, qué hace, contenido, contacto y Google) y todos sus logos ---------- */
   // Dibujos de ejemplo de qué va en cada logo (con el color de la marca) mientras no se sube el propio
   const ejemploLogo = (tipo, color) => {
     const ico = (x, y, r = 22) => `<rect x="${x}" y="${y}" width="${r * 2}" height="${r * 2}" rx="${r * 0.45}" fill="${color}"/><text x="${x + r}" y="${y + r + r * 0.36}" text-anchor="middle" font-size="${r * 1.1}" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">T</text>`;
@@ -338,6 +345,7 @@ DW.ready.then((me) => {
       case 'vertical': return caja(140, ico(46, 8, 24) + txt(70, 88, 20, 'currentColor', 'middle'));
       case 'icono': return caja(100, ico(26, 26, 24));
       case 'letras': return caja(220, txt(110, 62, 38, 'currentColor', 'middle'));
+      case 'compartir': return caja(190, `<rect x="5" y="5" width="180" height="90" rx="8" fill="${color}" opacity=".18"/>` + ico(20, 28, 22) + txt(72, 60, 20, 'currentColor'));
       case 'oscuro': return caja(220, ico(20, 28, 22) + txt(72, 62, 30, '#ffffff'));
       default: return '';
     }
@@ -346,12 +354,15 @@ DW.ready.then((me) => {
     app: ['Logo de la app (cuadrado)', 'Sale en el menú de tu app y en el kit de marca. Una imagen cuadrada.'],
     horizontal: ['Horizontal', 'Ícono y nombre en una línea: encabezados, correos, facturas y documentos.'],
     vertical: ['Vertical', 'Ícono arriba y nombre abajo: portadas, carteles y publicaciones.'],
-    icono: ['Solo ícono', 'Solo el símbolo, sin letras: foto de perfil, favicon y sellos.'],
+    icono: ['Solo ícono', 'Solo el símbolo, sin letras: foto de perfil, pestaña del navegador y sellos.'],
     letras: ['Solo letras', 'Solo el nombre escrito, sin símbolo: pies de página y firmas.'],
     oscuro: ['Para fondo oscuro', 'La versión clara de tu logo, para usarla sobre fondos oscuros.'],
+    compartir: ['Imagen al compartir', 'La foto que sale al mandar tu sitio por WhatsApp o redes. Horizontal, ideal 1200×630.'],
   };
   async function identidad(el) {
-    const m = D.marca, O = D.opciones, nombre = D.negocio.nombre || me.business.name || '';
+    const m = D.marca, F = m.ficha || {}, O = D.opciones, nombre = D.negocio.nombre || me.business.name || '', dis = CAN ? '' : 'disabled';
+    const campo = (id, t, ph = '', extra = '', col = 'col-sm-6') => `<div class="${col}"><label class="form-label small mb-1" for="mc-${id}">${t}</label><input class="form-control" id="mc-${id}" data-fi="${id}" value="${esc(F[id] || '')}" placeholder="${ph}" ${extra} ${dis}></div>`;
+    const texto = (id, t, filas, ph) => `<label class="form-label small mb-1 mt-3" for="mc-${id}">${t}</label><textarea class="form-control" id="mc-${id}" data-fi="${id}" rows="${filas}" maxlength="4000" placeholder="${ph}" ${dis}>${esc(F[id] || '')}</textarea>`;
     const color = (O.temas.find((t) => t.id === me.settings.tema) || O.temas[0]).color;
     let R, appLogo = me.settings.logo || null;
     try { R = await api(`${B}/logos`); } catch (x) { el.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
@@ -372,14 +383,22 @@ DW.ready.then((me) => {
     };
     el.innerHTML = `<div class="row g-3"><div class="col-lg-7"><div class="dw-card">
         <h2 class="h6 mb-1">Tu marca</h2>
-        <p class="small text-body-secondary mb-3">${CAN ? 'Cuéntalo en pocas frases. Lo leen el chat y los asistentes de IA para hablar de tu negocio sin inventar, y sale en el kit de marca.' : 'Solo el propietario o un administrador pueden cambiarlo.'}</p>
+        <p class="small text-body-secondary mb-3">${CAN ? 'Todo lo de tu negocio se escribe aquí, una sola vez. De aquí lo toman tu sitio web, Google, el chat y la IA.' : 'Solo el propietario o un administrador pueden cambiarlo.'}</p>
         <label class="form-label small mb-1" for="mcNom">Nombre de la marca</label>
-        <input class="form-control" id="mcNom" value="${esc(nombre)}" disabled><div class="form-text">Es el nombre de tu negocio; así lo escribe la IA.</div>
-        <label class="form-label small mb-1 mt-2" for="mcDesc">Descripción</label>
+        <input class="form-control" id="mcNom" data-fi="nombre" maxlength="120" value="${esc(nombre)}" ${dis}>
+        <label class="form-label small mb-1 mt-2" for="mcDesc">Qué hace el negocio <span class="text-body-secondary">(lo muestra Google)</span></label>
         <textarea class="form-control" id="mcDesc" rows="4" maxlength="600" placeholder="Ej.: Academia de idiomas con clases presenciales de inglés, francés y alemán para todas las edades." ${CAN ? '' : 'disabled'}>${esc(m.descripcion || '')}</textarea>
         <div class="form-text text-end"><span data-n>${(m.descripcion || '').length}</span>/600</div>
         <label class="form-label small mb-1 mt-2" for="mcLema">Lema <span class="text-body-secondary">(opcional)</span></label>
         <input class="form-control" id="mcLema" maxlength="80" placeholder="Una frase corta que resuma tu marca" value="${esc(m.lema || '')}" ${CAN ? '' : 'disabled'}>
+        ${texto('contenido', 'Contenido real', 5, 'Servicios, historia, cifras, equipo, horarios, precios…')}<div class="form-text">Con esto la IA escribe tu sitio web sin inventar nada.</div>
+        ${texto('referencias', 'Referencias o notas para la IA', 2, 'Sitios que te gustan, qué evitar')}
+        <h2 class="h6 mt-4 mb-1">Contacto</h2><p class="small text-body-secondary mb-2">Es público: sale en tu sitio web y en su política de privacidad.</p>
+        <div class="row g-2">${campo('correo', 'Correo', 'hola@tunegocio.com', 'type="email" maxlength="200"')}${campo('telefono', 'Teléfono', '', 'maxlength="200"')}${campo('whatsapp', 'WhatsApp', '57300…', 'inputmode="tel" maxlength="20"')}${campo('direccion', 'Dirección física', '', 'maxlength="200"')}</div>
+        <h2 class="h6 mt-4 mb-1">Google</h2>
+        <div class="row g-2"><div class="col-sm-6"><label class="form-label small mb-1" for="mc-tipo">Tipo de organización</label><select class="form-select" id="mc-tipo" data-fi="tipo" ${dis}>${Object.entries(O.tipos || {}).map(([k, t]) => `<option value="${k}"${k === (F.tipo || 'Organization') ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+          ${campo('google', 'Verificación de Google', 'código de Search Console', 'maxlength="200"')}</div>
+        <div class="form-check form-switch mt-3"><input class="form-check-input" type="checkbox" id="mc-indexar" ${F.indexar === false ? '' : 'checked'} ${dis}><label class="form-check-label" for="mc-indexar">Que Google y los buscadores muestren tu sitio web</label></div>
         ${CAN ? '<div class="d-flex align-items-center gap-2 mt-3"><button class="btn btn-primary" data-save><i class="bi bi-check-lg me-1"></i>Guardar</button><span class="small text-danger" data-err></span></div>' : ''}
       </div></div>
       <div class="col-lg-5"><div class="dw-card h-100"><div class="small text-body-secondary mb-2">Así la ve la IA</div>
@@ -393,7 +412,7 @@ DW.ready.then((me) => {
     d.addEventListener('input', vivo); l.addEventListener('input', vivo);
     $('[data-save]', el)?.addEventListener('click', async (e) => {
       const b = e.currentTarget; b.disabled = true; $('[data-err]', el).textContent = '';
-      try { await api(B, { method: 'PUT', body: { descripcion: d.value, lema: l.value } }); toast('Guardado'); await load(); } catch (x) { $('[data-err]', el).textContent = x.message; b.disabled = false; }
+      try { await api(B, { method: 'PUT', body: { descripcion: d.value, lema: l.value, ficha: { ...Object.fromEntries($$('[data-fi]', el).map((i) => [i.dataset.fi, i.value.trim()])), indexar: $('#mc-indexar', el).checked } } }); toast('Guardado'); await load(); } catch (x) { $('[data-err]', el).textContent = x.message; b.disabled = false; }
     });
     $$('[data-up]', el).forEach((i) => (i.onchange = async () => {
       const file = i.files[0]; if (!file) return;
@@ -404,7 +423,7 @@ DW.ready.then((me) => {
           try { me.settings = { ...me.settings, ...(await api('/api/settings/logo', { method: 'PUT', body: { dataUrl } })) }; enApp = true; } catch { /* dentro de Diwilo Admin no hay ajustes de app: solo queda la copia del módulo */ }
           await api(`${B}/logo`, { method: 'PUT', body: { dataUrl } });
           toast('Logo actualizado'); if (enApp) location.reload(); else identidad(el);
-        } else { await api(`${B}/logos/${i.dataset.up}`, { method: 'PUT', body: { dataUrl: await toDataUrl(file) } }); toast('Logo guardado'); identidad(el); }
+        } else { await api(`${B}/logos/${i.dataset.up}`, { method: 'PUT', body: { dataUrl: i.dataset.up === 'compartir' && file.type !== 'image/svg+xml' ? await paraCompartir(file) : await toDataUrl(file) } }); toast('Logo guardado'); identidad(el); }
       } catch (x) { toast(x.message, false); }
     }));
     $$('[data-del]', el).forEach((b) => (b.onclick = async () => {
@@ -437,7 +456,8 @@ DW.ready.then((me) => {
     const hay = (...tipos) => tipos.some((x) => logos.some((l) => l.tipo === x)), tarjeta = tarjetas.length > 0;
     const WEB = [['Logo', !!(g.negocio?.logo || hay('app', 'horizontal')), 'identidad', 'cabecera del sitio'], ['Qué hace el negocio', !!m.descripcion, 'identidad', 'lo que muestra Google'],
       ['Lema', !!m.lema, 'identidad', 'frase de la portada'], ['Ícono', !!(g.negocio?.logo || hay('icono', 'app')), 'identidad', 'pestaña del navegador'],
-      ['Colores y letras propios', !!m.web, 'marca', 'colores y letra de la web'], ['Tarjeta con tu contacto', tarjeta, 'tarjetas', 'teléfono, WhatsApp y correo del sitio']];
+      ['Colores y letras propios', !!m.web, 'marca', 'colores y letra de la web'], ['Contacto', !!(m.ficha?.correo || m.ficha?.whatsapp || m.ficha?.telefono), 'identidad', 'teléfono, WhatsApp y correo del sitio'],
+      ['Contenido real', !!m.ficha?.contenido, 'identidad', 'con esto la IA escribe las páginas'], ['Imagen al compartir', hay('compartir'), 'identidad', 'lo que sale al mandar tu sitio por WhatsApp']];
     const PUB = [['Logo vertical o solo ícono', hay('vertical', 'icono'), 'identidad', 'perfil de redes y publicaciones'], ['Logo para fondo oscuro', hay('oscuro'), 'identidad', 'piezas sobre fondo oscuro'],
       ['Logo horizontal', hay('horizontal', 'letras'), 'identidad', 'correos, facturas y anuncios'], ['Lema', !!m.lema, 'identidad', 'remate de los anuncios'],
       ['Tono de voz con notas', !!(m.tono && m.tono_notas), 'marca', 'cómo escriben la IA y los mensajes'], ['Tarjeta de presentación', tarjeta, 'tarjetas', 'el QR que reparte tu equipo']];

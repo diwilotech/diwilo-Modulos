@@ -1,5 +1,30 @@
 // Pruebas del módulo Sitios web: sitio con diseño del catálogo, páginas por secciones, HTML seguro, vista previa, publicación con versiones,
 // aislamiento entre negocios, permisos, módulo inactivo = 403 y herramientas de IA (MCP).
+import { DatabaseSync } from 'node:sqlite';
+import { readdirSync } from 'node:fs';
+
+// Lo que solo hace Diwilo (dominio y dirección) y los dominios propios no pasan por la app: aquí se llaman las mismas funciones del módulo sobre la BD local
+const SRC = `file://${process.env.DIWILO_MODULOS}/src`;
+function baseLocal() {
+  const dir = '.wrangler/state/v3/d1/miniflare-D1DatabaseObject';
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.sqlite') && !x.startsWith('metadata'))) {
+    const db = new DatabaseSync(`${dir}/${f}`);
+    try { db.prepare('SELECT 1 FROM sw_sitios LIMIT 1').get(); } catch { db.close(); continue; }
+    db.exec('PRAGMA busy_timeout = 5000');
+    const st = (sql, a = []) => ({ bind: (...b) => st(sql, b), first: async () => db.prepare(sql).get(...a) ?? null, all: async () => ({ results: db.prepare(sql).all(...a) }), run: async () => { const r = db.prepare(sql).run(...a); return { meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } }; } });
+    return { prepare: (sql) => st(sql), batch: async (l) => { const o = []; for (const x of l) o.push(await x.run()); return o; } };
+  }
+  throw new Error('No encontré la base local de Diwilo Modulos');
+}
+async function diwiloDe(neg, ruta, method, body) {
+  const { Router } = await import(`${SRC}/router.js`), { routes } = await import(`${SRC}/modulos/sitios/api.js`), r = new Router(); routes(r);
+  const url = new URL(`http://x${ruta}`), m = r.match(method, url.pathname);
+  try {
+    const res = await m.route.handler({ req: new Request(url, { method, body: body && JSON.stringify(body) }), env: { DB: baseLocal() }, url, params: m.params, businessId: `cdacademia:${neg.id}`, role: 'owner', session: { user_id: 'diwilo:prueba' }, waitUntil: () => {} });
+    return { status: res.status, data: await res.json() };
+  } catch (e) { return { status: e.status || 500, data: { error: e.message } }; }
+}
+
 export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   const A = await newBusiness('Sitios A', { login: true });
   const B = await newBusiness('Sitios B', { login: true });
@@ -23,7 +48,6 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   check('Sitios: la dirección es única en la app', (await A.app(S, { method: 'POST', body: { name: 'Otro', slug: 'club-demo' } })).status === 409);
   const seg = await A.app(S, { method: 'POST', body: { name: 'Segundo sitio', slug: 'segundo-sitio' } });
   check('Sitios: cada negocio tiene un solo sitio web', seg.status === 409 && /uno solo/.test(seg.data.error || ''), JSON.stringify(seg.data));
-  check('Sitios: solo el panel de Diwilo ve los sitios de todos los negocios', (await A.app(`${P}/todos`)).status === 403);
   // Marca es la fuente única: el sitio nuevo toma color, letra, logo y tono de Marca al leerlo
   check('Sitios: el sitio nuevo usa la marca (color y letra de Marca)', det.diseno.usa_marca === true && det.marca?.fuente === 'Inter' && det.diseno.colores.p === det.marca.p && det.diseno.fuentes.h === 'Inter', JSON.stringify({ d: det.diseno, m: det.marca }).slice(0, 300));
   check('Sitios: cambiar Marca cambia el sitio', (await A.app('/api/marca', { method: 'PUT', body: { color: 'verde', tipografia: 'lora', tono: 'formal' } })).status === 200);
@@ -96,7 +120,7 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   const pub2 = await A.app(`${S}/${id}/publicar`, { method: 'POST', body: {} });
   const dt = (await A.app(`${S}/${id}/detalle`)).data;
   check('Sitios: cada publicación suma una versión', pub2.data.version === 2 && dt.versiones.length === 2 && dt.status === 'publicado');
-  check('Sitios: un sitio publicado no cambia de dirección', (await A.app(`${S}/${id}`, { method: 'PATCH', body: { slug: 'otra-direccion' } })).status === 409);
+  check('Sitios: un sitio publicado no cambia de dirección', (await A.app(`${S}/${id}`, { method: 'PATCH', body: { slug: 'otra-direccion' } })).status === 403 && (await diwiloDe(A, `${S}/${id}`, 'PATCH', { slug: 'otra-direccion' })).status === 409);
   const sm = (await A.app(`${P}/summary`)).data;
   check('Sitios: el indicador del Inicio cuenta publicados', sm.publicados === 1 && /publicado/.test(sm.valor) && sm.icono === 'bi-window-stack');
 
@@ -240,14 +264,37 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   check('Marketing: otro negocio no ve los suscriptores', (await B.app('/api/marketing/suscripciones')).data.rows?.length === 0);
 
   // Dominio propio (sin token de Cloudflare queda guardado como pendiente)
-  check('Sitios: un dominio mal escrito se rechaza', (await A.app(`${S}/${id}/dominio`, { method: 'PUT', body: { dominio: 'no es dominio' } })).status === 400);
-  const dm = await A.app(`${S}/${id}/dominio`, { method: 'PUT', body: { dominio: 'https://www.ClubDemo.org/' } });
+  check('Sitios: la app no cambia el dominio, lo maneja Diwilo (403)', (await A.app(`${S}/${id}/dominio`, { method: 'PUT', body: { dominio: 'x.org' } })).status === 403 && (await staff.app(`${S}/${id}/dominio`, { method: 'PUT', body: { dominio: 'x.org' } })).status === 403);
+  check('Sitios: un dominio mal escrito se rechaza', (await diwiloDe(A, `${S}/${id}/dominio`, 'PUT', { dominio: 'no es dominio' })).status === 400);
+  const dm = await diwiloDe(A, `${S}/${id}/dominio`, 'PUT', { dominio: 'https://www.ClubDemo.org/' });
   check('Sitios: guarda el dominio (pendiente sin Cloudflare)', dm.status === 200 && dm.data.dominio === 'www.clubdemo.org' && dm.data.estado === 'pendiente' && dm.data.cloudflare === false, JSON.stringify(dm.data));
   const otroB = (await B.app(S, { method: 'POST', body: { name: 'Sitio B' } })).data.id;
-  check('Sitios: el mismo dominio (con o sin www) no se repite en otro sitio', (await B.app(`${S}/${otroB}/dominio`, { method: 'PUT', body: { dominio: 'clubdemo.org' } })).status === 409);
-  check('Sitios: el personal no cambia el dominio (403)', (await staff.app(`${S}/${id}/dominio`, { method: 'PUT', body: { dominio: 'x.org' } })).status === 403);
+  check('Sitios: el mismo dominio (con o sin www) no se repite en otro sitio', (await diwiloDe(B, `${S}/${otroB}/dominio`, 'PUT', { dominio: 'clubdemo.org' })).status === 409);
+  {
+  // Los datos del negocio viven en Marca y el sitio los toma al leerse
+  const fi = await A.app('/api/marca', { method: 'PUT', body: { descripcion: 'Club de servicio en Medellín', ficha: { contenido: 'Desde 1990 entregamos becas.', correo: 'hola@clubdemo.org', telefono: '604 123', tipo: 'NGO', google: 'abcDEF1234567' } } });
+  const kf = (await A.app(`${S}/${id}`)).data.config;
+  check('Marca: los datos del negocio llegan al sitio', fi.status === 200 && kf.contacto?.correo === 'hola@clubdemo.org' && kf.brief?.contenido === 'Desde 1990 entregamos becas.' && kf.seo?.tipo === 'NGO' && kf.seo?.google === 'abcDEF1234567', JSON.stringify([fi.data.error, kf.contacto, kf.seo]));
+  check('Marca: un correo mal escrito se rechaza', (await A.app('/api/marca', { method: 'PUT', body: { ficha: { correo: 'no-es-correo' } } })).status === 400);
+  // Listo para agentes de IA (isitagentready.com), por dominio propio
+  const { servirDominio } = await import(`${SRC}/modulos/sitios/api.js`), env = { DB: baseLocal() }, H = 'www.clubdemo.org', R = `https://${H}/`;
+  await A.app(`${S}/${id}/publicar`, { method: 'POST', body: {} });
+  const G = (ruta, o = {}) => servirDominio(env, H, ruta, o), J = async (ruta, o) => JSON.parse((await G(ruta, o)).body);
+  const rb = (await G('robots.txt')).body, hm = await G(''), md = await G('', { accept: 'text/markdown, text/html;q=0.8' }), m2 = await G('index.md'), ll = (await G('llms.txt')).body;
+  check('Agentes: robots.txt con bots de IA, Content-Signal y sitemap', /Content-Signal: search=yes, ai-input=yes/.test(rb) && /User-agent: Claude-SearchBot/.test(rb) && rb.includes(`Sitemap: ${R}sitemap.xml`), rb);
+  check('Agentes: la página lleva cabecera Link y en Markdown trae el contenido', /rel="api-catalog"/.test(hm.headers.link) && hm.headers.vary === 'Accept' && /text\/html/.test(hm.headers['content-type']) && /text\/markdown/.test(md.headers['content-type']) && md.headers['x-markdown-tokens'] && /\n# /.test(md.body) && !/<[a-z]/i.test(md.body) && m2.body === md.body, md.body.slice(0, 500));
+  check('Agentes: una página que no existe sigue dando 404', (await G('no-existe.md')).status === 404 && (await G('.well-known/otra')).status === 404);
+  check('Agentes: llms.txt con páginas, blog y contacto', ll.startsWith('# ') && ll.includes(`${R}index.md`) && ll.includes('hola@clubdemo.org'), ll);
+  const bu = await G('.well-known/search', { query: 'q=club' });
+  check('Agentes: el buscador del sitio responde en Markdown', bu.status === 200 && bu.body.startsWith('# Search results') && bu.body.includes(`](${R}`) && bu.headers['accept-query'] && (await G('.well-known/search')).status === 400, bu.body);
+  const sk = await J('.well-known/agent-skills/index.json'), sm = (await G('.well-known/agent-skills/consultar-sitio/SKILL.md')).body, { createHash } = await import('node:crypto');
+  check('Agentes: la habilidad coincide con su huella', sk.skills[0].digest === `sha256:${createHash('sha256').update(sm).digest('hex')}`);
+  check('Agentes: catálogos y auth.md', (await J('.well-known/api-catalog')).linkset.length === 1 && (await J('.well-known/ai-catalog.json')).entries.length === 3 && (await J('.well-known/mcp/server-card.json')).transport.endpoint === `${R}mcp` && /^# auth\.md/.test((await G('auth.md')).body));
+  const rpc = (method, params, x = 1) => G('mcp', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: x, method, params }) }), T = async (name, args) => JSON.parse((await rpc('tools/call', { name, arguments: args })).body).result;
+  check('Agentes: MCP de solo lectura', JSON.parse((await rpc('initialize', {})).body).result.serverInfo.name && JSON.parse((await rpc('tools/list')).body).result.tools.length === 3 && /hola@clubdemo\.org/.test((await T('contacto', {})).content[0].text) && /^# /.test((await T('leer_pagina', { pagina: 'inicio' })).content[0].text) && (await T('leer_pagina', { pagina: 'nada' })).isError && (await G('mcp')).status === 405 && (await G('mcp', { method: 'POST', body: '{"jsonrpc":"2.0","method":"notifications/initialized"}' })).status === 202);
+  }
   check('Sitios: la gestión de DNS es solo de Diwilo', (await A.app(`${P}/cloudflare/zonas`)).status === 403);
-  check('Sitios: quitar el dominio', (await A.app(`${S}/${id}/dominio`, { method: 'DELETE' })).status === 200 && (await A.app(`${S}/${id}/dominio`)).data.estado === 'sin_dominio');
+  check('Sitios: quitar el dominio', (await diwiloDe(A, `${S}/${id}/dominio`, 'DELETE')).status === 200 && (await A.app(`${S}/${id}/dominio`)).data.estado === 'sin_dominio');
 
   {
   // Estadísticas, medidor y pie común (1.11)
@@ -268,8 +315,8 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   {
     const F2 = await import(new URL(`file://${process.env.DIWILO_MODULOS}/src/modulos/sitios/firma.js`)), g = F2.conFirma('<body><footer><small><a href="/mi-politica">x</a></small></footer></body>', 'Z'), g2 = F2.conFirma('<body><footer></footer></body>', 'Z', {}, { base: '../', ext: '.html' });
     check('Sitios 1.12: el pie trae privacidad y términos siempre, y respeta el enlace que el sitio ya tenía', g.includes('href="/mi-politica"') && g.includes('href="__BASE__terminos"') && g2.includes('href="../privacidad.html"') && !/derechos/.test(g), g);
-    const L2 = await import(new URL(`file://${process.env.DIWILO_MODULOS}/src/modulos/sitios/legal.js`)), lg = L2.legalesDe({ name: 'Z', config: { contacto: { correo: 'personal@x.co' } }, contacto_sitio: { telefono: '123' } }).privacidad.texto;
-    check('Sitios 1.12: la política solo muestra el contacto del sitio, no el de la tarjeta', lg.includes('123') && !lg.includes('personal@x.co'), lg);
+    const L2 = await import(new URL(`file://${process.env.DIWILO_MODULOS}/src/modulos/sitios/legal.js`)), lg = L2.legalesDe({ name: 'Z', config: { contacto: { telefono: '123' } } }).privacidad.texto;
+    check('Sitios 1.12: la política muestra el contacto de Marca', lg.includes('123'), lg);
   }
 
   {

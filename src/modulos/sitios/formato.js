@@ -27,4 +27,3 @@ export const FORMATO = {
 
 // Cómo le habla el sitio a la persona (lo lee la IA al escribir los textos)
 export const TONOS = [['cercano', 'Cercano y amable'], ['calido', 'Cálido y humano'], ['formal', 'Formal e institucional'], ['directo', 'Directo y breve'], ['inspirador', 'Inspirador'], ['tecnico', 'Técnico y preciso'], ['juvenil', 'Joven y relajado']];
-export const TRATOS = [['tu', 'Tú'], ['usted', 'Usted']];

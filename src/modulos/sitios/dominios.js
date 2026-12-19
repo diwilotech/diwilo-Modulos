@@ -5,6 +5,7 @@
 //   · El dominio es de otra persona (otro registrador u otra cuenta): «Cloudflare for SaaS». Se crea el custom hostname en la zona de Diwilo
 //     (CF_ZONA_SAAS) y una ruta del Worker; la persona solo pone un CNAME hacia SITIOS_CNAME (sitios.diwilo.com) en su DNS.
 // El Worker «diwilo» recibe la visita, ve el Host y pide el sitio a Diwilo Modulos (RPC sitioDominio).
+// Cambiarlo es solo de Diwilo: panel → Negocios → ficha del negocio → Sitio web.
 //   GET    /api/sitios/sitios/:id/dominio            estado (y los registros DNS que faltan)
 //   PUT    /api/sitios/sitios/:id/dominio            { dominio, www? } conecta
 //   DELETE /api/sitios/sitios/:id/dominio            desconecta (no borra el sitio)
@@ -13,6 +14,7 @@
 import { json, readJson, HttpError } from '../../lib/http.js';
 import { one, now } from '../../lib/crud.js';
 import { audit } from '../../lib/audit.js';
+import { esDiwilo } from '../../lib/contexto.js';
 
 const MOD = 'sitios', B = '/api/sitios', DIWILO = 'diwilo:diwilo';
 const API = 'https://api.cloudflare.com/client/v4';
@@ -181,10 +183,11 @@ export async function dnsCrear(c, zona, b) { soloDiwilo(c); const r = await cf(c
 export async function dnsEditar(c, zona, rec, b) { soloDiwilo(c); const r = await cf(c.env, 'PATCH', `/zones/${zonaOk(zona)}/dns_records/${recOk(rec)}`, registroOk(b)); await audit(c, `Editó el registro DNS ${r.type} ${r.name}`, { modulo: MOD }); return verRegistro(r); }
 export async function dnsBorrar(c, zona, rec) { soloDiwilo(c); await cf(c.env, 'DELETE', `/zones/${zonaOk(zona)}/dns_records/${recOk(rec)}`); await audit(c, `Borró un registro DNS de la zona ${zona}`, { modulo: MOD }); return { ok: true }; }
 
+const deDiwilo = (c) => { if (!esDiwilo(c)) throw new HttpError(403, 'El dominio lo maneja Diwilo (Negocios)'); };
 export function rutasDominios(r) {
   r.get(`${B}/sitios/:id/dominio`, `tenant:${MOD}`, async (c) => json(await estadoDominio(c, c.params.id)));
-  r.put(`${B}/sitios/:id/dominio`, `manager:${MOD}`, async (c) => json(await conectarDominio(c, c.params.id, await readJson(c.req))));
-  r.delete(`${B}/sitios/:id/dominio`, `manager:${MOD}`, async (c) => json(await quitarDominio(c, c.params.id)));
+  r.put(`${B}/sitios/:id/dominio`, `manager:${MOD}`, async (c) => { deDiwilo(c); return json(await conectarDominio(c, c.params.id, await readJson(c.req))); });
+  r.delete(`${B}/sitios/:id/dominio`, `manager:${MOD}`, async (c) => { deDiwilo(c); return json(await quitarDominio(c, c.params.id)); });
   r.get(`${B}/cloudflare`, `manager:${MOD}`, async (c) => json(await estadoCloudflare(c)));
   r.post(`${B}/cloudflare/preparar`, `manager:${MOD}`, async (c) => json(await prepararSaas(c)));
   r.get(`${B}/cloudflare/zonas`, `manager:${MOD}`, async (c) => json({ rows: await zonas(c) }));

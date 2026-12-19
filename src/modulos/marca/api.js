@@ -1,6 +1,6 @@
 // Marca e IA (módulo compartido): la marca del negocio y las plantillas de su IA. Ver: todo el equipo; cambiar: propietario y administrador.
 //   GET   /api/marca                      marca + opciones (temas, tipografías, tonos) + plantillas + plantillas de ejemplo
-//   PUT   /api/marca                      { color, fondo, tipografia, tono, tono_notas, descripcion, lema, web } (solo lo que llega; web = paleta y letras del sitio)
+//   PUT   /api/marca                      { color, fondo, tipografia, tono, tono_notas, descripcion, lema, web, ficha } (solo lo que llega; web = paleta y letras; ficha = nombre, contenido real, contacto y Google)
 //   GET   /api/marca/colores              solo los colores propios (principal, acento, fondo, texto): con ellos se pinta la app (/m/apariencia.js)
 //   CRUD  /api/marca/plantillas           plantillas de la IA: canal 'chat' (asistente de la app) o 'mcp' (asistente externo)
 //   GET   /api/marca/ia/contexto?canal=   el texto que recibe la IA: tono + plantillas activas del canal (chat | mcp | agente)
@@ -13,7 +13,7 @@ import { json, readJson, HttpError } from '../../lib/http.js';
 import { crud, all, one, now } from '../../lib/crud.js';
 import { audit } from '../../lib/audit.js';
 import { CATALOGO } from '../sitios/catalogo.js';
-import { TEMAS, FUENTES, TONOS, LOGOS as TIPOS_LOGO, STARTERS, CANALES, COLORES, FONDOS, brandOf, tonoPrompt, kitOf, paleta, temaDe, fuenteDe } from '../../lib/marca.js';
+import { TEMAS, FUENTES, TONOS, LOGOS as TIPOS_LOGO, TIPOS_ORG, FICHA, CONTACTO, STARTERS, CANALES, COLORES, FONDOS, brandOf, tonoPrompt, kitOf, paleta, temaDe, fuenteDe } from '../../lib/marca.js';
 
 const MOD = 'marca', B = '/api/marca';
 const MAX_POR_CANAL = 20;
@@ -68,6 +68,30 @@ const OPC_WEB = {
 
 const coloresDe = (w) => (w?.p ? Object.fromEntries(['p', 's', 'bg', 'ink', 'sf', 'mu'].filter((k) => w[k]).map((k) => [k, w[k]])) : null);
 
+// Ficha del negocio: cambia solo los campos que llegan ('' = quitar). Con soloVacios no pisa lo que ya está escrito (crear o restaurar un sitio).
+function limpiarFicha(x) {
+  if (!x || typeof x !== 'object') throw new HttpError(400, 'ficha debe ser un objeto');
+  const o = {};
+  for (const [k, max] of Object.entries(FICHA)) if (x[k] !== undefined) o[k] = String(x[k] ?? '').trim().slice(0, max);
+  if (o.whatsapp) o.whatsapp = o.whatsapp.replace(/\D/g, '').slice(0, 15);
+  if (o.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.correo)) throw new HttpError(400, 'Ese correo no es válido');
+  if (o.tipo && !TIPOS_ORG[o.tipo]) throw new HttpError(400, `Tipo no válido: ${Object.keys(TIPOS_ORG).join(', ')}`);
+  if (o.google) { o.google = /content="([^"]+)"/.exec(o.google)?.[1] || o.google; if (!/^[A-Za-z0-9_-]{10,80}$/.test(o.google)) throw new HttpError(400, 'La verificación de Google es el código de Search Console (letras y números)'); }
+  if (x.indexar !== undefined) o.indexar = x.indexar !== false;
+  return o;
+}
+export async function guardarFicha(c, cambios, { soloVacios = false } = {}) {
+  const nuevos = limpiarFicha(cambios), ficha = { ...(await brandOf(c.env, c.businessId)).ficha };
+  for (const [k, v] of Object.entries(nuevos)) {
+    if (soloVacios && ficha[k]) continue;
+    if (v === '' || (k === 'indexar' && v)) delete ficha[k]; else ficha[k] = v;
+  }
+  const t = now();
+  await c.env.DB.prepare(`INSERT INTO mc_marca (business_id, ficha, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(business_id) DO UPDATE SET ficha = excluded.ficha, updated_by = excluded.updated_by, updated_at = excluded.updated_at`).bind(c.businessId, JSON.stringify(ficha), c.session?.email || null, t, t).run();
+  await audit(c, 'Cambió los datos del negocio en Marca', { modulo: MOD, detalle: { campos: Object.keys(nuevos) } });
+}
+
 export async function saveMarca(c, b) {
   const cur = await brandOf(c.env, c.businessId);
   const next = { color: cur.color, fondo: cur.fondo, tipografia: cur.tipografia, tono: cur.tono, tono_notas: cur.tono_notas, descripcion: cur.descripcion, lema: cur.lema };
@@ -79,6 +103,7 @@ export async function saveMarca(c, b) {
   if (b.descripcion !== undefined) next.descripcion = String(b.descripcion || '').trim().slice(0, 600);
   if (b.lema !== undefined) next.lema = String(b.lema || '').trim().slice(0, 80);
   const web = b.web === undefined ? undefined : limpiarWeb(b.web);
+  if (b.ficha !== undefined) await guardarFicha(c, b.ficha);
   const t = now();
   await c.env.DB.prepare(`INSERT INTO mc_marca (business_id, color, fondo, tipografia, tono, tono_notas, descripcion, lema, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(business_id) DO UPDATE SET color = excluded.color, fondo = excluded.fondo, tipografia = excluded.tipografia, tono = excluded.tono, tono_notas = excluded.tono_notas, descripcion = excluded.descripcion, lema = excluded.lema, updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
@@ -102,7 +127,7 @@ export async function contexto(c, canal) {
 export const guia = async (c) => {
   const b = await brandOf(c.env, c.businessId);
   return {
-    negocio: c.ctx?.business?.name || null, descripcion: b.descripcion || null, lema: b.lema || null, color: b.web?.p ? `principal ${b.web.p}${b.web.s ? `, acento ${b.web.s}` : ''}${b.web.bg ? `, fondo ${b.web.bg}` : ''}${b.web.ink ? `, texto ${b.web.ink}` : ''}` : temaDe(b).nombre, tipografia: fuenteDe(b).nombre, letra_titulos: b.web?.h || fuenteDe(b).nombre,
+    negocio: b.ficha.nombre || c.ctx?.business?.name || null, contenido: b.ficha.contenido || null, contacto: Object.fromEntries(CONTACTO.filter((k) => b.ficha[k]).map((k) => [k, b.ficha[k]])), descripcion: b.descripcion || null, lema: b.lema || null, color: b.web?.p ? `principal ${b.web.p}${b.web.s ? `, acento ${b.web.s}` : ''}${b.web.bg ? `, fondo ${b.web.bg}` : ''}${b.web.ink ? `, texto ${b.web.ink}` : ''}` : temaDe(b).nombre, tipografia: fuenteDe(b).nombre, letra_titulos: b.web?.h || fuenteDe(b).nombre,
     tono: { id: b.tono, nombre: TONOS[b.tono].nombre, regla: TONOS[b.tono].regla, notas: b.tono_notas || null },
     plantillas: await all(c.env, "SELECT nombre, instrucciones FROM mc_plantillas WHERE business_id = ? AND canal = 'mcp' AND activa = 1 ORDER BY created_at", c.businessId),
     instruccion: 'Sigue este tono en todo texto que escribas para los clientes del negocio y aplica las plantillas activas.',
@@ -117,13 +142,13 @@ export function routes(r) {
     const marca = await brandOf(c.env, c.businessId);
     return json({
       marca: { ...marca, tema_nombre: TEMAS[marca.tema_app].nombre, paleta: paleta(temaDe(marca).ui), fuente: fuenteDe(marca) },
-      negocio: { nombre: c.ctx?.business?.name || null, logo: c.ctx?.business?.logo || null },
+      negocio: { nombre: marca.ficha.nombre || c.ctx?.business?.name || null, logo: c.ctx?.business?.logo || null },
       opciones: {
         temas: Object.entries(TEMAS).filter(([, t]) => !t.apps || t.apps.includes(c.ctx?.app)).map(([id, t]) => ({ id, nombre: t.nombre, color: t.ui, card: t.card[0], paleta: paleta(t.ui) })),
         fuentes: Object.entries(FUENTES).map(([id, f]) => ({ id, nombre: f.nombre, familia: f.familia, google: f.google })),
         fondos: Object.entries(FONDOS).map(([id, nombre]) => ({ id, nombre })),
         tonos: Object.entries(TONOS).map(([id, t]) => ({ id, nombre: t.nombre, ejemplo: t.ejemplo })),
-        web: OPC_WEB,
+        web: OPC_WEB, tipos: TIPOS_ORG,
       },
       plantillas: await api.list(c, 'plantillas'), starters: STARTERS, limite: MAX_POR_CANAL,
     });

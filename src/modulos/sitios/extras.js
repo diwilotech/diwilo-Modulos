@@ -166,13 +166,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')document.que
 export const hayAvisos = (config = {}) => { const a = config.avisos || {}; return !!(a.barra?.activo || a.emergente?.activo || a.whatsapp?.activo || a.chat?.activo || a.flotantes?.activo || a.idiomas_boton?.activo || a.cookies?.activo !== false); };
 
 // ───────── SEO ─────────
-const TIPOS_SCHEMA = ['Organization', 'LocalBusiness', 'NGO', 'EducationalOrganization', 'ProfessionalService', 'Restaurant', 'Store', 'MedicalBusiness', 'SportsClub', 'LodgingBusiness'];
-export function seoOk(x) {
-  if (!x || typeof x !== 'object') return undefined;
-  return { indexar: x.indexar !== false, imagen: img(x.imagen) ? T(x.imagen, 500) : '', favicon: img(x.favicon) ? T(x.favicon, 500) : '', google: /^[A-Za-z0-9_-]{10,80}$/.test(x.google || '') ? x.google : '',
-    tipo: TIPOS_SCHEMA.includes(x.tipo) ? x.tipo : 'Organization' };
-}
-export { TIPOS_SCHEMA };
+// config.seo lo pone Marca al leer el sitio (sitios/marca.js): { indexar, tipo, google, imagen, favicon }
 const abs = (dom, u) => (!u ? '' : /^https:\/\//.test(u) ? u : dom ? `${dom}/${String(u).replace(/^(\.\.\/|\.\/|\/)+/, '')}` : u);
 // Etiquetas del <head> de una página del catálogo: canónica, redes (Open Graph), ícono, verificación de Google, robots, idiomas y datos estructurados
 export function seoHead(sitio, pagina, { idioma, titulo, desc, archivo }) {
@@ -233,11 +227,7 @@ export function revisarSeo(s, entradas = []) {
   return { puntaje: Math.max(0, 100 - errores * 10 - avisos * 3), errores, avisos, problemas: p };
 }
 
-// robots.txt y sitemap.xml del sitio publicado (vivos: incluyen el blog)
-export function robotsTxt(config, dom) {
-  if (config.seo?.indexar === false) return 'User-agent: *\nDisallow: /\n';
-  return `User-agent: *\nAllow: /\n${dom ? `Sitemap: ${dom}/sitemap.xml\n` : ''}`;
-}
+// sitemap.xml del sitio publicado (vivo: incluye el blog). robots.txt está en agentes.js
 export function sitemapXml(dom, archivos, entradas, { blog = false, base = '/' } = {}) {
   const pre = dom || base.replace(/\/$/, '');
   const u = (loc, ms, pr) => `  <url>\n    <loc>${esc(`${pre}/${loc}`)}</loc>${ms ? `\n    <lastmod>${new Date(ms).toISOString().slice(0, 10)}</lastmod>` : ''}\n    <priority>${pr}</priority>\n  </url>`;

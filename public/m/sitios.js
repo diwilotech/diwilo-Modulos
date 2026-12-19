@@ -1,5 +1,6 @@
-// Página del módulo Sitios web (Bootstrap simple). Aquí la persona RECOGE todo lo del sitio: datos y contenido real, logo y fotos,
-// estilo, páginas, tono y secciones (los colores, las letras, el logo y el tono salen de Marca). La IA (Claude o el asistente de Diwilo, herramientas sitios.*) lee ese brief y escribe las páginas,
+// Página del módulo Sitios web (Bootstrap simple). Aquí va SOLO lo del sitio: páginas, portada, estilo, avisos, textos legales, fotos y publicar.
+// Lo del negocio (nombre, qué hace, contenido real, contacto, Google, logo, colores, letras y tono) vive en Marca; la dirección y el dominio, en Diwilo → Negocios.
+// La IA (Claude o el asistente de Diwilo, herramientas sitios.*) lee ese brief y escribe las páginas,
 // así no gasta tokens preguntando ni diseñando desde cero. Después aquí se ve, se corrige un texto con un clic, se miden visitas y se publica.
 DW.ready.then((me) => {
   if (!me.pageAllowed) return;
@@ -53,8 +54,10 @@ DW.ready.then((me) => {
     if (suyo && (DIWILO || rows.length === 1)) return editor(suyo.id, pestanaInicial());
     if (!rows.length && !DIWILO) {
       root.innerHTML = `${avisoOtro()}<div class="text-center text-body-secondary py-5"><i class="bi bi-window-stack display-5"></i><h2 class="h5 mt-3">Crea el sitio web ${OTRO ? 'de este negocio' : 'de tu negocio'}</h2>
-        <p class="mb-3">Llenas los datos y el contenido real, subes las fotos y la IA arma las páginas. El logo, los colores, la letra y el tono salen de <b>Marca</b>.<br>Cada negocio tiene un sitio, con su blog.</p>
-        ${RO ? '' : `<div class="d-flex flex-wrap gap-2 justify-content-center"><button class="btn btn-primary" data-nuevo><i class="bi bi-plus-lg"></i> Crear el sitio web</button>${restaurarInput()}</div>`}</div>`;
+        <p class="mb-3">El nombre, lo que hace el negocio, el contacto, el logo, los colores y el tono salen de <b>Marca</b>: llénala primero.<br>Aquí escoges las páginas y el estilo, y la IA lo arma.</p>
+        ${RO ? '' : `<div class="d-flex flex-wrap gap-2 justify-content-center"><button class="btn btn-primary" data-nuevo><i class="bi bi-plus-lg"></i> Crear el sitio web</button>${irMarca('Ir a Marca')}${restaurarInput()}</div>`}</div>`;
+      const nb = $('[data-nuevo]', root);
+      if (nb) nb.onclick = async () => { nb.disabled = true; try { const r = await api(`${B}/sitios`, { method: 'POST', body: { name: me.business.name || 'Sitio web' } }); editor(r.id, 'contenido'); } catch (x) { toast(x.message, false); nb.disabled = false; } };
       alRestaurar(root, null);
       return;
     }
@@ -63,7 +66,7 @@ DW.ready.then((me) => {
       <div class="small text-body-secondary">${esc(s.frase || '')}</div>
       <div class="d-flex align-items-center gap-1">${['p', 's', 'bg', 'ink'].map((k) => `<span class="d-inline-block rounded-circle border" style="width:16px;height:16px;background:${esc(c[k] || '#ccc')}"></span>`).join('')}
         <span class="small text-body-secondary ms-1">${esc(s.diseno?.fuentes?.h || '')}</span></div>
-      <div class="small text-body-secondary">${s.paginas} ${s.paginas === 1 ? 'página' : 'páginas'} · ${s.dominio ? `<i class="bi bi-globe2"></i> ${esc(s.dominio)}` : `/s/${esc(s.slug)}/`}${s.version ? ` · v${s.version}` : ''}${s.config?.blog?.activo ? ' · <i class="bi bi-journal-text"></i> blog' : ''}</div>
+      <div class="small text-body-secondary">${s.paginas} ${s.paginas === 1 ? 'página' : 'páginas'} · ${s.dominio ? `<i class="bi bi-globe2"></i> ${esc(s.dominio)}` : 'sin dominio propio'}${s.version ? ` · v${s.version}` : ''}${s.config?.blog?.activo ? ' · <i class="bi bi-journal-text"></i> blog' : ''}</div>
       <div class="mt-auto pt-2"><button class="btn btn-sm btn-outline-primary" data-abrir="${s.id}"><i class="bi bi-pencil"></i> Abrir</button></div>
     </div></div></div>`; }).join('')}</div>`;
   }
@@ -81,10 +84,10 @@ DW.ready.then((me) => {
   }
 
   // ───────── Editor ─────────
-  // En vivo y Ver y editar primero; luego «Contenido, estilo y SEO» (datos, páginas, portada y tono, estilo y Google en UNA pestaña con un solo Guardar),
+  // En vivo y Ver y editar primero; luego «Páginas y estilo» (páginas, portada y tono y estilo, con un solo Guardar),
   // avisos, tarjetas, medios, blog y publicar. Los colores y las letras salen de Marca → Colores y letras. Los idiomas van dentro de «Ver y editar».
-  const PESTANAS = [['vivo', 'bi-broadcast', 'En vivo'], ['ver', 'bi-eye', 'Ver y editar'], ['contenido', 'bi-ui-checks-grid', 'Contenido, estilo y SEO'], ['avisos', 'bi-megaphone', 'Avisos y formulario'], ['uso', 'bi-shield-check', 'Uso de imagen'],
-    ['tarjetas', 'bi-person-vcard', 'Tarjetas'], ['marca', 'bi-images', 'Medios'], ['blog', 'bi-journal-text', 'Blog'], ['publicar', 'bi-globe', 'Publicar y dominio']];
+  const PESTANAS = [['vivo', 'bi-broadcast', 'En vivo'], ['ver', 'bi-eye', 'Ver y editar'], ['contenido', 'bi-ui-checks-grid', 'Páginas y estilo'], ['avisos', 'bi-megaphone', 'Avisos y formulario'], ['uso', 'bi-shield-check', 'Uso de imagen'],
+    ['tarjetas', 'bi-person-vcard', 'Tarjetas'], ['marca', 'bi-images', 'Medios'], ['blog', 'bi-journal-text', 'Blog'], ['publicar', 'bi-globe', 'Publicar']];
   // Enlaces viejos (#datos, #seo, #voz…) llevan a la pestaña donde quedó esa parte
   const ANTES = { datos: 'contenido', paginas: 'contenido', seo: 'contenido', look: 'contenido', estilo: 'contenido', voz: 'contenido', idiomas: 'ver', visitas: 'vivo', dominio: 'publicar', negocios: 'vivo' };
   // Blog y Medios salen de aquí cuando tienen su propia entrada en el menú; Tarjetas, si el negocio usa Marketing
@@ -94,20 +97,20 @@ DW.ready.then((me) => {
   async function editor(id, pestana = 'contenido') {
     acciones.innerHTML = '';
     root.innerHTML = '<p class="text-body-secondary">Cargando…</p>';
-    let s = null, C;
-    try { C = await catalogo(); if (id) s = await api(`${B}/sitios/${id}`); } catch (x) { root.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
-    const nuevo = !s, items = nuevo ? [['contenido', 'Datos', 'bi-card-text']] : pestanas().map(([k, i, t]) => [k, t, i]);
+    let s, C;
+    try { [C, s] = await Promise.all([catalogo(), api(`${B}/sitios/${id}`)]); } catch (x) { root.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
+    const items = pestanas().map(([k, i, t]) => [k, t, i]);
     pestana = ANTES[pestana] || pestana;
-    if (!items.some(([k]) => k === pestana)) pestana = nuevo ? 'contenido' : 'vivo';
+    if (!items.some(([k]) => k === pestana)) pestana = 'vivo';
     root.innerHTML = `${avisoOtro()}<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-        ${varios || nuevo ? '<button class="btn btn-sm btn-outline-secondary" data-volver><i class="bi bi-arrow-left"></i> Volver</button>' : ''}
-        <h2 class="h5 mb-0 me-auto">${nuevo ? 'Nuevo sitio web' : `${esc(s.name)} ${chip(...(ESTADO[s.status] || ['free', s.status]))}`}</h2>
-        ${nuevo || RO ? '' : '<button class="btn btn-sm btn-primary" data-ia><i class="bi bi-stars"></i> Que la IA lo arme</button>'}
+        ${varios ? '<button class="btn btn-sm btn-outline-secondary" data-volver><i class="bi bi-arrow-left"></i> Volver</button>' : ''}
+        <h2 class="h5 mb-0 me-auto">${esc(s.name)} ${chip(...(ESTADO[s.status] || ['free', s.status]))}</h2>
+        ${RO ? '' : '<button class="btn btn-sm btn-primary" data-ia><i class="bi bi-stars"></i> Que la IA lo arme</button>'}
       </div>
       <div data-pills></div>
       <div data-panel></div>`;
     const panel = $('[data-panel]', root);
-    const ir = (k) => { if (!nuevo && MODO === 'sitios') history.replaceState(null, '', `#${k}`); PANELES[k](panel, s, C); };
+    const ir = (k) => { if (MODO === 'sitios') history.replaceState(null, '', `#${k}`); PANELES[k](panel, s, C); };
     segBtn($('[data-pills]', root), items, ir, pestana);
     root.onclick = (e) => {
       if (e.target.closest('[data-volver]')) return lista();
@@ -120,45 +123,16 @@ DW.ready.then((me) => {
       tarjetas: (el) => panelTarjetas(el),
       uso: (el) => panelUso(el, s, () => recargar('uso')),
       avisos: (el) => panelAvisos(el, s, () => recargar('avisos')),
-      contenido: (el) => (nuevo ? panelDatos(el, s, C, (nuevoId) => editor(nuevoId, 'contenido')) : panelContenido(el, s, C, () => recargar('contenido'))),
+      contenido: (el) => panelContenido(el, s, C, () => recargar('contenido')),
       marca: (el) => panelMedios(el, s, () => recargar('marca')),
       blog: (el) => panelBlog(el, s, () => recargar('blog')),
-      publicar: (el) => partes(el, (b) => panelPublicar(b, s, () => recargar('publicar')), (b) => panelDominio(b, s)),
+      publicar: (el) => panelPublicar(el, s, () => recargar('publicar')),
     };
     ir(pestana);
   }
 
-  // Una pestaña con varias partes: cada parte en su caja (guarda y escucha clics por su cuenta)
-  const partes = (el, ...fns) => { el.innerHTML = fns.map(() => '<div class="mb-4" data-parte></div>').join(''); $$('[data-parte]', el).forEach((box, i) => fns[i](box)); };
   const leer = (el) => Object.fromEntries($$('[name]', el).map((i) => [i.name, i.type === 'checkbox' ? i.checked : i.value.trim()]));
   const alGuardar = (el, fn) => { const b = $('[data-guardar]', el); if (b) b.onclick = async () => { b.disabled = true; try { await fn(); toast('Guardado'); } catch (x) { toast(x.message, false); } finally { b.disabled = false; } }; };
-
-  // Crear el sitio: solo lo mínimo (lo demás se completa en «Contenido, estilo y SEO»)
-  function panelDatos(el, s, C, listo) {
-    const b = s?.config?.brief || {}, k = s?.config?.contacto || {};
-    el.innerHTML = `<h3 class="h6"><i class="bi bi-card-text"></i> Datos</h3>${ia('Con esto la IA escribe los textos de cada página. El logo, los colores, las letras, el lema y la descripción del negocio salen de <b>Marca</b>; aquí va lo demás: servicios, historia, horarios y cómo contactarlos.')}
-      <div class="row g-3">
-        ${campo('Nombre del sitio *', `<input class="form-control" name="name" maxlength="120" value="${esc(s?.name || '')}" required>`)}
-        ${campo('Dirección', `<div class="input-group"><span class="input-group-text">/s/</span><input class="form-control" name="slug" maxlength="40" value="${esc(s?.slug || '')}" placeholder="sale del nombre"></div>`)}
-        ${campo('Contenido real', `<textarea class="form-control" name="contenido" rows="6" maxlength="4000" placeholder="Quiénes son, qué ofrecen, cifras, historia, equipo, precios…">${esc(b.contenido || '')}</textarea>`, 'col-12')}
-        ${campo('Sitios de referencia o notas', `<textarea class="form-control" name="referencias" rows="2" maxlength="4000" placeholder="Enlaces que le gustan, qué evitar">${esc(b.referencias || '')}</textarea>`, 'col-12')}
-        ${s?.marca?.contacto ? `<div class="col-md-9"><label class="form-label small fw-semibold mb-1">Contacto</label><div class="form-control-plaintext small py-1">${[k.telefono, k.whatsapp && `WhatsApp ${k.whatsapp}`, k.correo].filter(Boolean).map(esc).join(' · ') || '—'}
-          <span class="text-body-secondary">· de tu tarjeta de presentación${usa('marketing') ? ' (pestaña Tarjetas)' : ''}</span></div></div>`
-          : `${campo('Correo', `<input class="form-control" name="correo" type="email" value="${esc(k.correo || '')}">`, 'col-md-3')}
-        ${campo('Teléfono', `<input class="form-control" name="telefono" value="${esc(k.telefono || '')}">`, 'col-md-3')}
-        ${campo('WhatsApp', `<input class="form-control" name="whatsapp" value="${esc(k.whatsapp || '')}" placeholder="57300…">`, 'col-md-3')}`}
-        ${campo('Dirección física', `<input class="form-control" name="direccion" value="${esc(k.direccion || '')}">`, 'col-md-3')}
-      </div>${guardarBtn(s ? 'Guardar' : 'Crear y seguir')}`;
-    alGuardar(el, async () => {
-      const v = leer(el);
-      if (!v.name) throw new Error('Falta el nombre del sitio');
-      const config = { brief: { contenido: v.contenido, referencias: v.referencias }, contacto: s?.marca?.contacto ? { direccion: v.direccion } : { correo: v.correo, telefono: v.telefono, whatsapp: v.whatsapp, direccion: v.direccion } };
-      if (!s) { const r = await api(`${B}/sitios`, { method: 'POST', body: { name: v.name, slug: v.slug || undefined, config } }); return listo(r.id); }
-      await api(`${B}/sitios/${s.id}`, { method: 'PATCH', body: { name: v.name, ...(v.slug && v.slug !== s.slug ? { slug: v.slug } : {}) } });
-      await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: config });
-      listo();
-    });
-  }
 
   // 2. Logo y fotos (se reducen en el navegador para no pasar de ~400 KB)
   const nombreArchivo = (n) => n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\.[a-z0-9]+$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'imagen';
@@ -177,20 +151,19 @@ DW.ready.then((me) => {
   // Biblioteca de medios: fotos del sitio (img/…) y del blog, con su texto alternativo (se usa solo en el sitio) y dónde se usan
   async function panelMedios(el, s, listo) {
     let m; try { m = await api(`${B}/sitios/${s.id}/medios`); } catch (x) { el.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
-    const conMarca = !!s.diseno?.usa_marca, logo = conMarca ? '' : s.config?.logo || '', kb = (b) => `${Math.round((b || 0) / 1024)} KB`, usos = (u) => (u.length ? `<div class="text-body-secondary text-truncate" title="${esc(u.join(', '))}"><i class="bi bi-link-45deg"></i> ${esc(u.join(', '))}</div>` : '<div class="text-body-secondary">Sin usar</div>');
+    const kb = (b) => `${Math.round((b || 0) / 1024)} KB`, usos = (u) => (u.length ? `<div class="text-body-secondary text-truncate" title="${esc(u.join(', '))}"><i class="bi bi-link-45deg"></i> ${esc(u.join(', '))}</div>` : '<div class="text-body-secondary">Sin usar</div>');
     el.innerHTML = `${ia('Todas las fotos del sitio en un solo lugar. Escribe a cada una una descripción corta (texto alternativo): la leen los lectores de pantalla y Google, y el sitio la usa sola. Se reducen solas si pesan mucho. Para usar una foto copia su ruta y pégala donde la necesites (o pídeselo a la IA).')}
-      ${conMarca ? `<div class="alert alert-light border d-flex flex-wrap align-items-center gap-2 py-2"><i class="bi bi-patch-check"></i><span class="me-auto small">${s.marca?.logo ? 'El logo del sitio es el de <b>Marca</b> (el horizontal si lo subiste).' : 'El sitio usa el logo de <b>Marca</b>, pero aún no lo has subido.'}</span>${irMarca(s.marca?.logo ? 'Cambiar en Marca' : 'Subir en Marca')}</div>` : ''}
+      ${`<div class="alert alert-light border d-flex flex-wrap align-items-center gap-2 py-2"><i class="bi bi-patch-check"></i><span class="me-auto small">${s.marca?.logo ? 'El logo del sitio es el de <b>Marca</b> (el horizontal si lo subiste).' : 'El sitio usa el logo de <b>Marca</b>, pero aún no lo has subido.'}</span>${irMarca(s.marca?.logo ? 'Cambiar en Marca' : 'Subir en Marca')}</div>`}
       <div class="d-flex flex-wrap gap-2 align-items-center mb-2"><h3 class="h6 mb-0 me-auto">Fotos del sitio <span class="text-body-secondary small fw-normal">${m.sitio.length} de ${m.limite_sitio}</span></h3>
         ${RO ? '' : '<label class="btn btn-sm btn-outline-primary mb-0"><i class="bi bi-upload"></i> Subir fotos<input type="file" accept="image/*" multiple hidden data-subir></label>'}</div>
-      ${m.sitio.length ? `<div class="row g-3 mb-4">${m.sitio.map((i) => `<div class="col-6 col-md-4 col-xl-3"><div class="card h-100${logo === i.ruta ? ' border-primary' : ''}">
+      ${m.sitio.length ? `<div class="row g-3 mb-4">${m.sitio.map((i) => `<div class="col-6 col-md-4 col-xl-3"><div class="card h-100">
         <img src="${B}/sitios/${s.id}/img/${encodeURIComponent(i.nombre)}" class="card-img-top object-fit-contain bg-body-tertiary" style="height:120px" alt="${esc(i.alt || i.nombre)}" loading="lazy">
         <div class="card-body p-2 small d-flex flex-column gap-1"><div class="d-flex gap-1"><span class="text-truncate fw-semibold me-auto" title="${esc(i.nombre)}">${esc(i.nombre)}</span><span class="text-body-secondary">${kb(i.bytes)}</span></div>
           <input class="form-control form-control-sm" data-alt-s="${esc(i.nombre)}" value="${esc(i.alt || '')}" maxlength="200" placeholder="Describe la foto" aria-label="Texto alternativo"${RO ? ' disabled' : ''}>
           ${usos(i.usos)}
-          ${RO ? '' : `<div class="d-flex gap-2 mt-auto">${conMarca ? '' : logo === i.ruta ? '<span class="badge text-bg-primary">Logo</span>' : `<button class="btn btn-sm btn-link p-0" data-logo="${esc(i.nombre)}">Usar como logo</button>`}
-            <button class="btn btn-sm btn-link p-0" data-copiar="${esc(i.ruta)}" title="Copiar la ruta">Copiar ruta</button>
+          ${RO ? '' : `<div class="d-flex gap-2 mt-auto"><button class="btn btn-sm btn-link p-0" data-copiar="${esc(i.ruta)}" title="Copiar la ruta">Copiar ruta</button>
             ${ADMIN ? `<button class="btn btn-sm btn-link text-danger p-0 ms-auto" data-borrar="${esc(i.nombre)}" data-usos="${i.usos.length}" aria-label="Borrar"><i class="bi bi-trash"></i></button>` : ''}</div>`}
-        </div></div></div>`).join('')}</div>` : '<p class="text-body-secondary mb-4">Aún no hay fotos. Sube el logo y fotos reales (portada, equipo, lugar, eventos).</p>'}
+        </div></div></div>`).join('')}</div>` : '<p class="text-body-secondary mb-4">Aún no hay fotos. Sube fotos reales (portada, equipo, lugar, eventos).</p>'}
       <h3 class="h6">Fotos del blog <span class="text-body-secondary small fw-normal">${m.blog.length}</span></h3>
       ${m.blog.length ? `<div class="row g-3">${m.blog.map((i) => `<div class="col-6 col-md-4 col-xl-3"><div class="card h-100">
         <img src="${B}/sitios/${s.id}/blog/img/${i.id}" class="card-img-top object-fit-cover" style="height:120px" alt="${esc(i.alt || '')}" loading="lazy">
@@ -213,10 +186,9 @@ DW.ready.then((me) => {
       try { await api(`${B}/sitios/${s.id}/medios/${a.dataset.altS ? 'sitio' : 'blog'}/${encodeURIComponent(a.dataset.altS || a.dataset.altB)}`, { method: 'PUT', body: { alt: a.value.trim() } }); toast('Descripción guardada'); } catch (x) { toast(x.message, false); }
     };
     el.onclick = async (e) => {
-      const l = e.target.closest('[data-logo]'), d = e.target.closest('[data-borrar]'), db = e.target.closest('[data-borrar-b]'), cp = e.target.closest('[data-copiar]');
+      const d = e.target.closest('[data-borrar]'), db = e.target.closest('[data-borrar-b]'), cp = e.target.closest('[data-copiar]');
       try {
         if (cp) { await navigator.clipboard.writeText(cp.dataset.copiar); toast('Copiado'); }
-        if (l) { await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: { logo: `img/${l.dataset.logo}` } }); toast('Logo listo'); listo(); }
         const aviso = (x) => (+x.dataset.usos ? ' Se está usando: donde aparece quedará sin foto.' : '');
         if (d && await confirm(`¿Borrar «${d.dataset.borrar}»?${aviso(d)}`)) { await api(`${B}/sitios/${s.id}/imagenes/${encodeURIComponent(d.dataset.borrar)}`, { method: 'DELETE' }); listo(); }
         if (db && await confirm(`¿Borrar esta foto del blog?${aviso(db)}`)) { await api(`${B}/sitios/${s.id}/blog/imagenes/${db.dataset.borrarB}`, { method: 'DELETE' }); listo(); }
@@ -224,13 +196,6 @@ DW.ready.then((me) => {
     };
   }
 
-  // Google y redes (SEO): tipos de organización e imágenes del sitio para elegir
-  const TIPOS_ORG = [['Organization', 'Empresa u organización'], ['LocalBusiness', 'Negocio local'], ['NGO', 'Fundación u ONG'], ['EducationalOrganization', 'Educación'], ['ProfessionalService', 'Servicios profesionales'],
-    ['Restaurant', 'Restaurante'], ['Store', 'Tienda'], ['MedicalBusiness', 'Salud'], ['SportsClub', 'Club deportivo'], ['LodgingBusiness', 'Hospedaje']];
-  const filaRed = (r = {}) => `<div class="row g-2 mb-2" data-fila><div class="col-md-5"><input class="form-control form-control-sm" data-de value="${esc(r.de || '')}" placeholder="/direccion-vieja"></div>
-    <div class="col-md-5"><input class="form-control form-control-sm" data-a value="${esc(r.a || '')}" placeholder="/nueva.html o https://…"></div>
-    <div class="col-8 col-md-1"><select class="form-select form-select-sm" data-tipo>${opt('301', '301', String(r.tipo || 301))}${opt('302', '302', String(r.tipo || 301))}</select></div>
-    <div class="col-4 col-md-1">${RO ? '' : '<button class="btn btn-sm btn-link text-danger" data-quitar-red aria-label="Quitar"><i class="bi bi-trash"></i></button>'}</div></div>`;
   async function imagenesOpc(s) { try { return (await api(`${B}/sitios/${s.id}/imagenes`)).rows; } catch (_) { return []; } }
   const opcImg = (imgs, v) => `<option value="">— Ninguna —</option>${imgs.map((i) => opt(`img/${i.nombre}`, i.nombre, v)).join('')}${v && !v.startsWith('img/') ? opt(v, v, v) : ''}`;
   // Uso de imagen: el pie de todas las páginas y los textos de Política de privacidad y Términos de uso (/privacidad y /terminos)
@@ -367,11 +332,10 @@ DW.ready.then((me) => {
     const NOM = { p: 'Principal', s: 'Acento', bg: 'Fondo', ink: 'Texto' };
     el.innerHTML = `<div class="card"><div class="card-body d-flex flex-wrap gap-3 align-items-center">
       <div class="d-flex gap-1">${Object.keys(NOM).map((k) => `<span class="d-inline-block rounded-circle border" style="width:30px;height:30px;background:${esc(c[k] || '#ccc')}" title="${NOM[k]}"></span>`).join('')}</div>
-      <div class="me-auto">${m ? `<div class="fw-semibold">Colores, letras, logo, lema y tono: los de la marca del negocio</div>
+      <div class="me-auto"><div class="fw-semibold">Nombre, contenido, contacto, colores, letras, logo y tono salen de Marca</div>
         <div class="small text-body-secondary">Títulos en <span style="font-family:'${esc(f.h || '')}'">${esc(f.h || '')}</span> · textos en <span style="font-family:'${esc(f.b || '')}'">${esc(f.b || '')}</span> · ${m?.logo ? 'con su logo' : 'sin logo todavía'} · tono ${esc(m?.tono_marca || '')}</div>
-        <div class="small text-body-secondary">${s.config.marco?.head ? 'La cabecera y el pie de este sitio son su marco propio; de Marca toma el logo, el tono y el contacto.' : 'Se cambian en Marca → Colores y letras: el blog los toma al instante y las páginas al volver a publicar.'}</div>`
-        : '<div class="fw-semibold">Este sitio usa su marco propio</div><div class="small text-body-secondary">Su cabecera, letras y colores vienen del marco (como diwilo.com).</div>'}</div>
-      ${m ? irMarca('Cambiar en Marca') : ''}</div></div>`;
+        <div class="small text-body-secondary">${s.config.marco?.head ? 'La cabecera y el pie de este sitio son su marco propio; de Marca toma el logo, el tono y el contacto.' : 'Lo que cambies allá lo toma el sitio; las páginas, al volver a publicar.'}</div></div>
+      ${irMarca('Ir a Marca')}</div></div>`;
   }
 
   // Tarjetas de presentación (antes en Marca): el mismo editor, que vive en tarjetas.js (código propio)
@@ -388,13 +352,11 @@ DW.ready.then((me) => {
   const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
   const planDe = (txt) => String(txt || '').split(String(txt || '').includes('\n') ? '\n' : ',').map((x) => x.trim()).filter(Boolean)
     .map((x) => { const i = x.indexOf(':'); return i > 0 ? { n: x.slice(0, i).trim(), nota: x.slice(i + 1).trim() } : { n: x, nota: '' }; });
-  // ───────── Contenido, estilo y SEO: TODO lo que la IA usa para armar el sitio, junto y con un solo «Guardar» ─────────
-  // Datos → textos de las páginas y lo que Google muestra del negocio · Páginas → menú y descripción de cada una en Google ·
-  // Portada y tono → cómo habla y qué secciones lleva · Estilo → la forma · Google y redes → imagen al compartir, ícono, verificación y redirecciones.
+  // ───────── Páginas y estilo: lo que es SOLO del sitio, junto y con un solo «Guardar» ─────────
+  // Páginas → menú y descripción de cada una en Google · Portada y tono → cómo habla y qué secciones lleva · Estilo → la forma. Lo del negocio está en Marca.
   async function panelContenido(el, s, C, listo) {
-    const b = s.config.brief || {}, k = s.config.contacto || {}, d = s.diseno || {}, aj = d.ajustes || {}, an = new Set(d.animaciones || []), sec = new Set(d.secciones || []);
-    const seo = s.config.seo || {}, red = s.config.redirecciones || [], m = s.marca;
-    const [rev, imgs] = await Promise.all([api(`${B}/sitios/${s.id}/seo`).catch(() => null), imagenesOpc(s)]);
+    const b = s.config.brief || {}, d = s.diseno || {}, aj = d.ajustes || {}, an = new Set(d.animaciones || []), sec = new Set(d.secciones || []);
+    const rev = await api(`${B}/sitios/${s.id}/seo`).catch(() => null);
     const plan = planDe(b.paginas), notaDe = (n) => plan.find((x) => norm(x.n) === norm(n))?.nota || '';
     // Las páginas que ya existen (con su descripción en Google) y las que faltan por crear (del plan)
     let filas = [...s.paginas.map((p) => ({ slug: p.slug, n: p.title || p.slug, nota: p.seo_desc || notaDe(p.title) })),
@@ -408,27 +370,17 @@ DW.ready.then((me) => {
     const google = '<span class="badge text-bg-light border ms-1"><i class="bi bi-google"></i> va a Google</span>';
     el.innerHTML = `<div data-marca></div>
       <div data-form-cont>
-      ${parte(1, 'bi-card-text', 'Datos', `Con esto la IA escribe los textos. El nombre y el resumen del negocio${m?.descripcion ? ' (de Marca)' : ''} son también lo que Google muestra del sitio.`)}
-      <div class="row g-3">
-        ${campo(`Nombre del sitio * ${google}`, `<input class="form-control" name="name" maxlength="120" value="${esc(s.name || '')}" required>`)}
-        ${campo('Dirección', `<div class="input-group"><span class="input-group-text">/s/</span><input class="form-control" name="slug" maxlength="40" value="${esc(s.slug || '')}"></div>`)}
-        ${m?.descripcion ? `<div class="col-12 small"><span class="fw-semibold">Qué hace el negocio</span> <span class="text-body-secondary">(de Marca)</span> ${google}<div class="text-body-secondary">${esc(m.descripcion)}</div></div>` : ''}
-        ${campo('Contenido real', `<textarea class="form-control" name="contenido" rows="4" maxlength="4000" placeholder="Servicios, historia, cifras, equipo, horarios, precios…">${esc(b.contenido || '')}</textarea>`, 'col-12')}
-        ${campo('Referencias o notas para la IA', `<input class="form-control" name="referencias" maxlength="4000" value="${esc(b.referencias || '')}" placeholder="Sitios que le gustan, qué evitar">`, 'col-md-6')}
-        ${m?.contacto ? `<div class="col-md-6 small"><span class="fw-semibold">Contacto</span> <span class="text-body-secondary">(de tu tarjeta de presentación)</span><div>${[k.telefono, k.whatsapp && `WhatsApp ${k.whatsapp}`, k.correo].filter(Boolean).map(esc).join(' · ') || '—'}</div></div>`
-          : `${campo('Correo', `<input class="form-control" name="correo" type="email" value="${esc(k.correo || '')}">`, 'col-md-2')}${campo('Teléfono', `<input class="form-control" name="telefono" value="${esc(k.telefono || '')}">`, 'col-md-2')}${campo('WhatsApp', `<input class="form-control" name="whatsapp" value="${esc(k.whatsapp || '')}">`, 'col-md-2')}`}
-        ${campo('Dirección física', `<input class="form-control" name="direccion" value="${esc(k.direccion || '')}">`, 'col-md-6')}
-      </div>
-      ${parte(2, 'bi-layout-text-window', 'Páginas', `El menú del sitio y qué lleva cada página. Esa descripción es la que sale en Google ${google} (ideal 70 a 160 letras); la IA crea las que falten.`)}
+      ${parte(1, 'bi-layout-text-window', 'Páginas', `El menú del sitio y qué lleva cada página. Esa descripción es la que sale en Google ${google} (ideal 70 a 160 letras); la IA crea las que falten.${rev ? ` Revisión del sitio: <span class="badge text-bg-${color(rev.puntaje)}">${rev.puntaje}/100</span>` : ''}`)}
+      ${rev?.problemas?.length ? `<details class="mb-2"><summary class="small">${rev.problemas.length} ${rev.problemas.length === 1 ? 'cosa por mejorar' : 'cosas por mejorar'}</summary><ul class="list-unstyled small mt-2 mb-0" style="max-height:220px;overflow:auto">${rev.problemas.slice(0, 40).map((x) => `<li class="mb-1"><i class="bi ${x.nivel === 'error' ? 'bi-x-circle text-danger' : 'bi-exclamation-circle text-warning'}"></i> <b>${esc(x.donde)}:</b> ${esc(x.texto)}</li>`).join('')}</ul></details>` : ''}
       <div class="d-grid gap-2" data-filas></div>
       ${RO ? '' : '<div class="d-flex flex-wrap gap-1 mt-2" data-comunes></div>'}
-      ${parte(3, 'bi-chat-quote', 'Portada y tono', 'Cómo le habla el sitio a quien lo visita y qué secciones lleva la portada, en ese orden.')}
+      ${parte(2, 'bi-chat-quote', 'Portada y tono', 'Cómo le habla el sitio a quien lo visita y qué secciones lleva la portada, en ese orden.')}
       <div class="row g-3">
         <div class="col-md-6 small"><span class="fw-semibold">Tono</span> <span class="text-body-secondary">(de Marca)</span><div>${esc((C.tonos.find(([v]) => v === b.tono) || [, b.tono])[1] || '')} · ${b.trato === 'usted' ? 'de usted' : 'de tú'}</div></div>
         ${campo('Notas para la IA', `<input class="form-control" name="notas" maxlength="4000" value="${esc(b.notas || '')}" placeholder="Ej.: nada de tecnicismos, frases cortas">`)}
         <div class="col-12"><div class="row g-1 small">${C.secciones.map((x) => `<div class="col-6 col-md-4 col-xl-3"><label class="form-check"><input class="form-check-input" type="checkbox" data-sec="${esc(x.id)}"${sec.has(x.id) ? ' checked' : ''}> ${esc(x.nombre)}</label></div>`).join('')}</div></div>
       </div>
-      ${parte(4, 'bi-grid-1x2', 'Estilo', 'La forma: bordes, espacios, tarjetas y cómo van la foto y el texto en la portada. Los colores y las letras salen de Marca.')}
+      ${parte(3, 'bi-grid-1x2', 'Estilo', 'La forma: bordes, espacios, tarjetas y cómo van la foto y el texto en la portada. Los colores y las letras salen de Marca.')}
       <div class="row g-3">
         ${campo('Estilo', `<select class="form-select" name="estilo">${C.estilos.map((e) => opt(e.id, `${e.nombre}${e.referencia ? ` · ${e.referencia}` : ''}`, d.estilo)).join('')}</select>`, 'col-md-6', `<span data-d-estilo>${desc(C.estilos, d.estilo)}</span>`)}
         ${campo('Portada (foto + texto)', `<select class="form-select" name="portada">${C.portadas.map((p) => opt(p.id, p.nombre, d.portada)).join('')}</select>`, 'col-md-6', `<span data-d-portada>${desc(C.portadas, d.portada)}</span>`)}
@@ -437,23 +389,11 @@ DW.ready.then((me) => {
           <div class="col-12"><div class="row g-1 small">${Object.entries(grupos).map(([g, l]) => `<div class="col-12 fw-semibold mt-2">${esc(g)}</div>${l.map((a) => `<div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" data-anim="${esc(a.id)}"${an.has(a.id) ? ' checked' : ''}> ${esc(a.nombre)} <span class="text-body-secondary">— ${esc(a.descripcion)}</span></label></div>`).join('')}`).join('')}</div></div>
         </div></details>
       </div>
-      ${parte(5, 'bi-google', 'Google y redes', `Cómo se ve el sitio en Google y al compartirlo por WhatsApp o redes.${rev ? ` Revisión: <span class="badge text-bg-${color(rev.puntaje)}">${rev.puntaje}/100</span>` : ''}`)}
-      ${rev?.problemas?.length ? `<details class="mb-2"><summary class="small">${rev.problemas.length} ${rev.problemas.length === 1 ? 'cosa por mejorar' : 'cosas por mejorar'}</summary><ul class="list-unstyled small mt-2 mb-0" style="max-height:220px;overflow:auto">${rev.problemas.slice(0, 40).map((x) => `<li class="mb-1"><i class="bi ${x.nivel === 'error' ? 'bi-x-circle text-danger' : 'bi-exclamation-circle text-warning'}"></i> <b>${esc(x.donde)}:</b> ${esc(x.texto)}</li>`).join('')}</ul></details>` : ''}
-      <div class="row g-2">
-        <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="sIdx" name="indexar"${seo.indexar !== false ? ' checked' : ''}><label class="form-check-label" for="sIdx">Que Google y los buscadores lo muestren</label></div></div>
-        ${campo('Imagen al compartir', `<select class="form-select" name="imagen">${opcImg(imgs, seo.imagen || '')}</select>`, 'col-md-3', 'Ideal 1200×630; si no, la portada o el logo.')}
-        ${campo('Ícono de la pestaña', `<select class="form-select" name="favicon">${opcImg(imgs, seo.favicon || '')}</select>`, 'col-md-3', 'Si no hay, el logo de Marca.')}
-        ${campo('Tipo de organización', `<select class="form-select" name="tipo">${TIPOS_ORG.map(([v, x]) => opt(v, x, seo.tipo || 'Organization')).join('')}</select>`, 'col-md-3')}
-        ${campo('Verificación de Google', `<input class="form-control" name="google" value="${esc(seo.google || '')}" placeholder="código de Search Console">`, 'col-md-3')}
-        <details class="col-12 mt-2"${red.length ? ' open' : ''}><summary class="small fw-semibold">Redirecciones 301 (${red.length})</summary>
-          <p class="small text-body-secondary my-2">Si cambias la dirección de una página o vienes de otro sitio, quien entre por la vieja llega a la nueva y Google no pierde la posición. <code>/viejo/*</code> lleva una carpeta entera.</p>
-          <div data-red>${red.map(filaRed).join('')}</div>${RO ? '' : '<button type="button" class="btn btn-sm btn-outline-secondary" data-mas-red><i class="bi bi-plus"></i> Agregar</button>'}</details>
-      </div>
       </div>
       ${RO ? '' : `<div class="position-sticky bottom-0 bg-body border-top mt-4 py-3 d-flex flex-wrap gap-2 align-items-center" style="z-index:5">
         <button class="btn btn-primary" data-guardar-todo><i class="bi bi-check2"></i> Guardar</button>
         <button class="btn btn-outline-primary" data-ia-todo><i class="bi bi-stars"></i> Que la IA arme el sitio con esto</button>
-        <span class="small text-body-secondary ms-auto">Todo esto lo lee la IA para escribir las páginas; lo marcado con <i class="bi bi-google"></i> es lo que ve Google.</span></div>`}`;
+        <span class="small text-body-secondary ms-auto">La IA lee esto y lo de Marca para escribir las páginas; lo marcado con <i class="bi bi-google"></i> es lo que ve Google.</span></div>`}`;
     panelMarcaUsada($('[data-marca]', el), s, listo);
     const leerFilas = () => { $$('[data-fn]', el).forEach((i) => { filas[+i.dataset.fn].n = i.value.trim(); }); $$('[data-fd]', el).forEach((i) => { filas[+i.dataset.fd].nota = i.value.trim(); }); };
     const pintaFilas = () => {
@@ -474,16 +414,10 @@ DW.ready.then((me) => {
     const guardar = async () => {
       leerFilas();
       const v = leer($('[data-form-cont]', el)), lista = filas.filter((x) => x.n);
-      if (!v.name) throw new Error('Falta el nombre del sitio');
       const secciones = $$('[data-sec]', el).filter((i) => i.checked).map((i) => i.dataset.sec);
       if (!secciones.length) throw new Error('Marca al menos una sección de la portada');
       if (!lista.length) throw new Error('Deja al menos una página');
-      if (v.name !== s.name || (v.slug && v.slug !== s.slug)) await api(`${B}/sitios/${s.id}`, { method: 'PATCH', body: { name: v.name, ...(v.slug && v.slug !== s.slug ? { slug: v.slug } : {}) } });
-      const redirecciones = $$('[data-fila]', el).map((f) => ({ de: $('[data-de]', f).value.trim(), a: $('[data-a]', f).value.trim(), tipo: +$('[data-tipo]', f).value })).filter((x) => x.de || x.a);
-      await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: {
-        brief: { contenido: v.contenido, referencias: v.referencias, notas: v.notas, paginas: lista.map((x) => (x.nota ? `${x.n}: ${x.nota}` : x.n)).join('\n') },
-        contacto: m?.contacto ? { direccion: v.direccion } : { correo: v.correo, telefono: v.telefono, whatsapp: v.whatsapp, direccion: v.direccion },
-        seo: { indexar: v.indexar, imagen: v.imagen, favicon: v.favicon, tipo: v.tipo, google: v.google }, redirecciones } });
+      await api(`${B}/sitios/${s.id}/config`, { method: 'PUT', body: { brief: { notas: v.notas, paginas: lista.map((x) => (x.nota ? `${x.n}: ${x.nota}` : x.n)).join('\n') } } });
       await api(`${B}/sitios/${s.id}/diseno`, { method: 'PUT', body: { ...(v.estilo !== d.estilo ? { estilo: v.estilo } : {}), portada: v.portada, secciones,
         animaciones: $$('[data-anim]', el).filter((i) => i.checked).map((i) => i.dataset.anim), ajustes: { dens: v.dens, bot: v.bot, menu: v.menu } } });
       // Las páginas que ya existen: su nombre y su descripción en Google
@@ -496,8 +430,6 @@ DW.ready.then((me) => {
       const btn = e.target.closest('button'); if (!btn || RO) return;
       if (btn.dataset.mas !== undefined) { leerFilas(); filas.push({ slug: null, n: btn.dataset.mas, nota: '' }); pintaFilas(); if (!btn.dataset.mas) $(`[data-fn="${filas.length - 1}"]`, el)?.focus(); return; }
       if (btn.dataset.quita !== undefined) { leerFilas(); filas.splice(+btn.dataset.quita, 1); return pintaFilas(); }
-      if (btn.hasAttribute('data-mas-red')) return $('[data-red]', el).insertAdjacentHTML('beforeend', filaRed());
-      if (btn.closest('[data-quitar-red]')) return btn.closest('[data-fila]').remove();
       if (btn.hasAttribute('data-guardar-todo') || btn.hasAttribute('data-ia-todo')) {
         btn.disabled = true;
         try {
@@ -851,73 +783,9 @@ DW.ready.then((me) => {
     };
   }
 
-  // Dominio propio: se conecta con Cloudflare. Si el dominio está en la cuenta de Diwilo queda solo; si no, se muestran los registros DNS a poner.
-  async function panelDominio(el, s) {
-    el.innerHTML = '<p class="text-body-secondary">Cargando…</p>';
-    let d; try { d = await api(`${B}/sitios/${s.id}/dominio`); } catch (x) { el.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
-    const EST = { activo: ['ok', 'Activo'], pendiente: ['soon', 'Pendiente'], sin_dominio: ['free', 'Sin dominio'] };
-    const regs = (d.registros || []).map((r) => `<tr><td><code>${esc(r.tipo)}</code></td><td><code class="user-select-all">${esc(r.nombre)}</code></td><td><code class="user-select-all text-break">${esc(r.valor)}</code></td><td class="small text-body-secondary">${esc(r.nota || '')}</td></tr>`).join('');
-    el.innerHTML = `<h3 class="h6"><i class="bi bi-globe2"></i> Dominio</h3>${ia(`Pon el sitio en su propio dominio (miclub.org). Si el dominio está en Cloudflare de Diwilo, queda listo solo; si lo compraste en otro lado, aquí te decimos qué registro poner en tu DNS (un <b>CNAME</b> hacia <b>${esc(d.destino_cname)}</b>).${d.publicado ? '' : ' Recuerda publicar el sitio para que se vea.'}`)}
-      <div class="card mb-3"><div class="card-body">
-        <div class="d-flex flex-wrap gap-2 align-items-center mb-2"><b class="me-auto">${d.dominio ? esc(d.dominio) : 'Sin dominio'}</b>${chip(...(EST[d.estado] || ['free', d.estado]))}</div>
-        ${d.nota ? `<p class="small text-body-secondary mb-2">${esc(d.nota)}</p>` : ''}
-        ${d.errores?.length ? `<div class="alert alert-warning small py-2">${d.errores.map(esc).join('<br>')}</div>` : ''}
-        ${regs ? `<div class="table-responsive"><table class="table table-sm"><thead><tr><th>Tipo</th><th>Nombre</th><th>Valor</th><th></th></tr></thead><tbody>${regs}</tbody></table></div>` : ''}
-        ${ADMIN ? `<div class="row g-2 align-items-end mt-1">${campo('Dominio', `<input class="form-control" name="dominio" value="${esc(d.dominio || '')}" placeholder="miclub.org">`, 'col-md-6')}
-          <div class="col-auto"><button class="btn btn-primary" data-conectar><i class="bi bi-link-45deg"></i> ${d.dominio ? 'Volver a conectar' : 'Conectar'}</button></div>
-          ${d.dominio ? '<div class="col-auto"><button class="btn btn-outline-secondary" data-revisar><i class="bi bi-arrow-repeat"></i> Revisar</button></div><div class="col-auto"><button class="btn btn-outline-danger" data-quitar>Quitar</button></div>' : ''}</div>` : '<p class="small text-body-secondary mb-0">Solo el administrador cambia el dominio.</p>'}
-        ${d.cloudflare ? '' : '<p class="small text-warning-emphasis mt-2 mb-0"><i class="bi bi-exclamation-triangle"></i> Cloudflare aún no está conectado en Diwilo: el dominio queda guardado y se activa cuando se conecte.</p>'}
-      </div></div>
-      <div data-cf></div>`;
-    el.onclick = async (e) => {
-      try {
-        if (e.target.closest('[data-revisar]')) return panelDominio(el, s);
-        if (e.target.closest('[data-conectar]')) { const v = $('[name=dominio]', el).value.trim(); if (!v) return toast('Escribe el dominio', false); await api(`${B}/sitios/${s.id}/dominio`, { method: 'PUT', body: { dominio: v } }); toast('Dominio guardado'); return panelDominio(el, s); }
-        if (e.target.closest('[data-quitar]')) { if (!await confirm(`¿Quitar ${d.dominio} de este sitio? El sitio sigue en su dirección /s/${s.slug}/.`)) return; await api(`${B}/sitios/${s.id}/dominio`, { method: 'DELETE' }); toast('Dominio quitado'); return panelDominio(el, s); }
-      } catch (x) { toast(x.message, false); }
-    };
-    if (ADMIN) panelCloudflare($('[data-cf]', el));   // solo responde en Diwilo Admin (403 en las apps: no se muestra)
-  }
-
-  // Solo Diwilo Admin: conexión con Cloudflare, destino de los dominios externos y DNS de los dominios de la cuenta
-  async function panelCloudflare(box) {
-    let k; try { k = await api(`${B}/cloudflare`); } catch (_) { box.innerHTML = ''; return; }
-    if (!k.token) {
-      box.innerHTML = `<div class="card border-warning"><div class="card-body small"><h3 class="h6"><i class="bi bi-cloud"></i> Conectar Cloudflare (una sola vez)</h3>
-        <ol class="mb-0"><li>En Cloudflare → Mi perfil → API Tokens → <b>Create Token</b> → «Custom token» con: <i>Zone · Zone · Read</i>, <i>Zone · DNS · Edit</i>, <i>Zone · Workers Routes · Edit</i>, <i>Zone · SSL and Certificates · Edit</i> (todas las zonas) y <i>Account · Workers Scripts · Edit</i>.</li>
-        <li>Guárdalo en Diwilo Modulos: <code class="user-select-all">npx wrangler secret put CF_API_TOKEN</code> (o pídeselo a Claude).</li>
-        <li>Vuelve aquí y toca «Preparar dominios externos».</li></ol></div></div>`;
-      return;
-    }
-    box.innerHTML = `<div class="card"><div class="card-body"><div class="d-flex flex-wrap gap-2 align-items-center mb-2"><h3 class="h6 mb-0 me-auto"><i class="bi bi-cloud-check"></i> Cloudflare ${k.listo ? 'conectado' : `(${esc(k.token_estado || '')})`}</h3>
-        <span class="small text-body-secondary">Destino de dominios externos: <code>${esc(k.destino_cname)}</code> ${esc(k.destino?.status || '')}</span><button class="btn btn-sm btn-outline-secondary" data-prep>Preparar dominios externos</button></div>
-      <div class="d-flex gap-2 align-items-center mb-2"><label class="small fw-semibold">DNS de</label><select class="form-select form-select-sm w-auto" data-zona><option value="">Elige un dominio…</option></select></div>
-      <div data-dns></div></div></div>`;
-    const zs = await api(`${B}/cloudflare/zonas`).then((r) => r.rows).catch((x) => { toast(x.message, false); return []; });
-    $('[data-zona]', box).insertAdjacentHTML('beforeend', zs.map((z) => `<option value="${esc(z.id)}">${esc(z.nombre)} (${esc(z.estado)})</option>`).join(''));
-    const dns = async () => {
-      const z = $('[data-zona]', box).value, out = $('[data-dns]', box); if (!z) { out.innerHTML = ''; return; }
-      let rows; try { rows = (await api(`${B}/cloudflare/zonas/${z}/dns`)).rows; } catch (x) { out.innerHTML = `<p class="text-danger small">${esc(x.message)}</p>`; return; }
-      out.innerHTML = `<div class="table-responsive"><table class="table table-sm align-middle small"><thead><tr><th>Tipo</th><th>Nombre</th><th>Valor</th><th>Proxy</th><th></th></tr></thead><tbody>
-        ${rows.map((r) => `<tr><td><code>${esc(r.tipo)}</code></td><td>${esc(r.nombre)}</td><td class="text-break">${esc(r.valor)}${r.prioridad != null ? ` <span class="text-body-secondary">(${r.prioridad})</span>` : ''}</td><td>${r.proxy ? '<i class="bi bi-cloud-fill text-warning"></i>' : ''}</td><td class="text-end"><button class="btn btn-sm btn-link text-danger p-0" data-del-r="${esc(r.id)}" data-n="${esc(`${r.tipo} ${r.nombre}`)}"><i class="bi bi-trash"></i></button></td></tr>`).join('')}
-        <tr><td><select class="form-select form-select-sm" data-n-t>${['A', 'AAAA', 'CNAME', 'TXT', 'MX', 'CAA', 'SRV', 'NS'].map((t) => `<option>${t}</option>`).join('')}</select></td><td><input class="form-control form-control-sm" data-n-n placeholder="www"></td><td><input class="form-control form-control-sm" data-n-v placeholder="valor"></td>
-          <td><input class="form-check-input" type="checkbox" data-n-p checked title="Proxy de Cloudflare"></td><td><button class="btn btn-sm btn-primary" data-add-r>Agregar</button></td></tr></tbody></table></div>`;
-    };
-    $('[data-zona]', box).onchange = dns;
-    box.onclick = async (e) => {
-      const z = $('[data-zona]', box).value;
-      try {
-        if (e.target.closest('[data-prep]')) { const r = await api(`${B}/cloudflare/preparar`, { method: 'POST', body: {} }); toast(`Listo: ${r.destino} (${r.fallback})`); return panelCloudflare(box); }
-        if (e.target.closest('[data-add-r]')) { await api(`${B}/cloudflare/zonas/${z}/dns`, { method: 'POST', body: { tipo: $('[data-n-t]', box).value, nombre: $('[data-n-n]', box).value, valor: $('[data-n-v]', box).value, proxy: $('[data-n-p]', box).checked } }); toast('Registro creado'); return dns(); }
-        const del = e.target.closest('[data-del-r]');
-        if (del) { if (!await confirm(`¿Borrar el registro ${del.dataset.n}? Si lo usa un sitio o el correo, dejará de funcionar.`)) return; await api(`${B}/cloudflare/zonas/${z}/dns/${del.dataset.delR}`, { method: 'DELETE' }); toast('Registro borrado'); return dns(); }
-      } catch (x) { toast(x.message, false); }
-    };
-  }
-
-  // En vivo: cómo está el sitio ahora (estado, dirección, páginas) y sus visitas
+  // En vivo: cómo está el sitio ahora (estado, páginas) y sus visitas
   function panelVivo(el, s) {
-    const dir = s.dominio || (s.slug === 'diwilo' && DIWILO ? 'diwilo.com' : `/s/${s.slug}/`);
+    const dir = s.dominio || (s.slug === 'diwilo' && DIWILO ? 'diwilo.com' : s.name);
     el.innerHTML = `<div class="card mb-3"><div class="card-body d-flex flex-wrap gap-3 align-items-center">
         <div class="me-auto"><div class="fw-semibold">${esc(dir)} ${chip(...(ESTADO[s.status] || ['free', s.status]))}</div>
           <div class="small text-body-secondary">${s.paginas.length} ${s.paginas.length === 1 ? 'página' : 'páginas'}${s.version ? ` · versión ${s.version} publicada` : ''}${s.config?.blog?.activo ? ' · con blog' : ''}</div></div>
@@ -982,9 +850,9 @@ DW.ready.then((me) => {
   async function panelPublicar(el, s, listo) {
     let d; try { d = await api(`${B}/sitios/${s.id}/detalle`); } catch (x) { el.innerHTML = `<p class="text-danger">${esc(x.message)}</p>`; return; }
     const tieneInicio = d.paginas.some((p) => p.slug === 'inicio');
-    el.innerHTML = `<h3 class="h6"><i class="bi bi-globe"></i> Publicar</h3>${ia('Publicar guarda una versión fija de todas las páginas y la deja en línea en su dirección. Lo que cambies después queda en borrador hasta volver a publicar.')}
+    el.innerHTML = `<h3 class="h6"><i class="bi bi-globe"></i> Publicar</h3>${ia('Publicar guarda una versión fija de todas las páginas y la deja en línea. Lo que cambies después queda en borrador hasta volver a publicar.')}
       <div class="card mb-3"><div class="card-body d-flex flex-wrap gap-3 align-items-center">
-        <div class="me-auto"><div class="fw-semibold">/s/${esc(d.slug)}/ ${chip(...(ESTADO[d.status] || ['free', d.status]))}</div>
+        <div class="me-auto"><div class="fw-semibold">${esc(d.dominio || d.name)} ${chip(...(ESTADO[d.status] || ['free', d.status]))}</div>
           <div class="small text-body-secondary">${d.paginas.length} ${d.paginas.length === 1 ? 'página' : 'páginas'}${tieneInicio ? '' : ' · falta la página «inicio»'}</div></div>
         ${ADMIN ? `${d.status === 'publicado' ? '<button class="btn btn-outline-secondary" data-pub="0">Despublicar</button>' : ''}
           <button class="btn btn-primary" data-pub="1" ${tieneInicio ? '' : 'disabled'}><i class="bi bi-globe"></i> ${d.status === 'publicado' ? 'Publicar cambios' : 'Publicar'}</button>` : '<span class="small text-body-secondary">Solo el administrador publica.</span>'}
@@ -1002,7 +870,7 @@ DW.ready.then((me) => {
       try {
         if (p) {
           const pub = p.dataset.pub === '1';
-          if (!await confirm(pub ? `¿Publicar «${d.name}» en /s/${d.slug}/? Quedará visible para todos.` : `¿Quitar «${d.name}» de línea? No se borra nada.`)) return;
+          if (!await confirm(pub ? `¿Publicar «${d.name}»? Quedará visible para todos.` : `¿Quitar «${d.name}» de línea? No se borra nada.`)) return;
           await api(`${B}/sitios/${s.id}/${pub ? 'publicar' : 'despublicar'}`, { method: 'POST', body: {} }); toast(pub ? 'Publicado' : 'Pasó a borrador'); listo();
         } else if (e.target.closest('[data-del]')) {
           if (!await confirm(`¿Borrar «${d.name}» con todas sus páginas, fotos y versiones? No se puede deshacer.`)) return;
@@ -1055,9 +923,10 @@ DW.ready.then((me) => {
     const avance = (t) => { root.innerHTML = `<div class="text-center py-5"><div class="spinner-border text-primary"></div><p class="mt-3 mb-0">${esc(t)}</p><p class="small text-body-secondary">No cierres esta pantalla.</p></div>`; };
     const errores = [];
     try {
-      let id, cfg = { ...(x.config || {}) };
+      let id; const cfg = { ...(x.config || {}) };
       if (destino) {
         id = destino.id;
+        delete cfg.contacto; delete cfg.seo; if (cfg.brief) cfg.brief = { paginas: cfg.brief.paginas, notas: cfg.brief.notas };   // lo del negocio lo manda Marca: la copia no lo pisa
         avance('Restaurando la configuración…');
         await api(`${B}/sitios/${id}/config`, { method: 'PUT', body: cfg }).catch(async (e) => { if (e.status === 403 && cfg.marco) { delete cfg.marco; return api(`${B}/sitios/${id}/config`, { method: 'PUT', body: cfg }); } throw e; }).catch((e) => errores.push(`Configuración: ${e.message}`));
       } else {
@@ -1109,7 +978,6 @@ DW.ready.then((me) => {
 
   document.addEventListener('click', (e) => {
     if (!root.isConnected) return;
-    if (e.target.closest('[data-nuevo]')) editor(null);
     const a = e.target.closest('[data-abrir]'); if (a) editor(+a.dataset.abrir);
   });
   lista();

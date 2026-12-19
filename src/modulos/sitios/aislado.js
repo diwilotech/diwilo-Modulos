@@ -3,7 +3,7 @@
 // así su JS no alcanza la sesión ni las APIs del panel. En un dominio propio (otro origen) y en los sitios de Diwilo no hace falta.
 // Rutas del marco: __BASE__ = raíz del sitio (/s/<sitio>/ o /), p. ej. href="__BASE__hospedaje", src="__BASE__img/foto.webp".
 import { one } from '../../lib/crud.js';
-import { LOGO_MARCA, logoMarca } from './marca.js';
+import { IMAGENES_MARCA, imagenMarca } from './marca.js';
 
 export const DIWILO = 'diwilo:diwilo';
 const SANDBOX = 'sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals';
@@ -33,7 +33,7 @@ export async function vistaPanel(c, s, html, B) {
       const pm = /^portada-(\d+)$/.exec(m[2]);
       d = pm ? (await one(c.env, 'SELECT cover_data d FROM sw_entradas WHERE id = ? AND site_id = ? AND business_id = ?', pm[1], s.id, c.businessId))?.d
         : /^\d+$/.test(m[2]) ? (await one(c.env, 'SELECT data_url d FROM sw_blog_imagenes WHERE id = ? AND site_id = ? AND business_id = ?', m[2], s.id, c.businessId))?.d : null;
-    } else d = `img/${m[2]}` === LOGO_MARCA ? (await logoMarca(c.env, c.businessId))?.data_url : (await one(c.env, 'SELECT data_url d FROM sw_imagenes WHERE site_id = ? AND business_id = ? AND nombre = ?', s.id, c.businessId, m[2]))?.d;
+    } else d = IMAGENES_MARCA[`img/${m[2]}`] ? (await imagenMarca(c.env, c.businessId, `img/${m[2]}`))?.data_url : (await one(c.env, 'SELECT data_url d FROM sw_imagenes WHERE site_id = ? AND business_id = ? AND nombre = ?', s.id, c.businessId, m[2]))?.d;
     datos.set(k, d || null);
   }
   html = html.replace(re, (r, b, n) => datos.get(`${b || ''}${n}`) || r);

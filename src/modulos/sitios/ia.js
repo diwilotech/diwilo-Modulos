@@ -6,11 +6,11 @@ import { listarMensajes } from './formulario.js';
 import { all } from '../../lib/crud.js';
 import { catalogoPublico, normalizarDiseno } from './diseno.js';
 import { SECCION_TIPOS } from './render.js';
-import { FORMATO, TONOS, TRATOS } from './formato.js';
+import { FORMATO } from './formato.js';
 import { HttpError } from '../../lib/http.js';
 import { BLOQUES } from './kit.js';
 import { listarEntradas, verEntrada, guardarEntrada, resumenBlog } from './blog.js';
-import { estadoDominio, conectarDominio } from './dominios.js';
+import { estadoDominio } from './dominios.js';
 
 const S = (props, required = []) => ({ type: 'object', properties: props, ...(required.length ? { required } : {}), additionalProperties: false });
 const str = (description) => ({ type: 'string', ...(description ? { description } : {}) });
@@ -51,16 +51,16 @@ export default [
     description: 'Cambia SOLO lo que pases del diseño (estilo, paleta, colores, fuentes, portada, animaciones, ajustes). Lo publicado no cambia hasta volver a publicar.',
     inputSchema: S({ id: num(), ...DISENO }, ['id']), run: async (c, a) => ({ id: a.id, diseno: await cambiarDiseno(c, Number(a.id), disenoDe(a)) }) },
   { name: 'sitios.configurar_sitio', modulo: 'sitios', rol: 'staff', tipo: 'escritura',
-    description: 'Nombre, frase y configuración común: logo, menú (si no, sale de las páginas), botón del menú, pie (texto, redes, aviso legal), contacto y enlace a la política de tratamiento de datos.',
-    inputSchema: S({ id: num(), nombre: str(), frase: str(), logo: str('URL https o ruta de la imagen'), menu: arr('Enlaces del menú', { type: 'object', properties: { texto: str(), href: str() } }), cta: obj('{ texto, href } botón al final del menú'),
+    description: 'Nombre, frase y configuración común: menú (si no, sale de las páginas), botón del menú, pie (texto, redes, aviso legal) y enlaces legales. Contacto, contenido real y Google se guardan en Marca.',
+    inputSchema: S({ id: num(), nombre: str(), frase: str(), menu: arr('Enlaces del menú', { type: 'object', properties: { texto: str(), href: str() } }), cta: obj('{ texto, href } botón al final del menú'),
       footer: obj('{ texto, legal, redes: [{ nombre, href }] }'), contacto: obj('{ correo, telefono, whatsapp, direccion, accion }'), politica_url: str('Enlace a la política de datos'), terminos_url: str('Enlace a los términos de uso'),
       legal: obj('{ privacidad: { texto }, terminos: { texto } } en Markdown: lo que sale en /privacidad y /terminos de este sitio (texto vacío = vuelve al texto base). No inventes datos legales: pregúntalos'),
-      brief: obj(`Lo que pidió la persona: { contenido, paginas, referencias, notas, tono: ${TONOS.map((t) => t[0]).join('|')}, trato: ${TRATOS.map((t) => t[0]).join('|')} } (solo cambia lo que pases)`),
-      seo: obj('{ indexar, imagen (para redes), favicon, google (código de verificación), tipo: Organization|LocalBusiness|NGO|… }'),
+      brief: obj(`Lo que pidió la persona: { contenido, paginas, referencias, notas } (solo cambia lo que pases)`),
+      seo: obj('{ indexar, google (código de verificación), tipo: Organization|LocalBusiness|NGO|… }'),
       avisos: obj('{ barra: {activo, texto, enlace, enlace_texto}, emergente: {activo, titulo, texto, imagen, boton_texto, boton_href, retraso, frecuencia: sesion|dia|semana|una|siempre, paginas: todas|inicio}, cookies: {activo, texto}, flotantes: {activo, lado, items: [{tipo: whatsapp|maps|waze|instagram|facebook|tiktok|youtube|telefono|correo|enlace, valor, texto, mensaje}]} en el orden que se ven, idiomas_boton: {activo, idiomas} }'),
       redirecciones: arr('Reemplaza la lista: [{ de: "/viejo", a: "/nuevo" o https://…, tipo: 301|302 }]', { type: 'object' }), formulario: obj('{ activo, gracias, etiqueta } del formulario de contacto (llega a Marketing)'),
       idiomas: obj(`{ principal, otros: [${Object.keys(IDIOMAS).join('|')}] }`), traducciones: obj('{ en: { frase, menu, cta, footer: {texto, legal}, avisos } } textos comunes traducidos') }, ['id']),
-    run: async (c, a) => ({ id: a.id, config: await cambiarConfig(c, Number(a.id), limpiar({ logo: a.logo, menu: a.menu, cta: a.cta, footer: a.footer, contacto: a.contacto, politica_url: a.politica_url, terminos_url: a.terminos_url, legal: a.legal, brief: a.brief, seo: a.seo, avisos: a.avisos, redirecciones: a.redirecciones, formulario: a.formulario, idiomas: a.idiomas, traducciones: a.traducciones }), { nombre: a.nombre, frase: a.frase }) }) },
+    run: async (c, a) => ({ id: a.id, config: await cambiarConfig(c, Number(a.id), limpiar({ menu: a.menu, cta: a.cta, footer: a.footer, contacto: a.contacto, politica_url: a.politica_url, terminos_url: a.terminos_url, legal: a.legal, brief: a.brief, seo: a.seo, avisos: a.avisos, redirecciones: a.redirecciones, formulario: a.formulario, idiomas: a.idiomas, traducciones: a.traducciones }), { nombre: a.nombre, frase: a.frase }) }) },
   { name: 'sitios.guardar_pagina', modulo: 'sitios', rol: 'staff', tipo: 'escritura',
     description: 'Crea o REEMPLAZA una página («inicio» = portada) con sus secciones { tipo, datos } (formato en formato_secciones). Solo contenido real del cliente.',
     inputSchema: S({ id: num(), slug: str('minúsculas y guiones; «inicio» es la principal'), titulo: str('Título de la página (sale en el menú)'), secciones: arr('Secciones en orden', { type: 'object', properties: { tipo: { type: 'string', enum: SECCION_TIPOS }, datos: { type: 'object' } }, required: ['tipo'] }), seo_title: str(), seo_desc: str('Descripción para buscadores, ≤160 caracteres'), orden: num('Posición en el menú'), idioma: str('Solo para guardar la TRADUCCIÓN (en, pt, fr…) de una página que ya existe; mismas secciones traducidas') }, ['id', 'slug', 'secciones']),
@@ -117,6 +117,4 @@ export default [
     inputSchema: S({ id: num() }, ['id']), run: async (c, a) => { const r = await listarMensajes(c, Number(a.id), 50); return { mensajes: r.rows, llegan_a_marketing: r.marketing }; } },
   { name: 'sitios.dominio_estado', modulo: 'sitios', rol: 'staff', tipo: 'lectura', description: 'Dominio propio del sitio: si ya está activo y qué registros DNS faltan.',
     inputSchema: S({ id: num() }, ['id']), run: (c, a) => estadoDominio(c, Number(a.id)) },
-  { name: 'sitios.dominio_conectar', modulo: 'sitios', rol: 'admin', tipo: 'escritura', description: 'Conecta un dominio propio (miclub.org) al sitio con Cloudflare.',
-    inputSchema: S({ id: num(), dominio: str() }, ['id', 'dominio']), run: (c, a) => conectarDominio(c, Number(a.id), { dominio: a.dominio, www: true }) },
 ];
