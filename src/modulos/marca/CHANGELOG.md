@@ -2,6 +2,7 @@
 
 ## 3.0.0 — 2026-12-19
 - **Los datos del negocio viven aquí** (`mc_marca.ficha`): nombre, contenido real, referencias para la IA, contacto, tipo de organización, verificación de Google e indexar. `PUT /api/marca` acepta `ficha`; el logo nuevo `compartir` es la imagen al compartir y `icono` es el de la pestaña.
+- Arreglo: «Usar en otros lados» se quedaba en blanco desde la 2.11.
 
 ## 2.13.0 — 2026-12-19
 - **Letras como los colores**: a la izquierda «Tus 2 letras» (Títulos y Textos; se toca la que se quiere cambiar) y al lado todas las letras del catálogo, cada una con su forma, con buscador, tipos y combinaciones listas. Cualquier otra letra de Google Fonts se escribe en el buscador y se comprueba que exista.
