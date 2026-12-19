@@ -268,6 +268,8 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp }) {
   {
     const F2 = await import(new URL(`file://${process.env.DIWILO_MODULOS}/src/modulos/sitios/firma.js`)), g = F2.conFirma('<body><footer><small><a href="/mi-politica">x</a></small></footer></body>', 'Z'), g2 = F2.conFirma('<body><footer></footer></body>', 'Z', {}, { base: '../', ext: '.html' });
     check('Sitios 1.12: el pie trae privacidad y términos siempre, y respeta el enlace que el sitio ya tenía', g.includes('href="/mi-politica"') && g.includes('href="__BASE__terminos"') && g2.includes('href="../privacidad.html"') && !/derechos/.test(g), g);
+    const L2 = await import(new URL(`file://${process.env.DIWILO_MODULOS}/src/modulos/sitios/legal.js`)), lg = L2.legalesDe({ name: 'Z', config: { contacto: { correo: 'personal@x.co' } }, contacto_sitio: { telefono: '123' } }).privacidad.texto;
+    check('Sitios 1.12: la política solo muestra el contacto del sitio, no el de la tarjeta', lg.includes('123') && !lg.includes('personal@x.co'), lg);
   }
 
   {

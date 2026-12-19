@@ -37,7 +37,7 @@ export async function conMarca(env, s) {
   const col = Object.fromEntries(['p', 's', 'bg', 'ink', 'sf', 'mu'].filter((k) => m[k]).map((k) => [k, m[k]]));
   const diseno = { ...d, usa_marca: true, colores: { ...(d.colores || {}), ...col }, fuentes: { ...(d.fuentes || {}), h: m.fuente_h, b: m.fuente, hw: m.fuente_h === 'Lora' ? 600 : 700 } };
   const config = { ...c, ...(m.logo ? { logo: LOGO_MARCA } : {}), brief: { ...(c.brief || {}), tono: m.tono, trato: m.trato }, ...(m.contacto ? { contacto: { ...(c.contacto || {}), ...m.contacto } } : {}) };
-  return { ...s, frase: (marco ? s.frase || m.lema : m.lema || s.frase) || '', diseno: texto ? JSON.stringify(diseno) : diseno, config: texto ? JSON.stringify(config) : config, marca: m };
+  return { ...s, frase: (marco ? s.frase || m.lema : m.lema || s.frase) || '', diseno: texto ? JSON.stringify(diseno) : diseno, config: texto ? JSON.stringify(config) : config, marca: m, contacto_sitio: c.contacto || {} };   // contacto_sitio: el escrito en el sitio, sin lo de la tarjeta (puede ser un correo personal)
 }
 
 // Sitios por partes: los colores y letras de Marca EN VIVO, al entregar la página (sin volver a publicar). Su estilo los toma con

@@ -71,7 +71,7 @@ const cfgDe = (s) => { if (typeof s.config !== 'string') return s.config || {}; 
 export function legalesDe(s) {
   const c = cfgDe(s);
   return Object.fromEntries(Object.entries(LEGALES).map(([k, l]) => {
-    const base = BASE[k](s.name, contactoDe(c.contacto)), x = c.legal?.[k];
+    const base = BASE[k](s.name, contactoDe(s.contacto_sitio)), x = c.legal?.[k];
     return [k, { titulo: l.titulo, texto: x?.texto || base, base, propio: !!x?.texto, enlace: c[l.config] || '', actualizado: x?.texto ? x.actualizado || null : null }];
   }));
 }
@@ -84,7 +84,7 @@ export async function paginaLegal(env, s, tipo, { base = '__BASE__', host = '' }
   await marcoCatalogo(X);
   const l = legalesDe(s)[tipo], fecha = l.actualizado ? new Date(l.actualizado - 18000000).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
   const html = renderMarkdown(l.texto, { host: host || s.dominio || '' }).html;
-  return documento(X, { titulo: `${l.titulo} · ${s.name}`, desc: `${l.titulo} de ${s.name}.`, ruta: `/${tipo}`,
+  return documento(X, { titulo: `${l.titulo} · ${s.name}`, desc: `${l.titulo} de ${s.name}.`, ruta: `/${tipo}`, headExtra: '<style>main#main article ul,main#main article ol{margin:0 0 1.1em;padding-left:1.4em}main#main article ul{list-style:disc}</style>',
     cuerpo: `<main id="main" class="blog"><article class="container" style="max-width:820px;margin-inline:auto;padding:clamp(24px,5vw,56px) 20px clamp(40px,8vw,88px)"><h1 style="margin:0 0 .5em">${esc(l.titulo)}</h1>${fecha ? `<p><small>Actualizado el ${esc(fecha)}</small></p>` : ''}<div class="prose">${html}</div></article></main>` });
 }
 // Las dos páginas como archivos, para exportar o descargar la copia
