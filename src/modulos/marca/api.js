@@ -1,6 +1,7 @@
 // Marca e IA (módulo compartido): la marca del negocio y las plantillas de su IA. Ver: todo el equipo; cambiar: propietario y administrador.
 //   GET   /api/marca                      marca + opciones (temas, tipografías, tonos) + plantillas + plantillas de ejemplo
 //   PUT   /api/marca                      { color, fondo, tipografia, tono, tono_notas, descripcion, lema, web } (solo lo que llega; web = paleta y letras del sitio)
+//   GET   /api/marca/colores              solo los colores propios (principal, acento, fondo, texto): con ellos se pinta la app (/m/apariencia.js)
 //   CRUD  /api/marca/plantillas           plantillas de la IA: canal 'chat' (asistente de la app) o 'mcp' (asistente externo)
 //   GET   /api/marca/ia/contexto?canal=   el texto que recibe la IA: tono + plantillas activas del canal (chat | mcp | agente)
 //   GET|PUT|DELETE /api/marca/logo        copia del logo del negocio ({ dataUrl }) para el kit (la app guarda el suyo para su menú)
@@ -12,7 +13,7 @@ import { json, readJson, HttpError } from '../../lib/http.js';
 import { crud, all, one, now } from '../../lib/crud.js';
 import { audit } from '../../lib/audit.js';
 import { CATALOGO } from '../sitios/catalogo.js';
-import { TEMAS, FUENTES, TONOS, LOGOS as TIPOS_LOGO, STARTERS, CANALES, COLORES, FONDOS, brandOf, tonoPrompt, kitOf, paleta } from '../../lib/marca.js';
+import { TEMAS, FUENTES, TONOS, LOGOS as TIPOS_LOGO, STARTERS, CANALES, COLORES, FONDOS, brandOf, tonoPrompt, kitOf, paleta, temaDe, fuenteDe } from '../../lib/marca.js';
 
 const MOD = 'marca', B = '/api/marca';
 const MAX_POR_CANAL = 20;
@@ -64,6 +65,8 @@ const OPC_WEB = {
   fuentes: [...new Set(Object.values(CATALOGO.fuentes).flat())],
 };
 
+const coloresDe = (w) => (w?.p ? Object.fromEntries(['p', 's', 'bg', 'ink', 'sf', 'mu'].filter((k) => w[k]).map((k) => [k, w[k]])) : null);
+
 export async function saveMarca(c, b) {
   const cur = await brandOf(c.env, c.businessId);
   const next = { color: cur.color, fondo: cur.fondo, tipografia: cur.tipografia, tono: cur.tono, tono_notas: cur.tono_notas, descripcion: cur.descripcion, lema: cur.lema };
@@ -98,7 +101,7 @@ export async function contexto(c, canal) {
 export const guia = async (c) => {
   const b = await brandOf(c.env, c.businessId);
   return {
-    negocio: c.ctx?.business?.name || null, descripcion: b.descripcion || null, lema: b.lema || null, color: TEMAS[b.color_efectivo].nombre, tipografia: FUENTES[b.tipografia].nombre,
+    negocio: c.ctx?.business?.name || null, descripcion: b.descripcion || null, lema: b.lema || null, color: b.web?.p ? `principal ${b.web.p}${b.web.s ? `, acento ${b.web.s}` : ''}${b.web.bg ? `, fondo ${b.web.bg}` : ''}${b.web.ink ? `, texto ${b.web.ink}` : ''}` : temaDe(b).nombre, tipografia: fuenteDe(b).nombre, letra_titulos: b.web?.h || fuenteDe(b).nombre,
     tono: { id: b.tono, nombre: TONOS[b.tono].nombre, regla: TONOS[b.tono].regla, notas: b.tono_notas || null },
     plantillas: await all(c.env, "SELECT nombre, instrucciones FROM mc_plantillas WHERE business_id = ? AND canal = 'mcp' AND activa = 1 ORDER BY created_at", c.businessId),
     instruccion: 'Sigue este tono en todo texto que escribas para los clientes del negocio y aplica las plantillas activas.',
@@ -112,7 +115,7 @@ export function routes(r) {
   r.get(B, `tenant:${MOD}`, async (c) => {
     const marca = await brandOf(c.env, c.businessId);
     return json({
-      marca: { ...marca, tema_nombre: TEMAS[marca.tema_app].nombre },
+      marca: { ...marca, tema_nombre: TEMAS[marca.tema_app].nombre, paleta: paleta(temaDe(marca).ui), fuente: fuenteDe(marca) },
       negocio: { nombre: c.ctx?.business?.name || null, logo: c.ctx?.business?.logo || null },
       opciones: {
         temas: Object.entries(TEMAS).filter(([, t]) => !t.apps || t.apps.includes(c.ctx?.app)).map(([id, t]) => ({ id, nombre: t.nombre, color: t.ui, card: t.card[0], paleta: paleta(t.ui) })),
@@ -125,6 +128,8 @@ export function routes(r) {
     });
   });
   r.put(B, `manager:${MOD}`, async (c) => json({ marca: await saveMarca(c, await readJson(c.req)) }));
+  // Solo los 4 colores (lo pide /m/apariencia.js al abrir la app): { web: { p, s, bg, ink, sf, mu } | null }
+  r.get(`${B}/colores`, `tenant:${MOD}`, async (c) => json({ web: coloresDe((await brandOf(c.env, c.businessId)).web) }));
   r.get(`${B}/kit`, `tenant:${MOD}`, async (c) => json(await kitOf(c.env, c.businessId, c.ctx?.business?.name || null, { logo: c.url.searchParams.get('logo') === '1' })));
   r.get(`${B}/logo`, `tenant:${MOD}`, async (c) => json({ data_url: (await one(c.env, 'SELECT logo FROM mc_marca WHERE business_id = ?', c.businessId))?.logo || null }));
   r.put(`${B}/logo`, `manager:${MOD}`, async (c) => {

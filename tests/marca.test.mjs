@@ -79,6 +79,21 @@ export default async function ({ check, diwilo, newBusiness, newMember, mcp, APP
   await A.app(M, { method: 'PUT', body: { fondo: 'oscuro' } });
   check('Marca: B no cambia con el fondo de A', (await B.app(M)).data.marca.fondo === 'oscuro' && (await B.app(M)).data.marca.modo_app === 'claro');
 
+  // Colores de marca: 4 colores que pintan la app, las tarjetas, el chat y el kit; sin ellos vuelve el tema de la app
+  await A.app(M, { method: 'PUT', body: { color: 'app' } });
+  check('Marca: sin colores propios /colores responde null', (await A.app(`${M}/colores`)).data.web === null);
+  await A.app(M, { method: 'PUT', body: { web: { p: '#1f2441', s: '#f1d46a', bg: '#f8f6f0', ink: '#1f2441', h: 'Cinzel', b: 'Lato' } } });
+  const col = (await A.app(`${M}/colores`)).data.web, kw = (await A.app(`${M}/kit`)).data, tw = await pubTxt();
+  check('Marca: /colores trae los 4 colores y no las letras', col?.p === '#1f2441' && col.s === '#f1d46a' && col.bg === '#f8f6f0' && col.ink === '#1f2441' && !col.h);
+  check('Marca: los colores y la letra propios llegan al kit', kw.color.principal === '#1f2441' && kw.color.marca.acento === '#f1d46a' && kw.tipografia.nombre === 'Lato' && kw.tipografia.titulos === 'Cinzel');
+  check('Marca: la tarjeta pública usa los colores y la letra propios', tw.includes('--violet:#1f2441') && tw.includes('family=Lato'));
+  await A.app(M, { method: 'PUT', body: { web: { p: '#ffd600' } } });
+  check('Marca: un color muy claro se oscurece para que el texto blanco se lea', (await A.app(`${M}/kit`)).data.color.principal !== '#ffd600' && (await A.app(`${M}/kit`)).data.color.marca.principal === '#ffd600');
+  check('Marca: B no ve los colores de A', (await B.app(`${M}/colores`)).data.web === null);
+  await A.app(M, { method: 'PUT', body: { web: null } });
+  check('Marca: sin colores propios vuelve el tema de la app', (await A.app(`${M}/kit`)).data.color.principal === '#15803d');
+  const apa = await fetch(`${APP}/m/apariencia.js`); check('Marca: la app sirve /m/apariencia.js', apa.status === 200 && /DwApariencia/.test(await apa.text()));
+
   // Logo: se sube con la marca; el kit lo trae solo si se pide
   const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
   check('Marca: logo que no es imagen se rechaza', (await A.app(`${M}/logo`, { method: 'PUT', body: { dataUrl: 'data:text/html;base64,PGI+' } })).status === 400);

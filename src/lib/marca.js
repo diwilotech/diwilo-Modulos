@@ -96,13 +96,33 @@ export function paleta(hex) {
   };
 }
 
+// Colores propios de la marca (Marca → Colores de marca: principal, acento, fondo y texto). Mandan sobre el tema de la app.
+const luz = (h) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+export const contraste = (a, b) => { const [x, y] = [luz(a), luz(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+// El mismo color, oscurecido lo justo para que el texto blanco encima se lea (AA)
+export function legible(hex) { let c = hex; for (let i = 0; i < 40 && contraste(c, '#ffffff') < 4.5; i++) c = mezcla(c, '#000000', 0.06); return c; }
+// El tema efectivo { nombre, ui, card }: los colores propios si los hay; si no, el tema de la app
+export function temaDe(b) {
+  const p = b.color === 'app' ? b.web?.p : null;
+  if (!p) return TEMAS[b.color_efectivo] || TEMAS.violeta;
+  const ui = legible(p), s = b.web.s, claro = s && contraste(s, '#0b0d14') >= 7 ? s : mezcla(p, '#ffffff', 0.55);
+  return { nombre: 'Colores de tu marca', ui, card: [ui, claro, rgbDe(p)], propio: true };
+}
+// La letra efectiva de tarjetas, chat y documentos: la de textos de Marca → Letras; si no se eligió, la tipografía de siempre
+export function fuenteDe(b) {
+  const n = b.web?.b || b.web?.h;
+  if (!n) return { id: b.tipografia, ...FUENTES[b.tipografia] };
+  const id = Object.keys(FUENTES).find((k) => FUENTES[k].nombre === n || FUENTES[k].google.split(':')[0].replace(/\+/g, ' ') === n);
+  return id ? { id, ...FUENTES[id] } : { id: 'propia', nombre: n, familia: `'${n}', system-ui, sans-serif`, google: `${n.replace(/ /g, '+')}:wght@400;700` };
+}
+
 const rgbDe = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
 
 // El «kit de marca»: todo lo que otra pieza necesita para verse y hablar como el negocio (una web, otra app, un chat, un agente).
 // Lo entregan la pantalla Marca e IA (copiar/descargar), GET /api/marca/kit, la herramienta MCP marca.kit_de_marca y el RPC marca().
 export async function kitOf(env, org, nombre = null, { logo = false } = {}) {
   const b = await brandOf(env, org);
-  const t = TEMAS[b.color_efectivo], f = FUENTES[b.tipografia], pal = paleta(t.ui);
+  const t = temaDe(b), f = fuenteDe(b), pal = paleta(t.ui), w = b.web || {};
   const { results } = await env.DB.prepare('SELECT canal, nombre, instrucciones FROM mc_plantillas WHERE business_id = ? AND activa = 1 ORDER BY created_at').bind(org).all();
   const lg = await one(env, 'SELECT logo FROM mc_marca WHERE business_id = ?', org);
   const { results: lgs } = await env.DB.prepare('SELECT tipo, data_url FROM mc_logos WHERE business_id = ? ORDER BY tipo').bind(org).all();
@@ -110,10 +130,11 @@ export async function kitOf(env, org, nombre = null, { logo = false } = {}) {
   const prompts = Object.fromEntries(CANALES.map((k) => [k, [tonoPrompt(b), ...results.filter((r) => r.canal === k).map((r) => `## ${r.nombre}\n${r.instrucciones}`)].join('\n\n')]));
   return {
     version: 1, negocio: nombre,
-    color: { id: b.color_efectivo, nombre: t.nombre, sigue_a_la_app: b.color === 'app', principal: t.ui, principal_rgb: rgbDe(t.ui), claro: t.card[1], brillo_rgb: t.card[2], texto_sobre_principal: '#ffffff', paleta: pal },
+    color: { id: b.color_efectivo, nombre: t.nombre, sigue_a_la_app: b.color === 'app', principal: t.ui, principal_rgb: rgbDe(t.ui), claro: t.card[1], brillo_rgb: t.card[2], texto_sobre_principal: '#ffffff', paleta: pal,
+      marca: { principal: w.p || t.ui, acento: w.s || t.card[0], fondo: w.bg || pal.fondo, texto: w.ink || pal.texto } },
     fondo: { elegido: b.fondo, efectivo: b.fondo_efectivo, color: b.fondo_efectivo === 'claro' ? pal.fondo : pal.fondo_oscuro, tinta: b.fondo_efectivo === 'claro' ? pal.texto : pal.texto_oscuro },
-    tipografia: { id: b.tipografia, nombre: f.nombre, familia: f.familia, google_url: googleUrl, html: `<link href="${googleUrl}" rel="stylesheet">` },
-    css: `:root{--marca:${t.ui};--marca-rgb:${rgbDe(t.ui)};--marca-claro:${t.card[1]};--marca-texto:#ffffff;${[50, 100, 200, 300, 400, 500, 600, 700, 800, 900].map((n) => `--marca-${n}:${pal[n]}`).join(';')};--marca-fondo:${pal.fondo};--marca-fondo-oscuro:${pal.fondo_oscuro};--marca-tinta:${pal.texto};--marca-tinta-oscura:${pal.texto_oscuro};--marca-fondo-actual:${b.fondo_efectivo === 'claro' ? pal.fondo : pal.fondo_oscuro};--marca-tinta-actual:${b.fondo_efectivo === 'claro' ? pal.texto : pal.texto_oscuro};--marca-fuente:${f.familia}}\nbody{font-family:var(--marca-fuente);background:var(--marca-fondo-actual);color:var(--marca-tinta-actual)}`,
+    tipografia: { id: f.id, titulos: w.h || f.nombre, nombre: f.nombre, familia: f.familia, google_url: googleUrl, html: `<link href="${googleUrl}" rel="stylesheet">` },
+    css: `:root{--marca-acento:${w.s || t.card[0]};--marca-sitio-fondo:${w.bg || pal.fondo};--marca-sitio-texto:${w.ink || pal.texto};--marca:${t.ui};--marca-rgb:${rgbDe(t.ui)};--marca-claro:${t.card[1]};--marca-texto:#ffffff;${[50, 100, 200, 300, 400, 500, 600, 700, 800, 900].map((n) => `--marca-${n}:${pal[n]}`).join(';')};--marca-fondo:${pal.fondo};--marca-fondo-oscuro:${pal.fondo_oscuro};--marca-tinta:${pal.texto};--marca-tinta-oscura:${pal.texto_oscuro};--marca-fondo-actual:${b.fondo_efectivo === 'claro' ? pal.fondo : pal.fondo_oscuro};--marca-tinta-actual:${b.fondo_efectivo === 'claro' ? pal.texto : pal.texto_oscuro};--marca-fuente:${f.familia}}\nbody{font-family:var(--marca-fuente);background:var(--marca-fondo-actual);color:var(--marca-tinta-actual)}`,
     tono: { id: b.tono, nombre: TONOS[b.tono].nombre, regla: TONOS[b.tono].regla, notas: b.tono_notas || null },
     logo: lg?.logo ? { disponible: true, formato: /^data:image\/([a-z+]+);/.exec(lg.logo)?.[1] || null, ...(logo ? { data_url: lg.logo } : { nota: 'Pídelo con ?logo=1 (API), en la pestaña «Usar en otros lados» o con el RPC marca()' }) } : null,
     identidad: { descripcion: b.descripcion || null, lema: b.lema || null },

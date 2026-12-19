@@ -9,7 +9,7 @@ import { crud, all, one, now } from '../../lib/crud.js';
 import { audit } from '../../lib/audit.js';
 import { Router } from '../../router.js';
 import { renderCard, renderVcf, cardManifest, CARD_SW } from './tarjeta.js';
-import { TEMAS, brandOf, paleta } from '../../lib/marca.js';
+import { TEMAS, brandOf, paleta, temaDe, fuenteDe } from '../../lib/marca.js';
 
 const MOD = 'marketing', B = '/api/marketing';
 // 'app' = el color de la marca del negocio (por defecto el de su app: cambia solo cuando cambia Apariencia); luego los 9 temas y «ámbar» (tarjetas viejas)
@@ -101,9 +101,11 @@ export async function publicCard(env, app, rest, origin, { bot = false } = {}) {
   // Marca del negocio: el color «app» sigue al tema de su app; la tipografía viene de Marca e IA
   const brand = await brandOf(env, card.business_id);
   card.accent_efectivo = card.accent === 'app' ? brand.color_efectivo : card.accent;
-  card.tipografia = brand.tipografia;
+  card.fuente = fuenteDe(brand);
+  const tema = card.accent === 'app' ? temaDe(brand) : TEMAS[card.accent] || TEMAS.violeta;
+  if (tema.propio) card.accent_colores = tema.card;
   card.chat_ok = !!card.chat_slug && !!(await one(env, 'SELECT 1 FROM ia_chats WHERE slug = ? AND business_id = ? AND activo = 1', card.chat_slug, card.business_id)); // chat de IA de la tarjeta
-  card.paleta = paleta(TEMAS[card.accent_efectivo]?.ui || TEMAS.violeta.ui);
+  card.paleta = paleta(tema.ui);
   card.fondo_modo = brand.fondo_efectivo; // 'oscuro' | 'claro' (negro, blanco o igual que la app)
   const img = (dataUrl, cache) => {
     const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(dataUrl || '');

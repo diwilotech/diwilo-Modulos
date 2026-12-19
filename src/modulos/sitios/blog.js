@@ -144,7 +144,7 @@ export function ctxPub(env, s, { base = '/', host = '' }) {
   return { env, s, config, marco, base, dom, ic, b: config.blog || {}, url: (p = '') => `${base}blog${p}` };
 }
 
-// Blog de un sitio hecho a mano: fondo, textos y acentos de Marca (Color y letra), para que se vea como el resto del sitio.
+// Blog de un sitio hecho a mano: fondo, textos y acentos de Marca (Colores y letras), para que se vea como el resto del sitio.
 // Si el principal no se distingue del fondo (azul sobre azul), los botones y etiquetas usan el acento.
 const lum = (h) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 export const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };

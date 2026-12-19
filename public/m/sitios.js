@@ -82,7 +82,7 @@ DW.ready.then((me) => {
 
   // ───────── Editor ─────────
   // En vivo y Ver y editar primero; luego «Contenido, estilo y SEO» (datos, páginas, portada y tono, estilo y Google en UNA pestaña con un solo Guardar),
-  // avisos, tarjetas, medios, blog y publicar. Los colores y las letras salen de Marca → Color y letra. Los idiomas van dentro de «Ver y editar».
+  // avisos, tarjetas, medios, blog y publicar. Los colores y las letras salen de Marca → Colores y letras. Los idiomas van dentro de «Ver y editar».
   const PESTANAS = [['vivo', 'bi-broadcast', 'En vivo'], ['ver', 'bi-eye', 'Ver y editar'], ['contenido', 'bi-ui-checks-grid', 'Contenido, estilo y SEO'], ['avisos', 'bi-megaphone', 'Avisos y formulario'],
     ['tarjetas', 'bi-person-vcard', 'Tarjetas'], ['marca', 'bi-images', 'Medios'], ['blog', 'bi-journal-text', 'Blog'], ['publicar', 'bi-globe', 'Publicar y dominio']];
   // Enlaces viejos (#datos, #seo, #voz…) llevan a la pestaña donde quedó esa parte
@@ -351,7 +351,7 @@ DW.ready.then((me) => {
       <div class="d-flex gap-1">${Object.keys(NOM).map((k) => `<span class="d-inline-block rounded-circle border" style="width:30px;height:30px;background:${esc(c[k] || '#ccc')}" title="${NOM[k]}"></span>`).join('')}</div>
       <div class="me-auto">${m ? `<div class="fw-semibold">Colores, letras, logo, lema y tono: los de la marca del negocio</div>
         <div class="small text-body-secondary">Títulos en <span style="font-family:'${esc(f.h || '')}'">${esc(f.h || '')}</span> · textos en <span style="font-family:'${esc(f.b || '')}'">${esc(f.b || '')}</span> · ${m?.logo ? 'con su logo' : 'sin logo todavía'} · tono ${esc(m?.tono_marca || '')}</div>
-        <div class="small text-body-secondary">${s.config.marco?.head ? 'La cabecera y el pie de este sitio son su marco propio; de Marca toma el logo, el tono y el contacto.' : 'Se cambian en Marca → Color y letra: el blog los toma al instante y las páginas al volver a publicar.'}</div>`
+        <div class="small text-body-secondary">${s.config.marco?.head ? 'La cabecera y el pie de este sitio son su marco propio; de Marca toma el logo, el tono y el contacto.' : 'Se cambian en Marca → Colores y letras: el blog los toma al instante y las páginas al volver a publicar.'}</div>`
         : '<div class="fw-semibold">Este sitio usa su marco propio</div><div class="small text-body-secondary">Su cabecera, letras y colores vienen del marco (como diwilo.com).</div>'}</div>
       ${m ? irMarca('Cambiar en Marca') : ''}</div></div>`;
   }

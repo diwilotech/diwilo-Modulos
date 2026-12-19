@@ -37,7 +37,7 @@ DW.ready.then((me) => {
     await qrLib; const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
   };
 
-  /* La tarjeta del negocio: la misma vista en la lista, en el editor y en Color y letra (con los colores, fondo y letra de la marca) */
+  /* La tarjeta del negocio: la misma vista en la lista, en el editor y en Colores y letras (con los colores, fondo y letra de la marca) */
   /* ---------- La tarjeta del negocio: la misma vista en la lista, en el editor y en Marca (con los colores, fondo y letra de la marca) ---------- */
   // ctx = { P (paleta del color), claro (fondo blanco), familia (tipografía) }
   const tarjetaHtml = (c, { P, claro, familia, logo }) => {
@@ -59,10 +59,10 @@ DW.ready.then((me) => {
   // Lo que hace falta para pintar una tarjeta con la marca del negocio: se lee de /api/marca (paletas, fondo, tipografía)
   const marcaDe = async () => {
     const d = await api('/api/marca');
-    const fuente = d.opciones.fuentes.find((f) => f.id === d.marca.tipografia) || d.opciones.fuentes[0];
-    if (!document.getElementById('dwFontsMarca')) { const l = document.createElement('link'); l.id = 'dwFontsMarca'; l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?${d.opciones.fuentes.map((f) => `family=${f.google}`).join('&')}&display=swap`; document.head.appendChild(l); }
+    const fuente = d.marca.fuente || d.opciones.fuentes[0];
+    if (!document.getElementById('dwFontsMarca')) { const l = document.createElement('link'); l.id = 'dwFontsMarca'; l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?${[fuente].map((f) => `family=${f.google}`).join('&')}&display=swap`; document.head.appendChild(l); }
     return { d, claro: d.marca.fondo_efectivo === 'claro', familia: fuente.familia, logo: me.settings?.logo || null,
-      paletaDe: (accent) => (d.opciones.temas.find((t) => t.id === (!accent || accent === 'app' ? d.marca.color_efectivo : accent)) || d.opciones.temas[0]).paleta };
+      paletaDe: (accent) => (!accent || accent === 'app' ? d.marca.paleta : (d.opciones.temas.find((t) => t.id === accent) || d.opciones.temas[0]).paleta) };
   };
 
   // Lista de tarjetas y su editor en vivo
@@ -83,7 +83,7 @@ DW.ready.then((me) => {
     const vistas = rows.length ? `<div class="dw-card p-2 px-3 mb-3"><div class="d-flex align-items-baseline gap-2 small mb-1"><i class="bi bi-eye"></i><b>${num(total)} vistas</b><span class="text-body-secondary">en ${rows.length} ${rows.length === 1 ? 'tarjeta' : 'tarjetas'}</span></div>
       <div class="d-flex flex-wrap column-gap-3 row-gap-1 small">${[...rows].sort((a, b) => (b.views || 0) - (a.views || 0)).map((c) => `<span class="d-inline-flex align-items-center gap-1" style="min-width:150px"><span class="text-truncate" style="max-width:120px" title="${esc(c.name || c.slug)}">${esc(c.name || c.slug)}</span>
         <span class="rounded-pill bg-body-secondary flex-grow-1" style="height:6px;min-width:36px"><span class="d-block rounded-pill h-100" style="width:${Math.round(((c.views || 0) / top) * 100)}%;background:var(--dw-p,#6366f1)"></span></span><b>${num(c.views)}</b></span>`).join('')}</div></div>` : '';
-    el.innerHTML = `${vistas}<div class="alert alert-light border small">Tarjetas de presentación digitales: cada una tiene su enlace y su QR, se instala como app en el celular y guarda el contacto con un toque. Se ven con el color, el fondo y la letra de tu marca (pestaña <b>Color y letra</b>). La del negocio se crea sola con sus datos.</div>
+    el.innerHTML = `${vistas}<div class="alert alert-light border small">Tarjetas de presentación digitales: cada una tiene su enlace y su QR, se instala como app en el celular y guarda el contacto con un toque. Se ven con el color, el fondo y la letra de tu marca (pestaña <b>Colores y letras</b>). La del negocio se crea sola con sus datos.</div>
       <div class="row g-3">${rows.map((c) => `<div class="col-md-6 col-xl-4" data-id="${c.id}"><div class="dw-card p-2 h-100 d-flex flex-column">
           <div class="d-flex align-items-center gap-2 px-2 pt-1 pb-2">${c.predeterminada ? '<span class="badge text-bg-light">Del negocio</span>' : ''}<span class="small text-body-secondary ms-auto"><i class="bi bi-eye me-1"></i>${num(c.views)} · /c/${esc(c.slug)}</span></div>
           ${tarjetaHtml(c, ctxDe(c))}
@@ -210,7 +210,7 @@ DW.ready.then((me) => {
         } catch (x) { $('[data-err]', el).textContent = x.message; btn.disabled = false; }
       };
     }
-    // Desde «Color y letra» se puede pedir editar la tarjeta del negocio
+    // Desde «Colores y letras» se puede pedir editar la tarjeta del negocio
     if (editarId) { const c = rows.find((x) => x.id === editarId); if (c) editar(c); }
   }
   window.DwTarjetas = { montar: (h, o = {}) => cards(h, o) };

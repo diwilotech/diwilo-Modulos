@@ -18,7 +18,7 @@ export async function marcaParaSitio(env, businessId) {
   // El contacto sale de la tarjeta de presentación del negocio (Marketing), si existe
   const card = await env.DB.prepare('SELECT phone, whatsapp, email FROM mk_cards WHERE business_id = ? ORDER BY predeterminada DESC, id LIMIT 1').bind(businessId).first().catch(() => null);
   const contacto = card ? Object.fromEntries([['telefono', card.phone], ['whatsapp', String(card.whatsapp || '').replace(/\D/g, '')], ['correo', card.email]].filter(([, v]) => v)) : null;
-  // Paleta y letras: las que se eligieron en Marca → Color y letra; si no, del color de la app y la tipografía
+  // Paleta y letras: las que se eligieron en Marca → Colores y letras; si no, del color de la app y la tipografía
   const w = b.web || {}, base = GOOGLE[b.tipografia] || 'Inter';
   return { color: b.color_efectivo, color_nombre: t.nombre, p: w.p || t.ui, s: w.s || t.card[0], bg: w.bg || null, ink: w.ink || null, sf: w.sf || null, mu: w.mu || null,
     fuente: w.b || base, fuente_h: w.h || w.b || base, tipografia: b.tipografia, propia: !!b.web,

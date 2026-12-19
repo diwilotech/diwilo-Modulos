@@ -1,5 +1,11 @@
 # Marca e IA — cambios
 
+## 2.11.0 — 2026-12-18
+- **Colores y letras en una sola pantalla**: «Colores de marca» (4 franjas una bajo otra: principal, acento, fondo y texto) con paletas para escoger de 2 en 2, «Letras» (una sola elección para sitio, tarjetas, chat y documentos), «Fondo de tarjetas y chat» y «Tono», con vista en vivo al lado. Salen «Color de tu app», «Paleta y letras» y «Letra de tus tarjetas».
+- Los 4 colores (`mc_marca.web`) ahora también pintan la app, las tarjetas, el chat y los documentos (`temaDe`, `fuenteDe` en `src/lib/marca.js`). Sin colores propios, todo sigue el tema de la app como antes. Al elegir colores se guarda además el tema más parecido (`/api/settings/apariencia`) para las pantallas que solo conocen temas.
+- El modo claro/oscuro sale de Marca: es un botón doble en la barra de arriba, junto al usuario (`/m/apariencia.js`, lo cargan los shells). Propietario y administrador lo guardan para el negocio; el personal, solo en su navegador.
+- `GET /api/marca/colores`: los 4 colores, sin el catálogo.
+
 ## 2.10.0 — 2026-12-18
 - Resumen: «Qué le falta a tu marca» en dos usos (Para tu sitio web · Para publicidad, redes y mensajes), cada punto con su botón «Organizar», avance «Marca completada» y una lectura en palabras de para qué ya cumple. Sin «Tarjetas más vistas» (sus vistas están en Sitio web → Tarjetas).
 - Las tarjetas de presentación tienen su propio archivo `/m/tarjetas.js`; Marca y Sitio web lo cargan.

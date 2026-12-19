@@ -1,4 +1,4 @@
-import { TEMAS, FUENTES } from '../../lib/marca.js';
+import { TEMAS } from '../../lib/marca.js';
 /* Tarjeta de presentación digital (la misma de Diwilo): página pública, archivo vCard, manifest y service worker.
    Se publica en el dominio de cada app (/c/<slug>); la app pide aquí el contenido por RPC (tarjeta() en src/index.js). */
 
@@ -74,11 +74,11 @@ self.addEventListener('fetch', (e) => {
 `;
 
 export function renderCard(c, origin) {
-  const [ac, acLight, acRgb] = ACCENT[c.accent_efectivo || c.accent] || ACCENT.violeta;
+  const [ac, acLight, acRgb] = c.accent_colores || ACCENT[c.accent_efectivo || c.accent] || ACCENT.violeta;
   // Tipografía de la marca (Inter es la de siempre: la tarjeta queda como estaba)
   const claro = c.fondo_modo === 'claro', P = c.paleta || null;
   const fondoPag = P ? (claro ? P.fondo : P.fondo_oscuro) : '#05060f';
-  const fuente = c.tipografia && c.tipografia !== 'inter' ? FUENTES[c.tipografia] : null;
+  const fuente = c.fuente && c.fuente.id !== 'inter' ? c.fuente : null;
   const url = `${origin}/c/${encodeURIComponent(c.slug)}`;
   const wa = digits(c.whatsapp || c.phone).replace('+', '');
   const ig = (c.instagram || '').replace(/^@/, '');

@@ -4,7 +4,7 @@
 //   GET  <slug>             la página del chat (también dentro de un iframe: ?embed=1)
 //   GET  <slug>/widget.js   burbuja flotante que abre el chat (para webs y tarjetas)
 //   POST <slug>/mensaje     { sid, message, page } → { reply, handoff? }
-import { brandOf, paleta, TEMAS, FUENTES, tonoPrompt } from '../../lib/marca.js';
+import { brandOf, paleta, temaDe, fuenteDe, tonoPrompt } from '../../lib/marca.js';
 import { llamarIA, dayCo, usoDelDia, TOPE_DIA } from '../../lib/ia.js';
 import { ctxDeOrg } from '../../lib/contexto.js';
 import { ejecutarHerramienta } from '../../lib/registro.js';
@@ -36,8 +36,8 @@ export const chatDe = (env, app, slug) => one(env, 'SELECT * FROM ia_chats WHERE
 
 /* ---------- página y widget ---------- */
 export function pagina(chat, negocio, brand, embed) {
-  const P = paleta(TEMAS[brand.color_efectivo]?.ui || TEMAS.violeta.ui), claro = brand.fondo_efectivo === 'claro';
-  const f = brand.tipografia !== 'inter' ? FUENTES[brand.tipografia] : null;
+  const P = paleta(temaDe(brand).ui), claro = brand.fondo_efectivo === 'claro';
+  const fu = fuenteDe(brand), f = fu.id !== 'inter' ? fu : null;
   const C = claro ? { bg: P.fondo, tx: P.texto, card: '#ffffff', bor: 'rgba(15,23,42,.12)', ai: P[50], aitx: P.texto, mut: '#64748b' } : { bg: P.fondo_oscuro, tx: P.texto_oscuro, card: 'rgba(255,255,255,.06)', bor: 'rgba(255,255,255,.14)', ai: 'rgba(255,255,255,.09)', aitx: P.texto_oscuro, mut: '#9aa6b8' };
   const wa = String(chat.whatsapp || '').replace(/[^\d]/g, '');
   const saludo = chat.saludo || `¡Hola! Soy el asistente de ${negocio}. ¿En qué te puedo ayudar?`;
@@ -70,7 +70,7 @@ if(!${js(embed)})t.focus();})();</script></body></html>`;
 }
 
 function widget(chat, brand, origin) {
-  const P = paleta(TEMAS[brand.color_efectivo]?.ui || TEMAS.violeta.ui);
+  const P = paleta(temaDe(brand).ui);
   return `(function(){var SLUG=${js(chat.slug)},O=${js(origin)};if(window['__dwi_'+SLUG])return;window['__dwi_'+SLUG]=1;
 var b=document.createElement('button');b.type='button';b.setAttribute('aria-label','Abrir el chat');b.style.cssText='position:fixed;right:18px;bottom:18px;z-index:2147483000;width:58px;height:58px;border-radius:50%;border:0;background:${P[600]};color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.3);cursor:pointer;display:grid;place-items:center;padding:0';
 b.innerHTML='<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.7-.8L3 21l1.9-5.1A8.4 8.4 0 1 1 21 11.5z"/></svg>';

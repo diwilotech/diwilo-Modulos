@@ -1,7 +1,7 @@
 // Cuentas de cobro (y facturas) en PDF del módulo Finanzas: datos de quien cobra, consecutivo, valor en letras,
 // líneas en COP o USD (TRM oficial), firma, Bre-B, QR para el comprobante y QR de validación pública (/validar/:código).
 // El documento se arma en HTML con diseño de impresión (A4); el navegador lo guarda como PDF con texto real.
-import { brandOf, TEMAS, FUENTES, paleta } from '../../lib/marca.js';
+import { brandOf, temaDe, fuenteDe, paleta } from '../../lib/marca.js';
 import { rich, bloque, hero, kpisHtml, firmaHtml, pieHtml, barra, estilos, cabeza } from '../../lib/propuesta.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pesos = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-CO');
@@ -150,7 +150,7 @@ export function enLetras(value) {
 
 // Colores, tipografía y logo de la marca del negocio (Marca e IA): los documentos se ven como el negocio, no con un color fijo.
 export async function skin(env, org) {
-  const b = await brandOf(env, org), t = TEMAS[b.color_efectivo], f = FUENTES[b.tipografia], pal = paleta(t.ui);
+  const b = await brandOf(env, org), t = temaDe(b), f = fuenteDe(b), pal = paleta(t.ui);
   return { c500: t.ui, c700: pal[700], c400: pal[400], c100: pal[100], c50: pal[50], fam: f.familia, gfont: `https://fonts.googleapis.com/css2?family=${f.google}&display=swap` };
 }
 

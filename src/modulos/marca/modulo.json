@@ -1,8 +1,8 @@
 {
   "id": "marca",
   "nombre": "Marca",
-  "version": "2.10.0",
-  "descripcion": "La marca del negocio como servicio: identidad (nombre, descripción, lema y todos los logos), color (el de su app) con su paleta, fondo, tipografía, tono, tarjetas de presentación con sus links de rastreo, plantillas de IA y kit de marca. Tiene pantalla propia en el menú; las tarjetas públicas (/c/…) y los links de rastreo (/l/…) se crean en Marketing → Campañas.",
+  "version": "2.11.0",
+  "descripcion": "La marca del negocio como servicio: identidad (nombre, descripción, lema y todos los logos), 4 colores de marca (pintan la app, el sitio, las tarjetas y el chat), letras, fondo, tono, tarjetas de presentación con sus links de rastreo, plantillas de IA y kit de marca. Tiene pantalla propia en el menú; las tarjetas públicas (/c/…) y los links de rastreo (/l/…) se crean en Marketing → Campañas.",
   "icono": "bi-palette",
   "menu": {
     "ruta": "/staff/marca.html",
@@ -31,7 +31,7 @@
   "central": true,
   "base": true,
   "mcp": {
-    "guia": "La marca del negocio como servicio: color (el de su app) con su paleta, fondo, tipografía, tono de conversación, logo y plantillas de IA. LÉELA ANTES de redactar mensajes, correos, publicaciones o páginas para los clientes del negocio (marca_guia_de_marca) y, si vas a construir una web, una landing o un chat, pide el kit completo (marca_kit_de_marca: CSS con variables, tipografía y prompts listos).",
+    "guia": "La marca del negocio como servicio: 4 colores de marca (principal, acento, fondo y texto), letras, tono de conversación, logo y plantillas de IA. LÉELA ANTES de redactar mensajes, correos, publicaciones o páginas para los clientes del negocio (marca_guia_de_marca) y, si vas a construir una web, una landing o un chat, pide el kit completo (marca_kit_de_marca: CSS con variables, tipografía y prompts listos).",
     "ejemplos": [
       "Pídele: «Redacta un mensaje para clientes con el tono de mi marca.»",
       "Pídele: «Crea mi landing con los colores, la letra y el tono de mi negocio.»"
